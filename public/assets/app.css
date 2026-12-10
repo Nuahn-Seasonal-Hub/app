@@ -3851,7 +3851,7 @@ body, p { font-weight: 400; }
 h1, .h1 { font-weight: 800; letter-spacing: -0.025em; }
 h2, h3, .h2, .h3 { font-weight: 700; letter-spacing: -0.015em; }
 h4, h5, .h4, .h5 { font-weight: 600; }
-.navlink, .menu-item, .tab, .filters a, .btn, button { font-weight: 600; }
+.navlink, .menu-item, .tab, .filters a, .btn, button, .badge, .chip, .nu-pill { font-weight: 600; }
 .screen__head h1 { font-weight: 800; letter-spacing: -0.025em; }
 .nu-tabnums, .nu-kpi__val, table td, .badge { font-variant-numeric: tabular-nums; }
 
