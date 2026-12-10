@@ -83,34 +83,118 @@ $sm = $seasonMeta[$nuSeason ?? 'winter'] ?? $seasonMeta['winter'];
       </div>
     </section>
 
-    <form class="nu-v4-search" action="#services" method="get" role="search">
-      <div class="nu-v4-search__seg">
+<?php
+$isProviderUser = isRole('provider');
+$searchAction = $isProviderUser
+    ? nu_url('public/open_jobs.php')
+    : ($isClient ? nu_url('public/provider_directory.php') : nu_url('public/service.php'));
+$activeCity = $addr !== '' ? $addr : ($weather['city'] ?? 'Edmonton, AB');
+$activeLat  = $weather['lat'] ?? '';
+$activeLng  = $weather['lon'] ?? '';
+?>
+    <form class="nu-v4-search" id="nuHeroSearch" action="<?= nu_e($searchAction) ?>" method="get" role="search">
+      <label class="nu-v4-search__seg">
         <?= nu_lucide('briefcase', 16) ?>
-        <div>
-          <div class="nu-v4-search__lbl">Service</div>
-          <div class="nu-v4-search__val"><?= nu_e($sm['feat']) ?></div>
-        </div>
-      </div>
-      <div class="nu-v4-search__div"></div>
-      <label class="nu-v4-search__seg" style="cursor:text">
-        <?= nu_lucide('map-pin', 16) ?>
         <div style="flex:1;min-width:0">
-          <div class="nu-v4-search__lbl">Location</div>
-          <input type="text" name="address" value="<?= nu_e($addr) ?>" placeholder="<?= nu_e($weather['city'] ?? 'Edmonton, AB') ?>" autocomplete="street-address">
+          <div class="nu-v4-search__lbl">Service</div>
+          <select name="<?= $isProviderUser ? 'f' : ($isClient ? 'profession' : 's') ?>" aria-label="Select service">
+            <option value="<?= $isClient ? 'Snow' : 'snow-removal' ?>"<?= ($nuSeason ?? '') === 'winter' ? ' selected' : '' ?>>Driveway Snow Clearing</option>
+            <option value="<?= $isClient ? 'Mechanic' : 'mobile-mechanics' ?>">Mobile Mechanics &amp; Roadside</option>
+            <option value="<?= $isClient ? 'Lawn' : 'lawn-mowing' ?>"<?= ($nuSeason ?? '') === 'summer' ? ' selected' : '' ?>>Lawn &amp; Yard Care</option>
+            <option value="<?= $isClient ? 'Cleanup' : 'fall-cleanup' ?>"<?= ($nuSeason ?? '') === 'fall' ? ' selected' : '' ?>>Fall Cleanup &amp; Winterizing</option>
+            <option value="<?= $isClient ? 'Cleaning' : 'garbage-bin-cleaning' ?>"<?= ($nuSeason ?? '') === 'spring' ? ' selected' : '' ?>>Garbage Bin Cleaning</option>
+            <option value="<?= $isClient ? 'Detailing' : 'car-wash-detailing' ?>">Car Wash &amp; Detailing</option>
+          </select>
         </div>
       </label>
       <div class="nu-v4-search__div"></div>
       <div class="nu-v4-search__seg">
-        <?= nu_lucide('calendar', 16) ?>
-        <div>
-          <div class="nu-v4-search__lbl">When</div>
-          <div class="nu-v4-search__val">Today, 2&ndash;4 PM</div>
+        <?= nu_lucide('map-pin', 16) ?>
+        <div style="flex:1;min-width:0">
+          <div class="nu-v4-search__lbl">Location</div>
+          <input type="text" id="nuLocInput" name="<?= $isProviderUser ? 'city' : ($isClient ? 'location' : 'address') ?>" list="nuCaCities" value="<?= nu_e($activeCity) ?>" placeholder="City or address" autocomplete="street-address">
+          <input type="hidden" id="nuLocLat" name="lat" value="<?= nu_e((string) $activeLat) ?>">
+          <input type="hidden" id="nuLocLng" name="lng" value="<?= nu_e((string) $activeLng) ?>">
         </div>
+        <button type="button" id="nuGeoBtn" class="nu-geo-btn" title="Auto-detect my current location" aria-label="Use my current location"><?= nu_lucide('refresh-cw', 13) ?></button>
       </div>
+      <div class="nu-v4-search__div"></div>
+      <label class="nu-v4-search__seg">
+        <?= nu_lucide('calendar', 16) ?>
+        <div style="flex:1;min-width:0">
+          <div class="nu-v4-search__lbl">When</div>
+          <select name="when" aria-label="Select time window">
+            <option value="asap">As soon as possible</option>
+            <option value="today_pm" selected>Today, 2&ndash;4 PM</option>
+            <option value="tomorrow_am">Tomorrow morning</option>
+            <option value="weekend">This weekend</option>
+            <option value="seasonal">Seasonal plan</option>
+          </select>
+        </div>
+      </label>
       <button class="btn btn-primary" type="submit" style="padding:11px 22px;display:inline-flex;align-items:center;gap:8px;flex-shrink:0">
-        <?= nu_lucide('search', 15) ?> <span>Find a Pro</span>
+        <?= nu_lucide('search', 15) ?> <span><?= $isProviderUser ? 'Find Jobs' : 'Find a Pro' ?></span>
       </button>
     </form>
+    <datalist id="nuCaCities">
+      <option value="Edmonton, AB">
+      <option value="Calgary, AB">
+      <option value="St. Albert, AB">
+      <option value="Red Deer, AB">
+      <option value="Toronto, ON">
+      <option value="Ottawa, ON">
+      <option value="Vancouver, BC">
+      <option value="Montreal, QC">
+      <option value="Winnipeg, MB">
+      <option value="Halifax, NS">
+    </datalist>
+    <script>
+    (function () {
+      var inp = document.getElementById('nuLocInput');
+      var latEl = document.getElementById('nuLocLat');
+      var lngEl = document.getElementById('nuLocLng');
+      var geoBtn = document.getElementById('nuGeoBtn');
+      if (!inp) return;
+
+      function saveLocCookie(lat, lon, city) {
+        try {
+          var v = encodeURIComponent(JSON.stringify({ lat: lat, lon: lon, city: city }));
+          document.cookie = 'nuahn_wx_loc_v2=' + v + '; path=/; max-age=2592000; SameSite=Lax';
+        } catch (_) {}
+      }
+
+      inp.addEventListener('input', function () {
+        try { localStorage.setItem('nuahn_loc_manual', '1'); } catch (_) {}
+        if (latEl) latEl.value = '';
+        if (lngEl) lngEl.value = '';
+      });
+
+      function detectLocation(force) {
+        if (!navigator.geolocation) return;
+        try {
+          if (!force && localStorage.getItem('nuahn_loc_manual') === '1') return;
+        } catch (_) {}
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          var lat = pos.coords.latitude.toFixed(4);
+          var lon = pos.coords.longitude.toFixed(4);
+          if (latEl) latEl.value = lat;
+          if (lngEl) lngEl.value = lon;
+          fetch('<?= nu_e(nu_url('public/weather_api.php')) ?>?lat=' + lat + '&lon=' + lon)
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d && d.city) {
+                inp.value = d.city;
+                saveLocCookie(parseFloat(lat), parseFloat(lon), d.city);
+                if (force) { try { localStorage.removeItem('nuahn_loc_manual'); } catch (_) {} }
+              }
+            }).catch(function () {});
+        }, function () {}, { timeout: 6000 });
+      }
+
+      if (geoBtn) geoBtn.addEventListener('click', function () { detectLocation(true); });
+      detectLocation(false);
+    })();
+    </script>
 
     <div class="nu-v4-bento">
       <div class="nu-v4-bcard">

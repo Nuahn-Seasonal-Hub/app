@@ -4626,9 +4626,28 @@ h4, h5, .h4, .h5 { font-weight: 600; }
 }
 .nu-v4-search__lbl { font-size: 11px; font-weight: 600; color: var(--ink); line-height: 1.2; }
 .nu-v4-search__val { font-size: 11px; color: var(--muted); line-height: 1.2; }
-.nu-v4-search__seg input {
-  border: 0; background: transparent; color: var(--ink); font-size: 12px; width: 100%; padding: 0; outline: none;
+.nu-v4-search__seg input,
+.nu-v4-search__seg select {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  width: 100%;
+  padding: 2px 0 0;
+  outline: none;
+  cursor: pointer;
+  appearance: auto;
 }
+.nu-v4-search__seg input { cursor: text; }
+.nu-v4-search__seg select option { background: var(--surface); color: var(--ink); }
+.nu-geo-btn {
+  width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--muted); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  transition: color .15s ease, border-color .15s ease;
+}
+.nu-geo-btn:hover { color: var(--accent); border-color: var(--accent); }
 .nu-v4-search__div { width: 1px; height: 28px; background: var(--line); flex-shrink: 0; }
 @media (max-width: 720px) {
   .nu-v4-search { flex-direction: column; align-items: stretch; border-radius: 24px; padding: 14px; margin-top: -24px; }
