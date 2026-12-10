@@ -413,8 +413,129 @@ function ob_email_template(array $opts) {
 </html>';
 }
 
+/** Best-effort client IP (respects Cloudflare CF-Connecting-IP when valid, falls back to REMOTE_ADDR). */
+function ob_client_ip() {
+    $cf = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
+        return substr($cf, 0, 45);
+    }
+    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'), 0, 45);
+}
+
+/** Idempotently create the lightweight DB-backed rate_limits table used for anti-bot & email send caps. */
+function ob_ensure_rate_limits_table() {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        mk_db()->exec("CREATE TABLE IF NOT EXISTS `ob_rate_limits` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+            `bucket_key` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+            `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_bucket_created` (`bucket_key`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {
+        error_log('ob_ensure_rate_limits_table: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Check a sliding-window DB rate limit for $bucketKey.
+ * Returns true if under $maxHits within $windowSeconds (recording the hit when $record=true), false if exceeded.
+ */
+function ob_rate_limit_check($bucketKey, $maxHits, $windowSeconds, $record = true) {
+    if (PHP_SAPI === 'cli') return true;
+    try {
+        ob_ensure_rate_limits_table();
+        $db = mk_db();
+        $key = substr((string) $bucketKey, 0, 120);
+        $win = max(1, (int) $windowSeconds);
+        $st = $db->prepare('SELECT COUNT(*) FROM `ob_rate_limits` WHERE `bucket_key` = ? AND `created_at` > DATE_SUB(NOW(), INTERVAL ? SECOND)');
+        $st->execute([$key, $win]);
+        $count = (int) $st->fetchColumn();
+        if ($count >= (int) $maxHits) {
+            return false;
+        }
+        if ($record) {
+            $db->prepare('INSERT INTO `ob_rate_limits` (`bucket_key`) VALUES (?)')->execute([$key]);
+            if (random_int(1, 100) === 1) {
+                $db->exec('DELETE FROM `ob_rate_limits` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL 48 HOUR)');
+            }
+        }
+        return true;
+    } catch (Throwable $e) {
+        error_log('ob_rate_limit_check: ' . $e->getMessage());
+        return true;
+    }
+}
+
+/** Render invisible honeypot + signed form-load timestamp fields to block automated POST bots. */
+function ob_bot_guard_fields() {
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $ts = (string) time();
+    $sig = hash_hmac('sha256', $ts . '|' . session_id(), mk_csrf_token());
+    return '<div style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">'
+         . '<label>Website<input type="text" name="website_url" value="" tabindex="-1" autocomplete="off"></label>'
+         . '</div>'
+         . '<input type="hidden" name="_ob_ts" value="' . htmlspecialchars($ts, ENT_QUOTES, 'UTF-8') . '">'
+         . '<input type="hidden" name="_ob_sig" value="' . htmlspecialchars($sig, ENT_QUOTES, 'UTF-8') . '">';
+}
+
+/** Verify honeypot, User-Agent, and signed minimum form-fill timing. Throws MkError on bot submission. */
+function ob_bot_guard_verify($minSeconds = 2, $maxSeconds = 7200) {
+    if (PHP_SAPI === 'cli') return;
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $ua = trim((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    if ($ua === '') {
+        error_log('ob_bot_guard blocked empty UA from ' . ob_client_ip());
+        throw new MkError('Automated submissions are not allowed. Please try again from a browser.');
+    }
+    $hp = trim((string) ($_POST['website_url'] ?? ''));
+    if ($hp !== '') {
+        error_log('ob_bot_guard blocked honeypot hit from ' . ob_client_ip());
+        throw new MkError('Unable to process this request. Please refresh the page and try again.');
+    }
+    $ts  = trim((string) ($_POST['_ob_ts'] ?? ''));
+    $sig = trim((string) ($_POST['_ob_sig'] ?? ''));
+    if ($ts === '' || $sig === '' || !ctype_digit($ts)) {
+        error_log('ob_bot_guard blocked missing token from ' . ob_client_ip());
+        throw new MkError('Your form session expired. Please refresh the page and try again.');
+    }
+    $expected = hash_hmac('sha256', $ts . '|' . session_id(), mk_csrf_token());
+    if (!hash_equals($expected, $sig)) {
+        error_log('ob_bot_guard blocked invalid sig from ' . ob_client_ip());
+        throw new MkError('Your form session expired. Please refresh the page and try again.');
+    }
+    $elapsed = time() - (int) $ts;
+    if ($elapsed < (int) $minSeconds) {
+        error_log('ob_bot_guard blocked fast submit (' . $elapsed . 's) from ' . ob_client_ip());
+        throw new MkError('Please wait a moment before submitting the form.');
+    }
+    if ($elapsed > (int) $maxSeconds) {
+        throw new MkError('This page has been open too long. Please refresh and try again.');
+    }
+}
+
 /** Send an email via Resend HTTP API (with automatic fallback to onboarding@resend.dev if custom domain is still verifying, or PHP mail()). */
 function ob_send_email($toEmail, $subject, $html, $text) {
+    $ip = ob_client_ip();
+    $normTo = strtolower(trim((string) $toEmail));
+    // Hard DB-backed anti-abuse guardrails + global daily circuit breaker under Resend's 100/day free cap
+    if (!ob_rate_limit_check('mail_ip_10m:' . $ip, 3, 600, false)
+        || !ob_rate_limit_check('mail_ip_1h:' . $ip, 6, 3600, false)
+        || !ob_rate_limit_check('mail_to_1h:' . hash('sha256', $normTo), 3, 3600, false)
+        || !ob_rate_limit_check('mail_global_1h', 25, 3600, false)
+        || !ob_rate_limit_check('mail_global_24h', 75, 86400, false)) {
+        error_log('ob_send_email blocked by rate limit (ip=' . $ip . ', to=' . $normTo . ')');
+        return ['delivered' => false, 'provider' => 'rate_limited', 'error' => 'Email rate limit exceeded'];
+    }
+    ob_rate_limit_check('mail_ip_10m:' . $ip, 3, 600, true);
+    ob_rate_limit_check('mail_ip_1h:' . $ip, 6, 3600, true);
+    ob_rate_limit_check('mail_to_1h:' . hash('sha256', $normTo), 3, 3600, true);
+    ob_rate_limit_check('mail_global_1h', 25, 3600, true);
+    ob_rate_limit_check('mail_global_24h', 75, 86400, true);
+
     $fromAddr = ob_cfg('mail_from', 'no-reply@nuahnseasonalhub.com');
     $resendKey = ob_cfg('resend_api_key');
     if ($resendKey !== '' && function_exists('curl_init')) {

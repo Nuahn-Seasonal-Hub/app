@@ -77,11 +77,22 @@ try {
 
         // ---------- 2b. Send Email OTP (JSON) ----------
         case 'email_otp_send': {
+            if (trim((string) ($_POST['website_url'] ?? '')) !== '' || trim((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) === '') {
+                throw new MkError('Unable to send verification code right now.');
+            }
+            $ip = ob_client_ip();
+            if (!ob_rate_limit_check('eotp_ip_1h:' . $ip, 5, 3600)) {
+                throw new MkError('Too many email code requests from this network. Please wait a while and try again.');
+            }
             $purpose = in_array($_POST['purpose'] ?? 'login', ['signup', 'login', 'verify'], true)
                 ? (string) $_POST['purpose'] : 'login';
             $email = strtolower(trim((string) filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL)));
             if ($email === '' || ob_is_placeholder_email($email)) {
                 throw new MkError('Enter a valid email address.');
+            }
+            if (!ob_rate_limit_check('eotp_em_30s:' . hash('sha256', $email), 1, 30)
+                || !ob_rate_limit_check('eotp_em_1h:' . hash('sha256', $email), 4, 3600)) {
+                throw new MkError('Please wait before requesting another code for this email address.');
             }
             $userName = trim((string) ($_POST['name'] ?? ''));
             if ($purpose === 'login') {
@@ -145,6 +156,10 @@ try {
 
         // ---------- 3. Provider Onboarding Step 1 (Account + Trade + City + Phone OTP) ----------
         case 'provider_step1': {
+            ob_bot_guard_verify(2);
+            if (!ob_rate_limit_check('signup_ip_1h:' . ob_client_ip(), 3, 3600)) {
+                throw new MkError('Too many signup attempts from this network. Please try again later.');
+            }
             $name     = trim((string) ($_POST['name'] ?? ''));
             $email    = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
             $password = (string) ($_POST['password'] ?? '');
@@ -314,6 +329,10 @@ try {
             if (!$u || ob_is_placeholder_email($u['email'] ?? '')) {
                 throw new MkError('Add an email address in Profile Settings first.');
             }
+            if (!ob_rate_limit_check('resend_u_60s:' . $uid, 1, 60)
+                || !ob_rate_limit_check('resend_u_1h:' . $uid, 3, 3600)) {
+                throw new MkError('Please wait at least 60 seconds before requesting another verification email.');
+            }
             ob_email_send_verification($uid);
             flashSuccess('Verification email sent. Check your inbox (or use the beta link shown below).');
             $back = mk_safe_next($_POST['back'] ?? '');
@@ -323,6 +342,10 @@ try {
 
         // ---------- 7b. Client 3-Step Signup (Email + Password, Email OTP, OR SMS OTP) ----------
         case 'client_signup': {
+            ob_bot_guard_verify(2);
+            if (!ob_rate_limit_check('signup_ip_1h:' . ob_client_ip(), 3, 3600)) {
+                throw new MkError('Too many signup attempts from this network. Please try again later.');
+            }
             ob_ensure_users_schema();
             $rawMode = (string) ($_POST['signup_mode'] ?? 'email');
             $mode   = in_array($rawMode, ['email', 'email_otp', 'otp'], true) ? $rawMode : 'email';
@@ -496,6 +519,10 @@ try {
             if (!isset($_SESSION['user_id'])) ob_redirect('public/login.php');
             ob_ensure_users_schema();
             $uid = mk_uid();
+            if (!ob_rate_limit_check('resend_u_60s:' . $uid, 1, 60)
+                || !ob_rate_limit_check('resend_u_1h:' . $uid, 3, 3600)) {
+                throw new MkError('Please wait a minute before updating and re-verifying your email again.');
+            }
             $email = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
             if (!$email) throw new MkError('Enter a valid email address.');
             $chk = mk_db()->prepare('SELECT id FROM `users` WHERE `email` = ? AND `id` != ? LIMIT 1');

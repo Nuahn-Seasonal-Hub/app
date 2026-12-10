@@ -21,6 +21,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
         $submittedEmail = trim((string) ($_POST['email'] ?? ''));
         try {
+            ob_bot_guard_verify(1);
+            if (!ob_rate_limit_check('pwreset_ip_1h:' . ob_client_ip(), 5, 3600)) {
+                throw new MkError('Too many password reset requests from this network. Please try again later.');
+            }
             $res = ob_password_reset_request($submittedEmail, $isStaffPortal);
             $sentDone = true;
             $previewUrl = $res['preview_url'] ?? null;
@@ -75,6 +79,7 @@ include_once __DIR__ . '/../includes/header.php';
       <?php else: ?>
         <form method="POST" action="forgot_password.php<?= $isStaffPortal ? '?portal=admin' : '' ?>" class="auth-form">
           <?= nu_csrf_field() ?>
+          <?= ob_bot_guard_fields() ?>
           <?php if ($isStaffPortal): ?><input type="hidden" name="portal" value="admin"><?php endif; ?>
 
           <label class="field" for="fp-email">

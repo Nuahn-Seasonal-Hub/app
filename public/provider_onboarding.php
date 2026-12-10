@@ -63,6 +63,7 @@ include_once __DIR__ . '/../includes/header.php';
         <?= nu_csrf_field() ?>
         <input type="hidden" name="do" value="provider_step1">
         <input type="hidden" name="back" value="public/provider_onboarding.php?step=1">
+        <?= ob_bot_guard_fields() ?>
 
         <p class="ob-step-err" id="obStepErr" role="alert" aria-live="polite"></p>
 
