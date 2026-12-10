@@ -164,16 +164,15 @@ $bodyClass = [
   </div>
 </header>
 <div id="season-menu" class="sheet sheet--season" popover>
-  <div class="sheet__label">Seasonal theme</div>
   <button type="button" class="menu-item" data-season-pick="auto" data-auto-season="<?= nu_e($nuAutoSeason) ?>">
     <span class="season-dot season-dot--lg" data-auto-season-dot style="background:<?= nu_e($nuSeasons[$nuAutoSeason][1]) ?>"></span>
-    <span>Auto · Live weather<small data-auto-season-sub><?= $nuWxSeason['temp'] !== null ? nu_e($nuWxSeason['temp'] . '°C · ' . $nuWxSeason['label'] . ' → ' . $nuSeasons[$nuAutoSeason][0]) : nu_e('Detected: ' . $nuSeasons[$nuAutoSeason][0]) ?></small></span>
+    <span>Auto</span>
   </button>
   <div class="menu-sep"></div>
 <?php foreach ($nuSeasons as $nuSk => $nuSvSeason): ?>
   <button type="button" class="menu-item" data-season-pick="<?= nu_e($nuSk) ?>" data-season-color="<?= nu_e($nuSvSeason[1]) ?>" data-season-name="<?= nu_e($nuSvSeason[0]) ?>">
     <span class="season-dot season-dot--lg" style="background:<?= nu_e($nuSvSeason[1]) ?>"></span>
-    <span><?= nu_e($nuSvSeason[0]) ?><small><?= nu_e($nuSvSeason[2]) ?></small></span>
+    <span><?= nu_e($nuSvSeason[0]) ?></span>
   </button>
 <?php endforeach; ?>
 </div>

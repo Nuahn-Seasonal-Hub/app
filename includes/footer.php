@@ -30,6 +30,23 @@ $nuNav = nu_nav_items();
       <div>
         <a class="brand" href="<?= nu_e(nu_url('public/index.php')) ?>"><?= nu_logo(40, 'dark') ?></a>
         <p>A trusted marketplace connecting homeowners with vetted local independent pros. Built for Canadian seasons.</p>
+<?php
+$nuFootSeason = $nuSeason ?? 'winter';
+$nuFootSeasons = $nuSeasons ?? [
+    'winter' => ['Winter', '#0F5E8C'],
+    'spring' => ['Spring', '#157A54'],
+    'summer' => ['Summer', '#C47A0A'],
+    'fall'   => ['Fall',   '#B44B1E'],
+];
+$nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
+?>
+        <div class="footer-season">
+          <button type="button" class="season-btn season-btn--footer" popovertarget="season-menu" aria-label="Switch season" title="Switch season">
+            <span class="season-dot" data-season-dot style="background:<?= nu_e($nuFootCur[1]) ?>"></span>
+            <span class="season-btn__lbl" data-season-label><?= nu_e($nuFootCur[0]) ?></span>
+            <?= nu_lucide('chevron-down', 14) ?>
+          </button>
+        </div>
       </div>
       <div>
         <h2 class="footer-h">Services</h2>

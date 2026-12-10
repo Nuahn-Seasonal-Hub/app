@@ -4870,3 +4870,26 @@ body:not(.page-landing) .topnav__inner {
     margin-left: 0 !important;
   }
 }
+
+/* Footer season switcher & compact season dropdown */
+.footer-season {
+  margin-top: 18px;
+}
+.site-footer .season-btn--footer {
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: #F4F6FB;
+  padding: 0 14px;
+  gap: 8px;
+}
+.site-footer .season-btn--footer:hover {
+  background: rgba(255, 255, 255, .15);
+  border-color: rgba(255, 255, 255, .28);
+  color: #FFFFFF;
+}
+.site-footer .season-btn--footer .season-btn__lbl {
+  display: inline !important;
+}
+.sheet--season {
+  width: 176px !important;
+}
