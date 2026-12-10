@@ -259,34 +259,6 @@ $isExactProv = in_array($activeCity, $caProvinces, true);
         </a>
       </div>
 
-      <div class="nu-v4-bcard nu-v4-bcard--soft">
-        <div class="nu-v4-stats">
-          <div>
-            <div style="color:var(--muted)"><?= nu_lucide('badge-check', 18) ?></div>
-            <div class="nu-v4-stats__n">100%</div>
-            <div class="nu-v4-stats__l">Escrow Safe</div>
-          </div>
-          <div>
-            <div style="color:var(--muted)"><?= nu_lucide('users', 18) ?></div>
-            <div class="nu-v4-stats__n">250+</div>
-            <div class="nu-v4-stats__l">Vetted Pros</div>
-          </div>
-          <div>
-            <div style="color:var(--muted)"><?= nu_lucide('clock', 18) ?></div>
-            <div class="nu-v4-stats__n">45 min</div>
-            <div class="nu-v4-stats__l">Avg Arrival</div>
-          </div>
-        </div>
-        <div class="nu-v4-avatars">
-          <div class="nu-v4-avstack">
-            <span style="background:#0F5E8C">JM</span>
-            <span style="background:#157A54">PN</span>
-            <span style="background:var(--obsidian);color:var(--obsidian-ink)">+</span>
-          </div>
-          <p style="font-size:11px;color:var(--muted);margin:0;line-height:1.4">&ldquo;Cleared my driveway before 7 AM with before &amp; after photos. Seamless.&rdquo;</p>
-        </div>
-      </div>
-
       <a class="nu-v4-bcard nu-v4-bcard--grad" href="<?= nu_e(nu_url('public/plans.php')) ?>">
         <span style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center"><?= nu_lucide('calendar', 16) ?></span>
         <div>
@@ -361,6 +333,33 @@ $svcSlides = [
         </div>
       </article>
 <?php endforeach; ?>
+      <aside class="nu-v4-scard nu-v4-scard--stats" aria-label="Platform highlights">
+        <div class="nu-v4-stats">
+          <div>
+            <div style="color:var(--muted)"><?= nu_lucide('badge-check', 18) ?></div>
+            <div class="nu-v4-stats__n">100%</div>
+            <div class="nu-v4-stats__l">Escrow Safe</div>
+          </div>
+          <div>
+            <div style="color:var(--muted)"><?= nu_lucide('users', 18) ?></div>
+            <div class="nu-v4-stats__n">250+</div>
+            <div class="nu-v4-stats__l">Vetted Pros</div>
+          </div>
+          <div>
+            <div style="color:var(--muted)"><?= nu_lucide('clock', 18) ?></div>
+            <div class="nu-v4-stats__n">45 min</div>
+            <div class="nu-v4-stats__l">Avg Arrival</div>
+          </div>
+        </div>
+        <div class="nu-v4-avatars">
+          <div class="nu-v4-avstack">
+            <span style="background:#0F5E8C">JM</span>
+            <span style="background:#157A54">PN</span>
+            <span style="background:var(--obsidian);color:var(--obsidian-ink)">+</span>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin:0;line-height:1.45">&ldquo;Cleared my driveway before 7 AM with before &amp; after photos. Seamless.&rdquo;</p>
+        </div>
+      </aside>
     </div>
 
     <div class="nu-v4-svc-sub nu-v4-svc-sub--soon">
