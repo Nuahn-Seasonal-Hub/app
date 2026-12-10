@@ -1,0 +1,8 @@
+.git
+.gitignore
+docs/
+tests/
+config/db.php
+uploads/jobs/*
+*.log
+README.md
