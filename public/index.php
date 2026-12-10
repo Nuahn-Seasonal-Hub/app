@@ -35,59 +35,134 @@ $isClient = isRole('client');
 $postUrl = $isClient ? nu_url('public/jobs.php#post') : nu_url('public/register.php?next=' . rawurlencode('public/jobs.php#post'));
 ?>
 
-<div class="wrap lhero-shell">
-  <section class="lhero lhero--sculpted">
-    <picture class="lhero__img">
-      <source media="(max-width: 640px)" type="image/avif" srcset="<?= nu_e($hp('hero-winter-house-m-480.avif') . ' 480w, ' . $hp('hero-winter-house-m-800.avif') . ' 800w') ?>" sizes="100vw">
-      <source media="(max-width: 640px)" type="image/webp" srcset="<?= nu_e($hp('hero-winter-house-m-480.webp') . ' 480w, ' . $hp('hero-winter-house-m-800.webp') . ' 800w') ?>" sizes="100vw">
-      <source type="image/avif" srcset="<?= nu_e($hp('hero-winter-house-768.avif') . ' 768w, ' . $hp('hero-winter-house-1280.avif') . ' 1280w, ' . $hp('hero-winter-house-1920.avif') . ' 1920w') ?>" sizes="100vw">
-      <source type="image/webp" srcset="<?= nu_e($hp('hero-winter-house-768.webp') . ' 768w, ' . $hp('hero-winter-house-1280.webp') . ' 1280w, ' . $hp('hero-winter-house-1920.webp') . ' 1920w') ?>" sizes="100vw">
-      <img src="<?= nu_e($hp('hero-winter-house-1920.jpg')) ?>" alt="Snowy suburban street with two-storey homes after a fresh snowfall" width="1920" height="800" fetchpriority="high" decoding="async">
-    </picture>
-    <div class="lhero__grid">
-      <div class="lhero__copy">
-        <div class="lhero__eyebrow enter">EVERY SEASON &middot; ONE TRUSTED HUB</div>
-        <h1 class="lhero__title enter">Every season.<br>Trusted local pros.<br><em>One hub.</em></h1>
-        <p class="lhero__lead enter" style="--i:1">A trusted marketplace connecting homeowners with vetted local independent pros.<br>Winter snow removal and mobile mechanics launch first, end of November 2026.</p>
-        <div class="lhero__actions enter" style="--i:2">
-          <a class="nu-cta-pill" href="#services">
-            <span>Explore Services</span>
-            <span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span>
-          </a>
-          <a class="nu-glass-pill" href="<?= nu_e(nu_url('public/calendar.php')) ?>">
-            <span class="nu-glass-pill__dot"></span>
-            <span>Live Weather Sync</span>
+<?php
+$seasonMeta = [
+    'winter' => ['label' => 'WINTER', 'title2' => 'Winter Care',    'feat' => 'Driveway Snow Clearing'],
+    'spring' => ['label' => 'SPRING', 'title2' => 'Spring Cleanup', 'feat' => 'Yard & Gutter Refresh'],
+    'summer' => ['label' => 'SUMMER', 'title2' => 'Summer Care',    'feat' => 'Lawn & Mobile Detailing'],
+    'fall'   => ['label' => 'FALL',   'title2' => 'Fall Prep',      'feat' => 'Leaf Removal & Winterizing'],
+];
+$sm = $seasonMeta[$nuSeason ?? 'winter'] ?? $seasonMeta['winter'];
+?>
+<div class="wrap nu-v4-wrap">
+  <div class="nu-v4-frame">
+    <section class="nu-v4-hero">
+      <div class="nu-v4-hero__grid">
+        <div>
+          <div class="nu-v4-eyebrow">EVERY SEASON &middot; ONE TRUSTED HUB &middot; <?= nu_e($sm['label']) ?></div>
+          <h1 class="nu-v4-title">Effortless Home<br><span><?= nu_e($sm['title2']) ?></span> On Demand</h1>
+          <p class="nu-v4-lead">Connect with vetted local pros for snow clearing, mobile mechanics, and year-round seasonal care &mdash; with escrow protection and photo proof.</p>
+          <div class="lhero__actions">
+            <a class="nu-cta-pill" href="#services">
+              <span>Explore Services</span>
+              <span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span>
+            </a>
+            <a class="nu-glass-pill" href="<?= nu_e(nu_url('public/calendar.php')) ?>">
+              <span class="nu-glass-pill__dot"></span>
+              <span>Live Weather Sync</span>
+            </a>
+          </div>
+        </div>
+
+        <div>
+          <a class="nu-spot-card" href="<?= nu_e(nu_book_url('snow-removal')) ?>">
+            <div class="nu-spot-card__top">
+              <div>
+                <span class="nu-pill">Next Available</span>
+                <div class="nu-spot-card__title"><?= nu_e($sm['feat']) ?></div>
+                <div class="nu-spot-card__sub"><?= nu_lucide('map-pin', 14) ?> <?= nu_e($weather['city'] ?? 'Edmonton, AB') ?> &middot; Today</div>
+              </div>
+              <span class="nu-spot-card__go" aria-hidden="true"><?= nu_lucide('arrow-right', 15) ?></span>
+            </div>
+            <div class="nu-spot-card__foot">
+              <span class="nu-tabnums">Est. $75 &ndash; $110 CAD</span>
+              <span class="nu-spot-card__rate nu-tabnums"><?= nu_lucide('star', 13) ?> 4.9 (124)</span>
+            </div>
           </a>
         </div>
       </div>
+    </section>
 
-      <div class="lhero__spot enter" style="--i:2">
-        <a class="nu-spot-card" href="<?= nu_e(nu_url('public/calendar.php')) ?>">
-          <div class="nu-spot-card__top">
-            <div>
-              <span class="nu-pill">Live Weather</span>
-              <div class="nu-spot-card__title"><?= nu_e($weather['city'] ?? 'Edmonton, AB') ?></div>
-              <div class="nu-spot-card__sub"><?= nu_lucide('cloud-sun', 14) ?> <?= isset($weather['temp']) ? nu_e($weather['temp'] . '°C · ' . ($weather['label'] ?? 'Forecast ready')) : 'Seasonal forecast ready' ?></div>
-            </div>
-            <span class="nu-spot-card__go" aria-hidden="true"><?= nu_lucide('arrow-right', 15) ?></span>
-          </div>
-          <div class="nu-spot-card__foot">
-            <span>Snow Removal &amp; Mechanics</span>
-            <span class="nu-spot-card__rate"><?= nu_lucide('badge-check', 14) ?> Vetted Pros</span>
-          </div>
-        </a>
+    <form class="nu-v4-search" action="#services" method="get" role="search">
+      <div class="nu-v4-search__seg">
+        <?= nu_lucide('briefcase', 16) ?>
+        <div>
+          <div class="nu-v4-search__lbl">Service</div>
+          <div class="nu-v4-search__val"><?= nu_e($sm['feat']) ?></div>
+        </div>
       </div>
-    </div>
-  </section>
+      <div class="nu-v4-search__div"></div>
+      <label class="nu-v4-search__seg" style="cursor:text">
+        <?= nu_lucide('map-pin', 16) ?>
+        <div style="flex:1;min-width:0">
+          <div class="nu-v4-search__lbl">Location</div>
+          <input type="text" name="address" value="<?= nu_e($addr) ?>" placeholder="<?= nu_e($weather['city'] ?? 'Edmonton, AB') ?>" autocomplete="street-address">
+        </div>
+      </label>
+      <div class="nu-v4-search__div"></div>
+      <div class="nu-v4-search__seg">
+        <?= nu_lucide('calendar', 16) ?>
+        <div>
+          <div class="nu-v4-search__lbl">When</div>
+          <div class="nu-v4-search__val">Today, 2&ndash;4 PM</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit" style="padding:11px 22px;display:inline-flex;align-items:center;gap:8px;flex-shrink:0">
+        <?= nu_lucide('search', 15) ?> <span>Find a Pro</span>
+      </button>
+    </form>
 
-  <form class="addr addr--float enter" style="--i:3" action="#services" method="get" role="search">
-    <label class="addr__field">
-      <?= nu_lucide('map-pin', 17) ?>
-      <span class="sr-only">Service address</span>
-      <input type="text" name="address" value="<?= nu_e($addr) ?>" placeholder="Enter your service address (e.g. Edmonton, AB)" autocomplete="street-address">
-    </label>
-    <button class="btn btn-primary btn-lg" type="submit"><?= nu_lucide('search', 16) ?> Find services</button>
-  </form>
+    <div class="nu-v4-bento">
+      <a class="nu-v4-bcard" href="<?= nu_e(nu_book_url('snow-removal')) ?>">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="nu-pill nu-pill--muted">FEATURED SERVICE</span>
+          <span class="icon-btn" style="width:32px;height:32px"><?= nu_lucide('arrow-right', 14) ?></span>
+        </div>
+        <div>
+          <div style="font-size:1.05rem;font-weight:700"><?= nu_e($sm['feat']) ?></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:5px" class="nu-tabnums">
+            <span style="color:var(--accent)"><?= nu_lucide('star', 13) ?></span> 4.9 &middot; Photo-verified completion
+          </div>
+        </div>
+      </a>
+
+      <div class="nu-v4-bcard nu-v4-bcard--soft">
+        <div class="nu-v4-stats">
+          <div>
+            <div style="color:var(--muted)"><?= nu_lucide('badge-check', 18) ?></div>
+            <div class="nu-v4-stats__n">100%</div>
+            <div class="nu-v4-stats__l">Escrow Safe</div>
+          </div>
+          <div>
+            <div style="color:var(--muted)"><?= nu_lucide('users', 18) ?></div>
+            <div class="nu-v4-stats__n">250+</div>
+            <div class="nu-v4-stats__l">Vetted Pros</div>
+          </div>
+          <div>
+            <div style="color:var(--muted)"><?= nu_lucide('clock', 18) ?></div>
+            <div class="nu-v4-stats__n">45 min</div>
+            <div class="nu-v4-stats__l">Avg Arrival</div>
+          </div>
+        </div>
+        <div class="nu-v4-avatars">
+          <div class="nu-v4-avstack">
+            <span style="background:#0F5E8C">JM</span>
+            <span style="background:#157A54">PN</span>
+            <span style="background:var(--obsidian);color:var(--obsidian-ink)">+</span>
+          </div>
+          <p style="font-size:11px;color:var(--muted);margin:0;line-height:1.4">&ldquo;Cleared my driveway before 7 AM with before &amp; after photos. Seamless.&rdquo;</p>
+        </div>
+      </div>
+
+      <a class="nu-v4-bcard nu-v4-bcard--grad" href="<?= nu_e(nu_url('public/plans.php')) ?>">
+        <span style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center"><?= nu_lucide('calendar', 16) ?></span>
+        <div>
+          <div style="font-size:1.05rem;font-weight:700">Seasonal Plans</div>
+          <div style="font-size:12px;opacity:.82;margin-top:4px">Auto-dispatch on snowfall &gt; 5 cm.</div>
+        </div>
+      </a>
+    </div>
+  </div>
 </div>
 
 <main class="wrap lmain" id="services">

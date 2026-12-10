@@ -41,24 +41,167 @@ if ($mkReady) {
 }
 $hour = (int) date('G');
 $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+$recentBookings = $mkReady ? array_slice(array_merge($active, mk_client_tasks($uid, true)), 0, 5) : [];
+$spotBooking = $next ?: ($active[0] ?? null);
+$nearbyPros = [];
+try {
+    $pSt = $pdo->query("
+        SELECT u.id,
+               COALESCE(NULLIF(TRIM(CONCAT(COALESCE(u.firstname,''),' ',COALESCE(u.lastname,''))),''), u.name, 'Provider') AS display_name,
+               COALESCE(NULLIF(u.profession,''), 'Seasonal Service Pro') AS profession,
+               COALESCE(AVG(pr.rating), 4.9) AS rating
+        FROM users u
+        LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
+        WHERE u.role = 'provider'
+        GROUP BY u.id
+        ORDER BY rating DESC, u.id DESC
+        LIMIT 2
+    ");
+    $nearbyPros = $pSt->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {
+}
 include "../includes/header.php";
 ?>
 
-<section class="band">
-  <div class="wrap band__row">
-    <div class="welcome enter">
-      <span class="avatar"><?= nu_e(nu_initials($_SESSION['user_name'] ?? 'C')) ?></span>
-      <div>
-        <p class="welcome__hi"><?= $greet ?>,</p>
-        <h1 style="margin:0">Welcome, <?= htmlspecialchars($_SESSION['user_name'] ?? 'Client'); ?>!</h1>
+<div class="wrap">
+  <section class="nu-dash-shell">
+    <div class="nu-dash-top">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <span style="font-size:1.1rem;font-weight:800;letter-spacing:-0.02em">nuahn.</span>
+        <div class="nu-dash-seg">
+          <a href="client_home.php" class="is-on">Client</a>
+          <a href="provider_directory.php">Providers</a>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <form action="provider_directory.php" method="get" style="display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted)">
+          <?= nu_lucide('search', 14) ?>
+          <input type="search" name="search" placeholder="Search jobs, providers…" style="border:0;background:transparent;color:var(--ink);font-size:12px;outline:none;width:170px">
+        </form>
+        <a class="btn btn-primary btn-sm" href="post_task.php" style="padding:8px 16px;display:inline-flex;align-items:center;gap:6px">+ Post Task</a>
       </div>
     </div>
-    <div class="row-flex enter" style="--i:1">
-      <a class="btn btn-light" href="post_task.php"><?= nu_icon('plus-lg') ?> Post a task</a>
-      <a class="btn btn-glass" href="mechanics.php"><?= nu_icon('wrench-adjustable') ?> Get a mechanic</a>
+
+    <div class="nu-dash-grid">
+      <div class="nu-dash-main">
+        <nav class="nu-dash-rail" aria-label="Workspace">
+          <div class="nu-dash-rail__g">
+            <a href="client_home.php" class="is-on" title="Home"><?= nu_lucide('briefcase', 16) ?></a>
+            <a href="schedule.php" title="Schedule"><?= nu_lucide('calendar', 16) ?></a>
+            <a href="inbox.php" title="Inbox"><?= nu_lucide('message-circle', 16) ?></a>
+            <a href="notifications.php" title="Notifications"><?= nu_lucide('bell', 16) ?></a>
+          </div>
+          <a href="profile.php" style="background:var(--accent);color:#fff;border-color:transparent;font-size:12px;font-weight:600" title="Profile"><?= nu_e(nu_initials($_SESSION['user_name'] ?? 'C')) ?></a>
+        </nav>
+
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:20px">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h2 style="font-size:1rem;margin:0">Nearby Vetted Pros</h2>
+              <a href="provider_directory.php" style="font-size:12px;font-weight:600;color:var(--accent);text-decoration:none">View Directory &rarr;</a>
+            </div>
+            <div class="nu-dash-progrid">
+              <?php foreach ($nearbyPros as $pr):
+                $pInit = strtoupper(mb_substr(trim((string) $pr['display_name']), 0, 2));
+              ?>
+                <div class="nu-dash-card">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                      <span style="width:36px;height:36px;border-radius:999px;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0"><?= nu_e($pInit) ?></span>
+                      <div style="min-width:0">
+                        <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px">
+                          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($pr['display_name']) ?></span>
+                          <span style="color:var(--accent)"><?= nu_lucide('badge-check', 14) ?></span>
+                        </div>
+                        <div style="font-size:11px;color:var(--muted)"><?= nu_e($pr['profession']) ?></div>
+                      </div>
+                    </div>
+                    <a href="chat.php?user_id=<?= (int) $pr['id'] ?>" class="icon-btn" style="width:32px;height:32px" title="Message"><?= nu_lucide('message-circle', 14) ?></a>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between">
+                    <a href="provider_profile.php?id=<?= (int) $pr['id'] ?>" class="nu-pill nu-pill--muted" style="text-decoration:none">View profile</a>
+                    <span style="font-size:12px;font-weight:600;color:var(--accent);display:inline-flex;align-items:center;gap:4px" class="nu-tabnums"><?= nu_lucide('star', 13) ?> <?= number_format((float) $pr['rating'], 1) ?></span>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h2 style="font-size:1rem;margin:0">Recent Bookings</h2>
+              <div style="display:flex;gap:12px;font-size:12px;font-weight:600">
+                <a href="bookings.php" style="color:var(--ink);text-decoration:none">All</a>
+                <a href="bookings.php?tab=upcoming" style="color:var(--muted);text-decoration:none">Active</a>
+                <a href="bookings.php?tab=past" style="color:var(--muted);text-decoration:none">Completed</a>
+              </div>
+            </div>
+            <div class="nu-dash-table">
+              <div class="nu-dash-thead">
+                <span>Service</span><span>Status</span><span style="text-align:right">Amount</span><span style="text-align:right">Date</span>
+              </div>
+              <?php if (!$recentBookings): ?>
+                <div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">No bookings yet. <a href="post_task.php" style="color:var(--accent);font-weight:600">Post your first task</a></div>
+              <?php else: ?>
+                <?php foreach ($recentBookings as $rb): ?>
+                  <a class="nu-dash-trow" href="<?= nu_e(nu_booking_href($rb)) ?>">
+                    <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($rb['title']) ?></span>
+                    <span><span class="nu-pill"><?= nu_e(str_replace('_', ' ', (string) $rb['status'])) ?></span></span>
+                    <span style="text-align:right;font-weight:600" class="nu-tabnums">$<?= number_format((float) ($rb['agreed_amount'] ?: $rb['target_budget'] ?: 0), 2) ?></span>
+                    <span style="text-align:right;color:var(--muted)" class="nu-tabnums"><?= nu_e(date('M j', strtotime($rb['created_at']))) ?></span>
+                  </a>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="nu-dash-spot">
+        <?php if ($spotBooking):
+          $cName = $spotBooking['contractor_name'] ?: 'Awaiting Pro';
+          $cInit = strtoupper(mb_substr(trim((string) $cName), 0, 2));
+          $amt = (float) ($spotBooking['agreed_amount'] ?: $spotBooking['target_budget'] ?: 0);
+        ?>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,.2);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600"><?= nu_e($cInit) ?></span>
+              <div>
+                <div style="font-size:13px;font-weight:600"><?= nu_e($cName) ?></div>
+                <div style="font-size:11px;opacity:.8"><?= nu_e(ucfirst(str_replace('_', ' ', (string) $spotBooking['status']))) ?></div>
+              </div>
+            </div>
+            <a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $spotBooking['id'] ?>#messages" style="width:36px;height:36px;border-radius:999px;background:#fff;color:#14171F;display:inline-flex;align-items:center;justify-content:center" title="Message"><?= nu_lucide('message-circle', 15) ?></a>
+          </div>
+          <div class="nu-dash-spot__box">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.75;font-weight:600">Active Booking #<?= (int) $spotBooking['id'] ?></div>
+            <div style="font-size:1.15rem;font-weight:800;margin-top:4px"><?= nu_e($spotBooking['title']) ?></div>
+            <div style="font-size:12px;opacity:.82;margin-top:4px"><?= nu_e($spotBooking['address'] ?? '') ?></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="padding:10px 16px;border-radius:999px;background:rgba(0,0,0,.25);font-size:12px;font-weight:600" class="nu-tabnums">$<?= number_format($amt, 2) ?> CAD</span>
+            <a href="<?= nu_e(nu_booking_href($spotBooking)) ?>" style="flex:1;padding:10px 16px;border-radius:999px;background:#fff;color:#14171F;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">
+              <span>Track Live</span> <?= nu_lucide('arrow-right', 14) ?>
+            </a>
+          </div>
+        <?php else: ?>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="nu-pill" style="background:rgba(255,255,255,.18)!important;color:#fff!important">Ready to Book</span>
+            <span style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center"><?= nu_lucide('calendar', 16) ?></span>
+          </div>
+          <div class="nu-dash-spot__box">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.75;font-weight:600"><?= nu_e($greet) ?></div>
+            <div style="font-size:1.2rem;font-weight:800;margin-top:4px">Need a seasonal pro today?</div>
+            <div style="font-size:12px;opacity:.82;margin-top:4px">Post a snow clearing or mobile mechanic request with escrow protection.</div>
+          </div>
+          <a href="post_task.php" style="padding:11px 18px;border-radius:999px;background:#fff;color:#14171F;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">
+            <span>Post a Task</span> <?= nu_lucide('arrow-right', 14) ?>
+          </a>
+        <?php endif; ?>
+      </aside>
     </div>
-  </div>
-</section>
+  </section>
+</div>
 
 <main class="wrap page-body">
     <!-- Quick Alerts -->
