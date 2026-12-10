@@ -165,6 +165,7 @@ $sm = $seasonMeta[$nuSeason ?? 'winter'] ?? $seasonMeta['winter'];
   </div>
 </div>
 
+<?php if (false): // Legacy lower landing sections hidden pending placement instructions ?>
 <main class="wrap lmain" id="services">
   <section aria-labelledby="svc-h">
     <div class="lsec-head">
@@ -318,6 +319,7 @@ $i = 0; foreach ($live as $slug => $sv):
     <p class="text-center mt-4"><a class="btn btn-ghost btn-sm" href="<?= nu_e(nu_url('public/plans.php')) ?>">See Premium contracts, business options &amp; bidding windows <?= nu_icon('arrow-right') ?></a></p>
   </section>
 </main>
+<?php endif; ?>
 
 <script>
 (function () {

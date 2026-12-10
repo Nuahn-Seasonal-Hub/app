@@ -203,6 +203,7 @@ include "../includes/header.php";
   </section>
 </div>
 
+<?php if (false): // Legacy lower client_home sections hidden pending placement instructions ?>
 <main class="wrap page-body">
     <!-- Quick Alerts -->
     <?php if(isset($_GET['success']) && $_GET['success'] === 'profile_updated'): ?>
@@ -325,5 +326,6 @@ include "../includes/header.php";
         </a>
     </div>
 </main>
+<?php endif; ?>
 
 <?php include "../includes/footer.php"; ?>
