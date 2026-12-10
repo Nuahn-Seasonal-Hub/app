@@ -48,38 +48,10 @@ function sv_premium($sv, $visit) {
 
 $GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
+$svHero = $sv;
+$svHeroLocked = $locked;
+include __DIR__ . '/../includes/service_hero.php';
 ?>
-<div class="wrap nu-v4-wrap nu-v4-wrap--sub">
-  <div class="nu-v4-frame nu-v4-frame--sub">
-    <section class="sv-hero">
-      <?= nu_photo($sv['hero'], $sv['alt'], ['widths' => [640, 1024, 1600], 'sizes' => '(max-width: 900px) 100vw, 1200px', 'ratio' => 16 / 6, 'eager' => true, 'class' => 'sv-hero__img']) ?>
-      <div class="sv-hero__in">
-<?php if ($locked || !empty($sv['eyebrow'])): ?>
-        <div class="sv-hero__meta">
-<?php if ($locked): ?>
-          <?= nu_soon_chip() ?>
-<?php endif; ?>
-<?php if (!empty($sv['eyebrow'])): ?>
-          <span class="sv-eyebrow"><?= !empty($sv['eyebrow_icon']) ? nu_icon($sv['eyebrow_icon']) : '' ?><?= nu_e($sv['eyebrow']) ?></span>
-<?php endif; ?>
-        </div>
-<?php endif; ?>
-        <h1><?= nu_e($sv['headline']) ?></h1>
-        <p class="sv-lead"><?= nu_e($sv['lead']) ?></p>
-<?php if ($sv['perks']): ?>
-        <ul class="sv-perks">
-<?php foreach ($sv['perks'] as $pk): ?>
-          <li><?= nu_icon($pk[0]) ?><span><?= nu_e($pk[1]) ?></span></li>
-<?php endforeach; ?>
-        </ul>
-<?php endif; ?>
-      </div>
-<?php if (!empty($sv['badge'])): ?>
-      <p class="sv-hero__badge"><?= nu_icon('tree') ?><span><?= nu_e($sv['badge']) ?></span></p>
-<?php endif; ?>
-    </section>
-  </div>
-</div>
 
 <main class="svp svp--<?= nu_e($slug) ?>" id="svp">
 

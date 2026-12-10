@@ -16,11 +16,14 @@ $techCount = 0;
 if (mk_ready()) {
     try { $techCount = (int) mk_db()->query("SELECT COUNT(*) FROM contractor_profiles WHERE vetting_status = 'approved' AND FIND_IN_SET('mobile-mechanics', trades)")->fetchColumn(); } catch (Throwable $e) { $techCount = 0; }
 }
+$GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
+$svHero = nu_fixture('services')['mobile-mechanics'] ?? null;
+$svHeroLocked = false;
+include __DIR__ . '/../includes/service_hero.php';
 ?>
 <main class="mx" id="mechanics">
   <div class="mx-app">
-    <h1 class="mx-title">Mobile Mechanics</h1>
     <nav class="mx-paths" aria-label="Choose a pathway">
       <a class="mx-path mx-path--a" href="#roadside"><span class="mx-path__ic"><?= nu_icon('broadcast') ?></span><span><b>Roadside help now</b><small>Broadcast to nearby approved technicians. No scheduling.</small></span><?= nu_icon('chevron-right') ?></a>
       <a class="mx-path mx-path--b" href="#services"><span class="mx-path__ic"><?= nu_icon('calendar2-check') ?></span><span><b>Scheduled repair</b><small>Describe the job, get an itemised quote, approve, book.</small></span><?= nu_icon('chevron-right') ?></a>

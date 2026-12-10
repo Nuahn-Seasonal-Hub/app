@@ -53,13 +53,16 @@ $wizSteps = [
     4 => ['Schedule',       'Timing & notes'],
     5 => ['Budget & Post',  'Target offer'],
 ];
+$GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
+$svHero = nu_fixture('services')['snow-removal'] ?? null;
+$svHeroLocked = false;
+include __DIR__ . '/../includes/service_hero.php';
 ?>
 <main class="screen pt pt--wiz">
-  <p class="crumbs"><a href="<?= nu_e(nu_url('public/service.php')) ?>?s=snow-removal">Winter Snow Removal</a> / Post a task</p>
   <div class="screen__head">
     <div>
-      <h1>Post a snow task</h1>
+      <h2>Post a snow task</h2>
       <p>Five quick steps to describe your property and target budget. Verified local contractors send offers.</p>
     </div>
   </div>
