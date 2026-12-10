@@ -4030,6 +4030,73 @@ h4, h5, .h4, .h5 { font-weight: 600; }
 }
 [data-theme="dark"] .fc .fc-col-header-cell-cushion,
 [data-theme="dark"] .fc .fc-daygrid-day-number { color: var(--ink); }
+/* ==========================================================================
+   Balanced Neutral Canvas + Contrasting Seasonal Accents (Anti-Monochrome)
+   Keeps each season's signature primary while grounding surfaces in crisp
+   neutrals and pairing a contrasting secondary accent (--accent) per season.
+   ========================================================================== */
+:root[data-season="winter"],
+:root[data-season="spring"],
+:root[data-season="summer"],
+:root[data-season="fall"] {
+  --bg: #F7F9FB;
+  --bg-tint: #EEF2F6;
+  --surface: #FFFFFF;
+  --surface-2: #F3F6F9;
+  --surface-glass: rgba(255,255,255,.84);
+  --ink: #0F172A;
+  --ink-2: #334155;
+  --muted: #64748B;
+  --line: #E2E8F0;
+  --line-2: #CBD5E1;
+  --navy-950: #0B1220;
+  --navy-900: #111B2E;
+  --navy-800: #1A2740;
+}
+
+:root[data-theme="dark"][data-season="winter"],
+:root[data-theme="dark"][data-season="spring"],
+:root[data-theme="dark"][data-season="summer"],
+:root[data-theme="dark"][data-season="fall"] {
+  --bg: #0B1016;
+  --bg-tint: #111821;
+  --surface: #131B24;
+  --surface-2: #19232E;
+  --surface-glass: rgba(19,27,36,.86);
+  --ink: #F1F5F9;
+  --ink-2: #CBD5E1;
+  --muted: #94A3B8;
+  --line: #233040;
+  --line-2: #314155;
+  --navy-950: #070B10;
+  --navy-900: #0D141D;
+}
+
+/* Contrasting secondary accent per season */
+:root[data-season="winter"] { --accent: #D97706; --accent-bg: #FEF3C7; }
+:root[data-season="spring"] { --accent: #E05A47; --accent-bg: #FEECE9; }
+:root[data-season="summer"] { --accent: #0E7490; --accent-bg: #E0F2FE; }
+:root[data-season="fall"]   { --accent: #1F6F5B; --accent-bg: #E3F4EE; }
+
+:root[data-theme="dark"][data-season="winter"] { --accent: #F59E0B; --accent-bg: rgba(245,158,11,.16); }
+:root[data-theme="dark"][data-season="spring"] { --accent: #F87171; --accent-bg: rgba(248,113,113,.16); }
+:root[data-theme="dark"][data-season="summer"] { --accent: #22D3EE; --accent-bg: rgba(34,211,238,.15); }
+:root[data-theme="dark"][data-season="fall"]   { --accent: #34D399; --accent-bg: rgba(52,211,153,.15); }
+
+/* Apply contrasting accent to badges, pills, highlights, ratings, and secondary accents */
+.nu-pill { background: var(--accent-bg); color: var(--accent); }
+.nu-pill--ok { background: var(--success-bg); color: var(--success); }
+.nu-pill--warn { background: var(--warning-bg); color: var(--warning); }
+.nu-pill--danger { background: var(--danger-bg); color: var(--danger); }
+.nu-pill--muted { background: var(--surface-2); color: var(--muted); }
+.season-btn { border-color: var(--line-2); background: var(--surface); color: var(--ink); }
+.season-btn:hover { border-color: var(--accent); background: var(--surface-2); }
+.nu-empty-box__ic { background: var(--accent-bg); color: var(--accent); }
+.topnav { border-top: 3px solid var(--accent); }
+.navlink[aria-current="page"]::after,
+.tab[aria-current="page"] { color: var(--primary); }
+.chip--blue, .badge.bg-primary { background: var(--accent-bg) !important; color: var(--accent) !important; }
+
 [data-theme="dark"] .leaflet-popup-content-wrapper,
 [data-theme="dark"] .leaflet-popup-tip {
   background: var(--surface);
