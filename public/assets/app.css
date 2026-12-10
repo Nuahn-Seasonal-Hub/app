@@ -4733,6 +4733,95 @@ h4, h5, .h4, .h5 { font-weight: 600; }
   border-radius: 18px; padding: 16px; background: rgba(255,255,255,.14); backdrop-filter: blur(12px);
 }
 
+/* ==========================================================================
+   GLOBAL SITE-WIDE SCULPTED OVERHAUL (Every Page, Inner Headers, Cards, Footer)
+   ========================================================================== */
+/* Inner-page floating rounded header bar */
+body:not(.page-landing) .topnav {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
+  max-width: min(1200px, calc(100% - 24px));
+  margin: 12px auto 0;
+  border-radius: 999px;
+  background: var(--surface-glass) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--sh-sm);
+}
+body:not(.page-landing) .topnav__inner {
+  padding-inline: 18px;
+}
+
+/* Every inner-page .band / .hero becomes a sculpted 28px seasonal-gradient card */
+.band, .hero-band {
+  max-width: min(1200px, calc(100% - 24px));
+  margin: 20px auto 24px !important;
+  border-radius: 28px !important;
+  background: var(--nu-hero-grad) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line);
+  box-shadow: var(--sh-sm);
+  padding: clamp(24px, 3.5vw, 40px) clamp(20px, 3.5vw, 36px) !important;
+}
+.band h1, .band h2, .band p, .band .welcome__hi {
+  color: var(--ink) !important;
+}
+.band .welcome__hi, .band p { color: var(--muted) !important; }
+.band .btn-light, .band .btn-glass {
+  border-radius: 999px !important;
+  background: var(--surface-glass) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+}
+
+/* Global sculpted cards, auth cards, plans, service tiles, booking rows, sheets */
+.auth-card, .plan, .wx, .svc, .svc-wide, .scard, .brow, .stat, .card, .table-wrap, .sheet, .chat, .modal-content {
+  border-radius: 26px !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--sh-sm) !important;
+}
+[data-theme="dark"] .auth-card,
+[data-theme="dark"] .plan,
+[data-theme="dark"] .wx,
+[data-theme="dark"] .svc,
+[data-theme="dark"] .svc-wide,
+[data-theme="dark"] .scard,
+[data-theme="dark"] .brow,
+[data-theme="dark"] .stat,
+[data-theme="dark"] .card,
+[data-theme="dark"] .table-wrap,
+[data-theme="dark"] .sheet,
+[data-theme="dark"] .chat {
+  background: #1B1E28 !important;
+}
+.svc__media, .svc__media img { border-radius: 20px; }
+.lmain, .screen { max-width: 1200px; }
+.screen { max-width: 1080px; }
+
+/* Sculpted rounded Obsidian Footer inset inside page canvas */
+.site-footer {
+  max-width: min(1200px, calc(100% - 24px));
+  width: 100%;
+  margin: 40px auto 24px !important;
+  border-radius: 28px !important;
+  background: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-950) 100%) !important;
+  border: 1px solid var(--line);
+  box-shadow: var(--sh-md);
+  padding: 40px clamp(20px, 4vw, 44px) 28px !important;
+}
+
+/* Consistent Pill Account Button */
+.account-btn {
+  border-radius: 999px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink) !important;
+}
+
 [data-theme="dark"] .leaflet-popup-content-wrapper,
 [data-theme="dark"] .leaflet-popup-tip {
   background: var(--surface);

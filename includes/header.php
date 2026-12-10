@@ -126,14 +126,15 @@ $bodyClass = [
 
     <nav class="navlinks" aria-label="Main">
 <?php if ($nuRole === 'client' || !$nuLogged): ?>
-      <button type="button" class="navlink navlink--menu" popovertarget="services-menu"<?= $nuPage['tab'] === 'book' ? ' aria-current="page"' : '' ?>>Services <?= nu_icon('chevron-down') ?></button>
-      <a class="navlink" href="<?= nu_e(nu_url('public/bookings.php')) ?>"<?= $nuPage['tab'] === 'bookings' ? ' aria-current="page"' : '' ?>>My Bookings</a>
+      <a class="navlink" href="<?= nu_e($nuLogged ? nu_home_url() : nu_url('public/index.php')) ?>"<?= ($nuPage['rel'] === 'public/index.php' || $nuPage['rel'] === 'public/client_home.php') ? ' aria-current="page"' : '' ?>>Home</a>
+      <button type="button" class="navlink navlink--menu" popovertarget="services-menu"<?= ($nuPage['tab'] === 'book' && $nuPage['rel'] !== 'public/index.php') ? ' aria-current="page"' : '' ?>>Services <?= nu_icon('chevron-down') ?></button>
+      <a class="navlink" href="<?= nu_e(nu_url('public/calendar.php')) ?>"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>>Calendar</a>
+      <a class="navlink" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>"<?= $nuPage['rel'] === 'public/provider_directory.php' ? ' aria-current="page"' : '' ?>>Providers</a>
 <?php if ($nuLogged): ?>
-      <a class="navlink" href="<?= nu_e(nu_url('public/activity.php')) ?>"<?= $nuPage['tab'] === 'activity' ? ' aria-current="page"' : '' ?>>Activity</a>
+      <a class="navlink" href="<?= nu_e(nu_url('public/bookings.php')) ?>"<?= $nuPage['tab'] === 'bookings' ? ' aria-current="page"' : '' ?>>Bookings</a>
 <?php else: ?>
       <a class="navlink" href="<?= nu_e(nu_url('public/plans.php')) ?>"<?= $nuPage['rel'] === 'public/plans.php' ? ' aria-current="page"' : '' ?>>Plans</a>
 <?php endif; ?>
-      <a class="navlink" href="<?= nu_e(nu_url('public/updates.php')) ?>"<?= $nuPage['tab'] === 'messages' ? ' aria-current="page"' : '' ?>>Updates<?= $nuUnread ? '<span class="dot" aria-label="' . (int) $nuUnread . ' unread"></span>' : '' ?></a>
 <?php else: foreach ($nuNav as $item):
         if ($item[0] === 'profile') continue; ?>
       <a class="navlink" href="<?= nu_e($item[2]) ?>"<?= $item[0] === $nuPage['tab'] ? ' aria-current="page"' : '' ?>><?= nu_e($item[1]) ?><?= ($item[0] === 'messages' && $nuUnread) ? '<span class="dot" aria-label="' . (int) $nuUnread . ' unread"></span>' : '' ?></a>
@@ -148,18 +149,21 @@ $bodyClass = [
         <span class="season-dot" data-season-dot style="background:<?= nu_e($nuSeasons[$nuSeason][1]) ?>"></span>
         <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
       </button>
-      <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_lucide('calendar', 18) ?></a>
+      <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_lucide('calendar', 17) ?></a>
 <?php if ($nuLogged): ?>
-      <a class="icon-btn" href="<?= nu_e(nu_url('public/inbox.php')) ?>" aria-label="Inbox" title="Inbox"><?= nu_lucide('message-circle', 18) ?></a>
+      <a class="icon-btn" href="<?= nu_e(nu_url('public/inbox.php')) ?>" aria-label="Inbox" title="Inbox"><?= nu_lucide('message-circle', 17) ?></a>
       <?php include __DIR__ . '/notifications_dropdown.php'; ?>
 <?php endif; ?>
       <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle dark mode">
-        <span class="theme-ic-light"><?= nu_lucide('moon', 18) ?></span><span class="theme-ic-dark"><?= nu_lucide('sun', 18) ?></span>
+        <span class="theme-ic-light"><?= nu_lucide('moon', 17) ?></span><span class="theme-ic-dark"><?= nu_lucide('sun', 17) ?></span>
       </button>
 <?php if ($nuLogged): ?>
       <button type="button" class="account-btn" popovertarget="user-menu"><span class="avatar"><?= nu_e(nu_initials($nuUser ?: 'U')) ?></span><span class="account-btn__label">Account</span></button>
 <?php else: $nuReturning = nu_is_returning_visitor(); ?>
-      <a class="btn btn-primary btn-sm nav-cta-desktop" href="<?= nu_e(nu_url($nuReturning ? 'public/login.php' : 'public/register.php')) ?>"><?= $nuReturning ? 'Sign in' : 'Register' ?></a>
+      <a class="nu-cta-pill nav-cta-desktop" href="<?= nu_e(nu_url($nuReturning ? 'public/login.php' : 'public/register.php')) ?>">
+        <span><?= $nuReturning ? 'Sign in' : 'Book a Pro' ?></span>
+        <span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 13) ?></span>
+      </a>
 <?php endif; ?>
     </div>
   </div>
