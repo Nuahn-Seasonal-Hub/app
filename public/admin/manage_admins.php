@@ -1,9 +1,11 @@
 <?php
 require_once "../../config/init.php";
+require_once "../../config/csrf.php";
 // Only superadmins manage staff. users.role has no 'admin' value or is_superadmin column,
 // so "staff" here means managers and superadmins: promote = manager -> superadmin,
 // demote = superadmin -> manager.
 requireLogin('superadmin');
+$csrf = csrf_token();
 
 $stmt = $pdo->query("SELECT id, name, email, role, created_at FROM users WHERE role IN ('superadmin','manager') ORDER BY role = 'superadmin' DESC, name");
 $admins = $stmt->fetchAll();
@@ -31,9 +33,17 @@ nu_band('shield-check', 'Superadmin', 'Manage staff', 'Managers run day-to-day o
               <?php if ((int) $admin['id'] === (int) $_SESSION['user_id']): ?>
                 <span class="muted">You</span>
               <?php elseif ($isSuper): ?>
-                <a href="../../actions/demote_admin.php?id=<?= (int) $admin['id'] ?>" class="btn btn-danger-soft btn-sm" onclick="return confirm('Demote this superadmin to manager?');">Demote</a>
+                <form method="post" action="../../actions/demote_admin.php" style="display:inline" onsubmit="return confirm('Demote this superadmin to manager?');">
+                  <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf) ?>">
+                  <input type="hidden" name="id" value="<?= (int) $admin['id'] ?>">
+                  <button type="submit" class="btn btn-danger-soft btn-sm">Demote</button>
+                </form>
               <?php else: ?>
-                <a href="../../actions/promote_admin.php?id=<?= (int) $admin['id'] ?>" class="btn btn-success-soft btn-sm" onclick="return confirm('Promote this manager to superadmin?');">Promote</a>
+                <form method="post" action="../../actions/promote_admin.php" style="display:inline" onsubmit="return confirm('Promote this manager to superadmin?');">
+                  <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf) ?>">
+                  <input type="hidden" name="id" value="<?= (int) $admin['id'] ?>">
+                  <button type="submit" class="btn btn-success-soft btn-sm">Promote</button>
+                </form>
               <?php endif; ?>
             </td>
           </tr>

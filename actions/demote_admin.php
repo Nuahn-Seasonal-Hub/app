@@ -1,9 +1,15 @@
 <?php
 require_once "../config/init.php";
-// Superadmins only. Demote another superadmin to manager (never yourself).
+require_once "../config/csrf.php";
 requireLogin('superadmin');
 
-$id = intval($_GET['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_validate($_POST['_csrf'] ?? null)) {
+    flashError("Invalid security token.", "toast");
+    header("Location: ../public/admin/manage_admins.php");
+    exit;
+}
+
+$id = (int) ($_POST['id'] ?? 0);
 $stmt = $pdo->prepare("UPDATE users SET role='manager' WHERE id=? AND role='superadmin' AND id<>?");
 $stmt->execute([$id, $_SESSION['user_id']]);
 

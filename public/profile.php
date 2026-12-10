@@ -160,6 +160,8 @@ include "../includes/header.php";
 <div class="card card-pad mt-6" data-reveal>
   <div class="card-head"><span class="stat__icon stat__icon--navy"><?= nu_icon('lock') ?></span><h2>Change Password</h2></div>
   <form action="../actions/change_password.php" method="POST">
+    <?php require_once "../config/csrf.php"; ?>
+    <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
     <?php nu_password_field('current_password', 'current_password', 'Current Password'); ?>
     <div class="form-grid">
       <?php nu_password_field('new_password', 'new_password', 'New Password', 'new-password'); ?>

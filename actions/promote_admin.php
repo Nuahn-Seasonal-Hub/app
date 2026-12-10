@@ -1,9 +1,15 @@
 <?php
 require_once "../config/init.php";
-// Superadmins only. Promote a manager to superadmin (the schema has no is_superadmin column).
+require_once "../config/csrf.php";
 requireLogin('superadmin');
 
-$id = intval($_GET['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_validate($_POST['_csrf'] ?? null)) {
+    flashError("Invalid security token.", "toast");
+    header("Location: ../public/admin/manage_admins.php");
+    exit;
+}
+
+$id = (int) ($_POST['id'] ?? 0);
 $stmt = $pdo->prepare("UPDATE users SET role='superadmin' WHERE id=? AND role='manager'");
 $stmt->execute([$id]);
 
