@@ -315,8 +315,7 @@ $svcSlides = [
 ];
 ?>
 <section class="wrap nu-v4-services" id="services" aria-labelledby="svc-h">
-  <div class="nu-v4-frame nu-v4-services__frame">
-    <div class="nu-v4-sec-head">
+  <div class="nu-v4-sec-head">
       <div>
         <div class="nu-v4-eyebrow">AVAILABLE &amp; UPCOMING</div>
         <h2 id="svc-h">Our Services</h2>
@@ -384,7 +383,6 @@ $svcSlides = [
       </article>
 <?php endforeach; ?>
     </div>
-  </div>
 </section>
 
 <?php if (false): // Remaining legacy lower landing sections hidden pending placement instructions ?>

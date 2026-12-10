@@ -5049,12 +5049,9 @@ body:not(.page-landing) .topnav__inner {
 .nu-select-menu::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; }
 .nu-select-menu::-webkit-scrollbar-track { background: transparent; }
 
-/* Sculpted Service Cards Section (Landing) */
+/* Sculpted Service Cards Section (Landing — directly on page background) */
 .nu-v4-services {
-  padding: 14px 0 6px;
-}
-.nu-v4-services__frame {
-  padding: clamp(20px, 3vw, 32px);
+  padding: 28px 0 12px;
 }
 .nu-v4-sec-head {
   display: flex;
