@@ -24,6 +24,13 @@ $ins = $pdo->prepare('INSERT IGNORE INTO webhook_events (event_id, type) VALUES 
 $ins->execute([substr((string) $event['id'], 0, 80), substr((string) $event['type'], 0, 80)]);
 if (!$ins->rowCount()) { http_response_code(200); exit('Duplicate'); }
 
+// Optional audit log in stripe_webhook_logs (from Update 3 schema)
+try {
+    $pdo->prepare("INSERT IGNORE INTO stripe_webhook_logs (stripe_event_id, event_type, processing_status, payload, created_at) VALUES (?, ?, 'received', ?, NOW())")
+        ->execute([(string) $event['id'], (string) $event['type'], $payload]);
+} catch (Throwable $e) {
+}
+
 try {
     $obj = $event['data']['object'] ?? [];
     $intent = (string) ($obj['id'] ?? '');
@@ -43,10 +50,70 @@ try {
             $pi = (string) ($obj['payment_intent'] ?? '');
             if ($pi && ($tid = $taskFor($pi))) { mk_audit('payment.chargeback', 'task', $tid, 'Stripe dispute ' . substr((string) ($obj['id'] ?? ''), 0, 40), null, 'system'); mk_notify_staff($tid, 'chargeback', 'Card dispute received', 'A chargeback was opened on a job. Review it in Stripe.', nu_url('public/operations.php') . '?view=audit'); }
             break;
+
+        // Subscription & payout lifecycle events (Update 3 integration)
+        case 'checkout.session.completed':
+            if (($obj['mode'] ?? '') === 'subscription') {
+                $meta   = $obj['metadata'] ?? [];
+                $uid    = (int) ($meta['user_id'] ?? 0);
+                $planId = (int) ($meta['plan_id'] ?? 0);
+                $subId  = (string) ($obj['subscription'] ?? '');
+                $custId = (string) ($obj['customer'] ?? '');
+                if ($uid > 0 && $planId > 0 && $subId !== '') {
+                    $chk = $pdo->prepare("SELECT id FROM user_subscriptions WHERE stripe_subscription_id = ? LIMIT 1");
+                    $chk->execute([$subId]);
+                    if (!$chk->fetchColumn()) {
+                        $pdo->prepare("INSERT INTO user_subscriptions (user_id, plan_id, start_date, status, stripe_subscription_id, stripe_customer_id) VALUES (?, ?, NOW(), 'active', ?, ?)")
+                            ->execute([$uid, $planId, $subId, $custId]);
+                        $pdo->prepare("INSERT INTO subscription_logs (user_id, plan_id, action, created_at) VALUES (?, ?, 'checkout_completed', NOW())")
+                            ->execute([$uid, $planId]);
+                    }
+                }
+            }
+            break;
+        case 'invoice.payment_succeeded':
+            $subId  = (string) ($obj['subscription'] ?? '');
+            $custId = (string) ($obj['customer'] ?? '');
+            $amt    = isset($obj['amount_paid']) ? ((float) $obj['amount_paid'] / 100.0) : 0.0;
+            $cur    = strtoupper((string) ($obj['currency'] ?? 'CAD'));
+            $piId   = (string) ($obj['payment_intent'] ?? '');
+            if ($subId !== '') {
+                $sRow = $pdo->prepare("SELECT id, user_id FROM user_subscriptions WHERE stripe_subscription_id = ? LIMIT 1");
+                $sRow->execute([$subId]);
+                $sub = $sRow->fetch(PDO::FETCH_ASSOC);
+                if ($sub) {
+                    $pdo->prepare("UPDATE user_subscriptions SET status = 'active' WHERE id = ?")->execute([(int) $sub['id']]);
+                    $pdo->prepare("INSERT INTO subscription_payments (user_id, subscription_id, amount, currency, payment_type, gateway, stripe_payment_intent, stripe_customer_id, status, paid_at, created_at) VALUES (?, ?, ?, ?, 'subscription', 'stripe', ?, ?, 'paid', NOW(), NOW())")
+                        ->execute([(int) $sub['user_id'], (int) $sub['id'], $amt, $cur, $piId, $custId]);
+                }
+            }
+            break;
+        case 'invoice.payment_failed':
+            $subId = (string) ($obj['subscription'] ?? '');
+            if ($subId !== '') {
+                $pdo->prepare("UPDATE user_subscriptions SET status = 'past_due' WHERE stripe_subscription_id = ?")->execute([$subId]);
+            }
+            break;
+        case 'customer.subscription.deleted':
+            $subId = (string) ($obj['id'] ?? '');
+            if ($subId !== '') {
+                $pdo->prepare("UPDATE user_subscriptions SET status = 'canceled', end_date = NOW() WHERE stripe_subscription_id = ?")->execute([$subId]);
+            }
+            break;
+    }
+    try {
+        $pdo->prepare("UPDATE stripe_webhook_logs SET processing_status = 'processed', processed_at = NOW() WHERE stripe_event_id = ?")
+            ->execute([(string) $event['id']]);
+    } catch (Throwable $e) {
     }
     http_response_code(200); echo 'ok';
 } catch (Throwable $e) {
     $pdo->prepare('DELETE FROM webhook_events WHERE event_id = ?')->execute([(string) $event['id']]); // let Stripe retry
+    try {
+        $pdo->prepare("UPDATE stripe_webhook_logs SET processing_status = 'failed', error_message = ? WHERE stripe_event_id = ?")
+            ->execute([substr($e->getMessage(), 0, 500), (string) $event['id']]);
+    } catch (Throwable $ignore) {
+    }
     error_log('stripe webhook: ' . $e->getMessage());
     http_response_code(500); echo 'error';
 }
