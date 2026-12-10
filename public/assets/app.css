@@ -4031,71 +4031,233 @@ h4, h5, .h4, .h5 { font-weight: 600; }
 [data-theme="dark"] .fc .fc-col-header-cell-cushion,
 [data-theme="dark"] .fc .fc-daygrid-day-number { color: var(--ink); }
 /* ==========================================================================
-   Balanced Neutral Canvas + Contrasting Seasonal Accents (Anti-Monochrome)
-   Keeps each season's signature primary while grounding surfaces in crisp
-   neutrals and pairing a contrasting secondary accent (--accent) per season.
+   Nuahn Sculpted Modern Design Layer (Approved Visual Language)
+   Obsidian + Warm Alabaster neutrals (Light) & Matte Deep Slate (Dark),
+   floating frosted pill nav, 24-28px sculpted bento cards, full-pill obsidian
+   CTAs, segmented pill filters, circular icon buttons, and restrained seasonal
+   accents — zero content changes.
    ========================================================================== */
+:root,
 :root[data-season="winter"],
 :root[data-season="spring"],
 :root[data-season="summer"],
 :root[data-season="fall"] {
-  --bg: #F7F9FB;
-  --bg-tint: #EEF2F6;
+  --bg: #F6F5F2;
+  --bg-tint: #EEEDE8;
   --surface: #FFFFFF;
-  --surface-2: #F3F6F9;
-  --surface-glass: rgba(255,255,255,.84);
-  --ink: #0F172A;
+  --surface-2: #F4F3EF;
+  --surface-glass: rgba(255,255,255,.78);
+  --ink: #14171F;
   --ink-2: #334155;
   --muted: #64748B;
-  --line: #E2E8F0;
-  --line-2: #CBD5E1;
-  --navy-950: #0B1220;
-  --navy-900: #111B2E;
-  --navy-800: #1A2740;
+  --line: rgba(20,23,31,.08);
+  --line-2: rgba(20,23,31,.14);
+  --navy-950: #10131A;
+  --navy-900: #161A23;
+  --navy-800: #1E2430;
+  --obsidian: #14171F;
+  --obsidian-ink: #FFFFFF;
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 24px;
+  --r-xl: 28px;
+  --sh-sm: 0 2px 8px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.05);
+  --sh-md: 0 6px 18px rgba(15,23,42,.06), 0 18px 42px rgba(15,23,42,.09);
 }
 
+:root[data-theme="dark"],
 :root[data-theme="dark"][data-season="winter"],
 :root[data-theme="dark"][data-season="spring"],
 :root[data-theme="dark"][data-season="summer"],
 :root[data-theme="dark"][data-season="fall"] {
-  --bg: #0B1016;
-  --bg-tint: #111821;
-  --surface: #131B24;
-  --surface-2: #19232E;
-  --surface-glass: rgba(19,27,36,.86);
-  --ink: #F1F5F9;
+  --bg: #12141B;
+  --bg-tint: #181B24;
+  --surface: #1B1E28;
+  --surface-2: #242836;
+  --surface-glass: rgba(27,30,40,.78);
+  --ink: #F3F4F6;
   --ink-2: #CBD5E1;
-  --muted: #94A3B8;
-  --line: #233040;
-  --line-2: #314155;
-  --navy-950: #070B10;
-  --navy-900: #0D141D;
+  --muted: #9CA3AF;
+  --line: rgba(255,255,255,.09);
+  --line-2: rgba(255,255,255,.16);
+  --navy-950: #0C0E13;
+  --navy-900: #131620;
+  --obsidian: #FFFFFF;
+  --obsidian-ink: #14171F;
+  --sh-sm: 0 4px 16px rgba(0,0,0,.28);
+  --sh-md: 0 10px 30px rgba(0,0,0,.42);
 }
 
-/* Contrasting secondary accent per season */
-:root[data-season="winter"] { --accent: #D97706; --accent-bg: #FEF3C7; }
-:root[data-season="spring"] { --accent: #E05A47; --accent-bg: #FEECE9; }
-:root[data-season="summer"] { --accent: #0E7490; --accent-bg: #E0F2FE; }
-:root[data-season="fall"]   { --accent: #1F6F5B; --accent-bg: #E3F4EE; }
+/* Restrained seasonal accents (used for highlights, ratings, status & season dot) */
+:root[data-season="winter"] { --accent: #0F5E8C; --accent-bg: #E4F1FA; }
+:root[data-season="spring"] { --accent: #157A54; --accent-bg: #E3F5EC; }
+:root[data-season="summer"] { --accent: #B76E08; --accent-bg: #FBF1DF; }
+:root[data-season="fall"]   { --accent: #A84319; --accent-bg: #F9EAE3; }
 
-:root[data-theme="dark"][data-season="winter"] { --accent: #F59E0B; --accent-bg: rgba(245,158,11,.16); }
-:root[data-theme="dark"][data-season="spring"] { --accent: #F87171; --accent-bg: rgba(248,113,113,.16); }
-:root[data-theme="dark"][data-season="summer"] { --accent: #22D3EE; --accent-bg: rgba(34,211,238,.15); }
-:root[data-theme="dark"][data-season="fall"]   { --accent: #34D399; --accent-bg: rgba(52,211,153,.15); }
+:root[data-theme="dark"][data-season="winter"] { --accent: #4BA8E0; --accent-bg: rgba(75,168,224,.16); }
+:root[data-theme="dark"][data-season="spring"] { --accent: #34D399; --accent-bg: rgba(52,211,153,.15); }
+:root[data-theme="dark"][data-season="summer"] { --accent: #F59E0B; --accent-bg: rgba(245,158,11,.16); }
+:root[data-theme="dark"][data-season="fall"]   { --accent: #F07B4B; --accent-bg: rgba(240,123,75,.16); }
 
-/* Apply contrasting accent to badges, pills, highlights, ratings, and secondary accents */
-.nu-pill { background: var(--accent-bg); color: var(--accent); }
-.nu-pill--ok { background: var(--success-bg); color: var(--success); }
-.nu-pill--warn { background: var(--warning-bg); color: var(--warning); }
-.nu-pill--danger { background: var(--danger-bg); color: var(--danger); }
-.nu-pill--muted { background: var(--surface-2); color: var(--muted); }
-.season-btn { border-color: var(--line-2); background: var(--surface); color: var(--ink); }
-.season-btn:hover { border-color: var(--accent); background: var(--surface-2); }
-.nu-empty-box__ic { background: var(--accent-bg); color: var(--accent); }
-.topnav { border-top: 3px solid var(--accent); }
-.navlink[aria-current="page"]::after,
-.tab[aria-current="page"] { color: var(--primary); }
-.chip--blue, .badge.bg-primary { background: var(--accent-bg) !important; color: var(--accent) !important; }
+/* Floating Frosted Pill Header & Centered Pill Nav */
+.topnav {
+  border-top: 0;
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border-bottom: 1px solid var(--line);
+}
+.navlinks {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: 4px;
+  gap: 2px;
+}
+.navlink {
+  border-radius: var(--r-pill);
+  padding: 7px 15px;
+  color: var(--muted);
+  transition: background var(--d1) var(--ease), color var(--d1) var(--ease);
+}
+.navlink:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.navlink[aria-current="page"] {
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
+}
+.navlink[aria-current="page"]::after { display: none; }
+
+/* Circular tactile icon buttons & pill season switcher */
+.icon-btn {
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  transition: transform var(--d1) var(--ease), background var(--d1) var(--ease), border-color var(--d1) var(--ease);
+}
+.icon-btn:hover {
+  background: var(--surface);
+  border-color: var(--line-2);
+  transform: translateY(-1px);
+}
+.icon-btn.is-active {
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
+  border-color: var(--obsidian);
+}
+.season-btn {
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.season-btn:hover {
+  background: var(--surface);
+  border-color: var(--line-2);
+}
+
+/* Full-pill Obsidian Primary CTAs & Pill Secondary Buttons */
+.btn, button.btn {
+  border-radius: var(--r-pill);
+  transition: transform var(--d1) var(--ease), box-shadow var(--d1) var(--ease), filter var(--d1) var(--ease);
+}
+.btn-primary {
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
+  border-color: var(--obsidian);
+  box-shadow: var(--sh-sm);
+}
+.btn-primary:hover, .btn-primary:focus-visible {
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
+  border-color: var(--obsidian);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: var(--sh-md);
+}
+.btn-outline-primary, .btn-outline-secondary, .btn-soft {
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.btn-outline-primary:hover, .btn-outline-secondary:hover, .btn-soft:hover {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+
+/* Sculpted 24px-28px Bento Cards, Hero Frames & Segmented Pill Filters */
+.card, .scard, .brow, .stat, .table-wrap, .sheet, .chat {
+  border-radius: var(--r-lg);
+  border-color: var(--line);
+  box-shadow: var(--sh-sm);
+}
+.scard:hover, .brow:hover, .stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-md);
+}
+.filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.filters a, .filters button {
+  border-radius: var(--r-pill);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.filters a[aria-current="true"], .filters button[aria-current="true"] {
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
+}
+
+/* Soft Rounded Inputs & Search Pills */
+.screen .form-control,
+.screen .form-select,
+.input {
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.screen .form-control:focus,
+.screen .form-select:focus,
+.input:focus {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-bg);
+}
+
+/* Subtle Seasonal Pills & Badges */
+.nu-pill, .chip--blue, .badge.bg-primary {
+  background: var(--accent-bg) !important;
+  color: var(--accent) !important;
+  border-radius: var(--r-pill);
+}
+.nu-pill--ok { background: var(--success-bg) !important; color: var(--success) !important; }
+.nu-pill--warn { background: var(--warning-bg) !important; color: var(--warning) !important; }
+.nu-pill--danger { background: var(--danger-bg) !important; color: var(--danger) !important; }
+.nu-pill--muted { background: var(--surface-2) !important; color: var(--muted) !important; }
+.nu-empty-box__ic {
+  border-radius: 20px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+/* Grounded Obsidian Footer */
+.site-footer {
+  background: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-950) 100%);
+  border-top: 1px solid var(--line);
+}
 
 [data-theme="dark"] .leaflet-popup-content-wrapper,
 [data-theme="dark"] .leaflet-popup-tip {
