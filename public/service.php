@@ -46,6 +46,7 @@ function sv_premium($sv, $visit) {
 <?php return ob_get_clean();
 }
 
+$GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
 ?>
 <div class="wrap nu-v4-wrap nu-v4-wrap--sub">
