@@ -105,7 +105,62 @@
     d.dispatchEvent(new CustomEvent('nuahn:theme', { detail: t }));
   }
   var supportsNativePopover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+  var lastSeasonBtn = null;
+  var seasonMenuEl = d.getElementById('season-menu');
+  function positionSeasonMenu(btn) {
+    if (!seasonMenuEl || !btn) return;
+    if (window.innerWidth <= 991.98) {
+      seasonMenuEl.style.left = '';
+      seasonMenuEl.style.top = '';
+      seasonMenuEl.style.right = '';
+      seasonMenuEl.style.bottom = '';
+      return;
+    }
+    var r = btn.getBoundingClientRect();
+    var w = seasonMenuEl.offsetWidth || 176;
+    var h = seasonMenuEl.offsetHeight || 220;
+    var left = r.right + 10;
+    if (left + w > window.innerWidth - 12) {
+      left = Math.max(12, r.left - w - 10);
+    }
+    var top = (r.top + h <= window.innerHeight - 12)
+      ? Math.max(12, r.top - 4)
+      : Math.max(12, Math.min(window.innerHeight - h - 12, r.bottom - h));
+    seasonMenuEl.style.left = Math.round(left) + 'px';
+    seasonMenuEl.style.top = Math.round(top) + 'px';
+    seasonMenuEl.style.right = 'auto';
+    seasonMenuEl.style.bottom = 'auto';
+  }
+  if (seasonMenuEl) {
+    d.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[popovertarget="season-menu"]') : null;
+      if (t) lastSeasonBtn = t;
+    }, true);
+    seasonMenuEl.addEventListener('beforetoggle', function (ev) {
+      if (ev.newState === 'open' && lastSeasonBtn) {
+        positionSeasonMenu(lastSeasonBtn);
+      }
+    });
+    seasonMenuEl.addEventListener('toggle', function (ev) {
+      if (ev.newState === 'open' && lastSeasonBtn) {
+        positionSeasonMenu(lastSeasonBtn);
+        requestAnimationFrame(function () { positionSeasonMenu(lastSeasonBtn); });
+      }
+    });
+    window.addEventListener('scroll', function () {
+      if (lastSeasonBtn && (seasonMenuEl.matches(':popover-open') || seasonMenuEl.classList.contains('is-open'))) {
+        positionSeasonMenu(lastSeasonBtn);
+      }
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      if (lastSeasonBtn && (seasonMenuEl.matches(':popover-open') || seasonMenuEl.classList.contains('is-open'))) {
+        positionSeasonMenu(lastSeasonBtn);
+      }
+    }, { passive: true });
+  }
   d.addEventListener('click', function (e) {
+    var seasonTrig = e.target.closest('[popovertarget="season-menu"]');
+    if (seasonTrig) { lastSeasonBtn = seasonTrig; }
     if (!supportsNativePopover) {
       var pt = e.target.closest('[popovertarget]');
       if (pt) {
@@ -114,7 +169,10 @@
           e.preventDefault();
           var wasOpen = target.classList.contains('is-open');
           d.querySelectorAll('.sheet.is-open').forEach(function (s) { s.classList.remove('is-open'); });
-          if (!wasOpen) target.classList.add('is-open');
+          if (!wasOpen) {
+            target.classList.add('is-open');
+            if (target === seasonMenuEl && lastSeasonBtn) positionSeasonMenu(lastSeasonBtn);
+          }
           return;
         }
       } else if (!e.target.closest('.sheet')) {
