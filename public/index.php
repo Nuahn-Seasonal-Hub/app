@@ -112,7 +112,32 @@ $activeLng  = $weather['lon'] ?? '';
         <?= nu_lucide('map-pin', 16) ?>
         <div style="flex:1;min-width:0">
           <div class="nu-v4-search__lbl">Location</div>
-          <input type="text" id="nuLocInput" name="<?= $isProviderUser ? 'city' : ($isClient ? 'location' : 'address') ?>" list="nuCaCities" value="<?= nu_e($activeCity) ?>" placeholder="City or address" autocomplete="street-address">
+<?php
+$caProvinces = [
+    'Alberta',
+    'British Columbia',
+    'Manitoba',
+    'New Brunswick',
+    'Newfoundland and Labrador',
+    'Northwest Territories',
+    'Nova Scotia',
+    'Nunavut',
+    'Ontario',
+    'Prince Edward Island',
+    'Quebec',
+    'Saskatchewan',
+    'Yukon',
+];
+$isExactProv = in_array($activeCity, $caProvinces, true);
+?>
+          <select id="nuLocInput" name="<?= $isProviderUser ? 'city' : ($isClient ? 'location' : 'address') ?>" aria-label="Select Canadian province or city">
+<?php if ($activeCity !== '' && !$isExactProv): ?>
+            <option value="<?= nu_e($activeCity) ?>" data-auto-loc="1" selected><?= nu_e($activeCity) ?></option>
+<?php endif; ?>
+<?php foreach ($caProvinces as $prov): ?>
+            <option value="<?= nu_e($prov) ?>"<?= ($isExactProv && $activeCity === $prov) ? ' selected' : '' ?>><?= nu_e($prov) ?></option>
+<?php endforeach; ?>
+          </select>
           <input type="hidden" id="nuLocLat" name="lat" value="<?= nu_e((string) $activeLat) ?>">
           <input type="hidden" id="nuLocLng" name="lng" value="<?= nu_e((string) $activeLng) ?>">
         </div>
@@ -136,25 +161,20 @@ $activeLng  = $weather['lon'] ?? '';
         <?= nu_lucide('search', 15) ?> <span><?= $isProviderUser ? 'Find Jobs' : 'Find a Pro' ?></span>
       </button>
     </form>
-    <datalist id="nuCaCities">
-      <option value="Edmonton, AB">
-      <option value="Calgary, AB">
-      <option value="St. Albert, AB">
-      <option value="Red Deer, AB">
-      <option value="Toronto, ON">
-      <option value="Ottawa, ON">
-      <option value="Vancouver, BC">
-      <option value="Montreal, QC">
-      <option value="Winnipeg, MB">
-      <option value="Halifax, NS">
-    </datalist>
     <script>
     (function () {
-      var inp = document.getElementById('nuLocInput');
+      var sel = document.getElementById('nuLocInput');
       var latEl = document.getElementById('nuLocLat');
       var lngEl = document.getElementById('nuLocLng');
       var geoBtn = document.getElementById('nuGeoBtn');
-      if (!inp) return;
+      if (!sel) return;
+
+      var PROV_MAP = {
+        AB: 'Alberta', BC: 'British Columbia', MB: 'Manitoba', NB: 'New Brunswick',
+        NL: 'Newfoundland and Labrador', NT: 'Northwest Territories', NS: 'Nova Scotia',
+        NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island', QC: 'Quebec',
+        SK: 'Saskatchewan', YT: 'Yukon'
+      };
 
       function saveLocCookie(lat, lon, city) {
         try {
@@ -163,10 +183,32 @@ $activeLng  = $weather['lon'] ?? '';
         } catch (_) {}
       }
 
-      inp.addEventListener('input', function () {
-        try { localStorage.setItem('nuahn_loc_manual', '1'); } catch (_) {}
-        if (latEl) latEl.value = '';
-        if (lngEl) lngEl.value = '';
+      function setAutoCityOption(cityStr) {
+        var label = cityStr;
+        var m = cityStr.match(/,\s*([A-Z]{2})\b/);
+        if (m && PROV_MAP[m[1]]) {
+          label = cityStr.replace(/,\s*[A-Z]{2}\b/, ', ' + PROV_MAP[m[1]]);
+        }
+        var opt = sel.querySelector('option[data-auto-loc]');
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.setAttribute('data-auto-loc', '1');
+          sel.insertBefore(opt, sel.firstChild);
+        }
+        opt.value = cityStr;
+        opt.textContent = label;
+        sel.value = cityStr;
+        if (typeof sel._nuSync === 'function') sel._nuSync();
+      }
+
+      sel.addEventListener('change', function () {
+        var chosen = sel.options[sel.selectedIndex];
+        if (!chosen || !chosen.hasAttribute('data-auto-loc')) {
+          try { localStorage.setItem('nuahn_loc_manual', '1'); } catch (_) {}
+          if (latEl) latEl.value = '';
+          if (lngEl) lngEl.value = '';
+          saveLocCookie(null, null, sel.value);
+        }
       });
 
       function detectLocation(force) {
@@ -183,7 +225,7 @@ $activeLng  = $weather['lon'] ?? '';
             .then(function (r) { return r.json(); })
             .then(function (d) {
               if (d && d.city) {
-                inp.value = d.city;
+                setAutoCityOption(d.city);
                 saveLocCookie(parseFloat(lat), parseFloat(lon), d.city);
                 if (force) { try { localStorage.removeItem('nuahn_loc_manual'); } catch (_) {} }
               }

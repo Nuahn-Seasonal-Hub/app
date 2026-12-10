@@ -397,4 +397,161 @@
       }
     } catch (_) {}
   }
+
+  /* Global sculpted custom dropdown enhancer for all <select> elements */
+  var activeNuSel = null;
+  var nuSelMenu = d.createElement('div');
+  nuSelMenu.className = 'nu-select-menu';
+  nuSelMenu.setAttribute('role', 'listbox');
+  nuSelMenu.hidden = true;
+  d.body.appendChild(nuSelMenu);
+
+  var CHEV_SVG = '<svg class="nu-select__chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  var CHECK_SVG = '<svg class="nu-select-opt__chk" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  function closeNuSelect() {
+    if (!activeNuSel) return;
+    activeNuSel.wrap.classList.remove('is-open');
+    activeNuSel.btn.setAttribute('aria-expanded', 'false');
+    nuSelMenu.hidden = true;
+    nuSelMenu.classList.remove('is-open');
+    activeNuSel = null;
+  }
+
+  function positionNuMenu() {
+    if (!activeNuSel || nuSelMenu.hidden) return;
+    var r = activeNuSel.btn.getBoundingClientRect();
+    var w = Math.max(Math.round(r.width), 200);
+    if (w > window.innerWidth - 24) w = window.innerWidth - 24;
+    nuSelMenu.style.minWidth = w + 'px';
+    nuSelMenu.style.maxWidth = Math.min(340, window.innerWidth - 24) + 'px';
+    var mh = nuSelMenu.offsetHeight || 240;
+    var left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    var spaceBelow = window.innerHeight - r.bottom - 12;
+    var top = (spaceBelow >= Math.min(mh, 180) || spaceBelow >= r.top)
+      ? Math.min(window.innerHeight - mh - 12, r.bottom + 8)
+      : Math.max(12, r.top - mh - 8);
+    nuSelMenu.style.left = Math.round(left) + 'px';
+    nuSelMenu.style.top = Math.round(Math.max(12, top)) + 'px';
+  }
+
+  function openNuSelect(ctx) {
+    if (activeNuSel === ctx) { closeNuSelect(); return; }
+    closeNuSelect();
+    activeNuSel = ctx;
+    nuSelMenu.innerHTML = '';
+    var opts = ctx.sel.options;
+    for (var i = 0; i < opts.length; i++) {
+      (function (o, idx) {
+        if (o.hidden) return;
+        var item = d.createElement('button');
+        item.type = 'button';
+        item.className = 'nu-select-opt' + (idx === ctx.sel.selectedIndex ? ' is-selected' : '');
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', idx === ctx.sel.selectedIndex ? 'true' : 'false');
+        if (o.disabled) item.disabled = true;
+        var lbl = d.createElement('span');
+        lbl.className = 'nu-select-opt__lbl';
+        lbl.textContent = o.textContent;
+        item.appendChild(lbl);
+        if (idx === ctx.sel.selectedIndex) {
+          item.insertAdjacentHTML('beforeend', CHECK_SVG);
+        }
+        item.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (o.disabled) return;
+          ctx.sel.selectedIndex = idx;
+          ctx.sync();
+          ctx.sel.dispatchEvent(new Event('input', { bubbles: true }));
+          ctx.sel.dispatchEvent(new Event('change', { bubbles: true }));
+          closeNuSelect();
+          ctx.btn.focus();
+        });
+        nuSelMenu.appendChild(item);
+      })(opts[i], i);
+    }
+    ctx.wrap.classList.add('is-open');
+    ctx.btn.setAttribute('aria-expanded', 'true');
+    nuSelMenu.hidden = false;
+    positionNuMenu();
+    requestAnimationFrame(function () {
+      positionNuMenu();
+      nuSelMenu.classList.add('is-open');
+      var selEl = nuSelMenu.querySelector('.is-selected');
+      if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function enhanceOneSelect(sel) {
+    if (!sel || sel.multiple || sel.size > 1 || sel.hasAttribute('data-native-select') || sel.getAttribute('data-nu-enhanced') === '1') return;
+    sel.setAttribute('data-nu-enhanced', '1');
+    sel.classList.add('nu-native-select');
+
+    var wrap = d.createElement('div');
+    wrap.className = 'nu-select' + (sel.closest('.nu-v4-search__seg') ? ' nu-select--inline' : '');
+    if (sel.disabled) wrap.classList.add('is-disabled');
+
+    var btn = d.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nu-select__btn';
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
+    if (sel.disabled) btn.disabled = true;
+
+    var valSpan = d.createElement('span');
+    valSpan.className = 'nu-select__val';
+    btn.appendChild(valSpan);
+    btn.insertAdjacentHTML('beforeend', CHEV_SVG);
+
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    wrap.appendChild(btn);
+
+    function sync() {
+      var opt = sel.options[sel.selectedIndex];
+      valSpan.textContent = opt ? opt.textContent : '';
+      btn.disabled = !!sel.disabled;
+      wrap.classList.toggle('is-disabled', !!sel.disabled);
+    }
+    sync();
+    sel._nuSync = sync;
+    sel.addEventListener('change', sync);
+
+    var ctx = { sel: sel, wrap: wrap, btn: btn, sync: sync };
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!sel.disabled) openNuSelect(ctx);
+    });
+    btn.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        if (activeNuSel !== ctx) openNuSelect(ctx);
+      }
+    });
+  }
+
+  window.nuEnhanceSelects = function (scope) {
+    (scope || d).querySelectorAll('select:not([multiple]):not([data-native-select]):not([data-nu-enhanced])').forEach(enhanceOneSelect);
+  };
+  window.nuEnhanceSelects(d);
+
+  d.addEventListener('click', function (ev) {
+    if (!activeNuSel) return;
+    if (!nuSelMenu.contains(ev.target) && !activeNuSel.wrap.contains(ev.target)) {
+      closeNuSelect();
+    }
+  });
+  d.addEventListener('keydown', function (ev) {
+    if (!activeNuSel) return;
+    if (ev.key === 'Escape') {
+      var b = activeNuSel.btn;
+      closeNuSelect();
+      b.focus();
+    }
+  });
+  window.addEventListener('resize', positionNuMenu, { passive: true });
+  window.addEventListener('scroll', positionNuMenu, { passive: true });
 })();
