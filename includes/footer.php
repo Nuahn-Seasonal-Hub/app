@@ -94,6 +94,11 @@ $nuNav = nu_nav_items();
   <div class="menu-sep"></div>
   <a class="menu-item" href="<?= nu_e(nu_home_url()) ?>"><?= nu_icon('house') ?> Home</a>
   <a class="menu-item" href="<?= nu_e(nu_url('public/profile.php')) ?>"><?= nu_icon('person') ?> Profile settings</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/inbox.php')) ?>"><?= nu_icon('chat-dots') ?> Inbox</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/notifications.php')) ?>"><?= nu_icon('bell') ?> Notifications</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/schedule.php')) ?>"><?= nu_icon('calendar3') ?> Schedule manager</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>"><?= nu_icon('people') ?> Provider directory</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/weather_map.php')) ?>"><?= nu_icon('cloud-sun') ?> Weather risk map</a>
 <?php if (($_SESSION['role'] ?? '') === 'provider'): ?>
   <a class="menu-item" href="<?= nu_e(nu_url('public/provider_dashboard.php')) ?>"><?= nu_icon('calendar-check') ?> Today’s jobs</a>
   <a class="menu-item" href="<?= nu_e(nu_url('public/provider_route.php')) ?>"><?= nu_icon('signpost-split') ?> Today’s route</a>
@@ -113,6 +118,9 @@ $nuNav = nu_nav_items();
 <?php endif; ?>
 <?php if (nu_is_staff()): ?>
   <a class="menu-item" href="<?= nu_e(nu_url('public/operations.php')) ?>"><?= nu_icon('speedometer2') ?> Operations overview</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/analytics_dashboard.php')) ?>"><?= nu_icon('graph-up') ?> Analytics dashboard</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/job_reports.php')) ?>"><?= nu_icon('file-earmark-bar-graph') ?> Job reports</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/weather_jobs_report.php')) ?>"><?= nu_icon('cloud-rain') ?> Weather jobs report</a>
   <a class="menu-item" href="<?= nu_e(nu_url('public/service_settings.php')) ?>"><?= nu_icon('sliders') ?> Service settings</a>
 <?php endif; ?>
   <a class="menu-item" href="<?= nu_e(nu_url('public/status.php')) ?>"><?= nu_icon('list-check') ?> Job states</a>
