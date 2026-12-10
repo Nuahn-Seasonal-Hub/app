@@ -1,41 +1,65 @@
 <?php
-// public/login_action.php
-require_once "../config/init.php"; // init.php should load db, session_start, and auth helpers
+// actions/login_action.php
+require_once "../config/init.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $email    = filter_var($_POST['email'], FILTER_SANITIZE_EMAIL);
-    $password = $_POST['password'];
+    require_once __DIR__ . '/../includes/marketplace/core.php';
+    $isAdminPortal = (($_POST['portal'] ?? '') === 'admin');
+    $errBase = $isAdminPortal ? nu_url('admin/') : '../public/login.php';
 
-    // If role is passed (client/provider forms), enforce it
-    $role = $_POST['role'] ?? null;
+    if (!mk_csrf_ok()) {
+        flashError('Your session expired. Please try signing in again.');
+        header("Location: " . $errBase . "?error=invalid");
+        exit;
+    }
+    $email    = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
+    $password = (string) ($_POST['password'] ?? '');
+    $role     = $_POST['role'] ?? null;
 
-    if ($role) {
+    if ($role === 'admin') {
+        // users.role stores Admin sign-ups as 'manager' (ENUM has superadmin, manager, client, provider)
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ? AND role IN ('admin', 'manager')");
+        $stmt->execute([$email]);
+    } elseif ($role) {
         $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ? AND role = ?");
         $stmt->execute([$email, $role]);
     } else {
-        // For manager/admin/superadmin login forms
         $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
         $stmt->execute([$email]);
     }
 
     $user = $stmt->fetch();
 
+    if ($isAdminPortal && $user && !in_array($user['role'] ?? '', ['manager', 'admin', 'superadmin'], true)) {
+        $user = null;
+    }
+
     if ($user && password_verify($password, $user['password'])) {
-        // Regenerate session ID to prevent fixation
+        if (($user['status'] ?? 'active') === 'suspended') {
+            flashError("Your account has been suspended. Please contact support.");
+            header("Location: " . $errBase . "?error=suspended");
+            exit;
+        }
         session_regenerate_id(true);
 
-        // Store session data
         $_SESSION['user_id']   = $user['id'];
         $_SESSION['role']      = $user['role'];
         $_SESSION['theme']     = $user['theme_preference'] ?? 'light';
         $_SESSION['user_name'] = $user['name'];
 
-        // ✅ Centralized redirect
+        $next = mk_safe_next($_POST['next'] ?? '');
+        if ($next !== '') {
+            header('Location: ' . nu_url(strpos($next, 'public/') === 0 ? $next : 'public/' . $next));
+            exit;
+        }
+        if ($isAdminPortal) {
+            header('Location: ' . nu_url('public/operations.php'));
+            exit;
+        }
         redirectByRole($user['role']);
     } else {
-        // Invalid login
-        flashError("Invalid email, password, or role.");
-        header("Location: ../public/login.php?error=invalid");
+        flashError($isAdminPortal ? "Invalid staff credentials or role." : "Invalid email or password.");
+        header("Location: " . $errBase . "?error=invalid");
         exit;
     }
 }

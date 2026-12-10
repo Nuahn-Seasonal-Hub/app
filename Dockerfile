@@ -6,8 +6,9 @@ RUN apt-get update && apt-get install -y mariadb-server mariadb-client && rm -rf
 # Install PDO MySQL extension and OPcache
 RUN docker-php-ext-install pdo pdo_mysql opcache
 
-# Enable Apache mod_rewrite, plus compression and caching headers
-RUN a2enmod rewrite deflate expires headers
+# Enable Apache mod_rewrite, plus compression and caching headers (ensure single prefork MPM)
+RUN rm -f /etc/apache2/mods-enabled/mpm_*.load /etc/apache2/mods-enabled/mpm_*.conf \
+    && a2enmod mpm_prefork rewrite deflate expires headers
 
 # Production PHP settings (output buffering, no on-page errors, OPcache)
 COPY docker/php-prod.ini /usr/local/etc/php/conf.d/zz-nuahn.ini

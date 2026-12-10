@@ -25,7 +25,17 @@ function isStaff() {
  */
 function requireLogin($roles = null) {
     if (!isset($_SESSION['user_id'])) {
-        header("Location: " . nu_url('public/auth.php') . "?error=unauthorized");
+        $req = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        $base = nu_base();
+        if ($base !== '' && strpos($req, $base . '/') === 0) {
+            $req = substr($req, strlen($base) + 1);
+        } else {
+            $req = ltrim($req, '/');
+        }
+        $qs = ($req !== '' && strpos($req, 'public/login.php') !== 0 && strpos($req, 'public/auth.php') !== 0)
+            ? '?next=' . rawurlencode($req)
+            : '';
+        header("Location: " . nu_url('public/login.php') . $qs);
         exit;
     }
     if ($roles !== null && $roles !== '' && $roles !== []) {

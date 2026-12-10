@@ -129,18 +129,23 @@ function nu_page_config() {
     $rel = ltrim(substr($script, strlen($root)), '/');
 
     $pages = [
-        'index.php'                    => ['title' => 'Every season. Every service. One hub.', 'tab' => 'home', 'lean' => true, 'landing' => true],
-        'public/index.php'             => ['title' => 'Every season. Every service. One hub.', 'tab' => 'home', 'lean' => true, 'landing' => true],
-        'public/auth.php'              => ['title' => 'Welcome', 'tab' => 'login', 'lean' => true],
-        'public/login.php'             => ['title' => 'Sign in', 'tab' => 'login', 'lean' => true],
-        'public/login_client.php'      => ['title' => 'Client sign in', 'tab' => 'login', 'lean' => true, 'sub' => true],
-        'public/login_provider.php'    => ['title' => 'Provider sign in', 'tab' => 'login', 'lean' => true, 'sub' => true],
-        'public/login_admin.php'       => ['title' => 'Team sign in', 'tab' => 'login', 'lean' => true, 'sub' => true],
-        'public/login_manager.php'     => ['title' => 'Manager sign in', 'tab' => 'login', 'lean' => true, 'sub' => true],
-        'public/login_superadmin.php'  => ['title' => 'Superadmin sign in', 'tab' => 'login', 'lean' => true, 'sub' => true],
-        'public/register.php'          => ['title' => 'Create account', 'tab' => 'join', 'lean' => true],
-        'public/register_client.php'   => ['title' => 'Join as a client', 'tab' => 'join', 'lean' => true, 'sub' => true],
-        'public/register_provider.php' => ['title' => 'Join as a provider', 'tab' => 'join', 'lean' => true, 'sub' => true],
+        'index.php'                    => ['title' => 'Every season. Trusted local pros. One hub.', 'tab' => 'home', 'lean' => true, 'landing' => true],
+        'admin/index.php'              => ['title' => 'Admin Portal', 'tab' => 'login', 'lean' => true, 'minimal_footer' => true],
+        'public/index.php'             => ['title' => 'Every season. Trusted local pros. One hub.', 'tab' => 'home', 'lean' => true, 'landing' => true],
+        'public/auth.php'              => ['title' => 'Welcome', 'tab' => 'login', 'lean' => true, 'minimal_footer' => true],
+        'public/login.php'             => ['title' => 'Sign in', 'tab' => 'login', 'lean' => true, 'minimal_footer' => true],
+        'public/forgot_password.php'   => ['title' => 'Forgot password', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/reset_password.php'    => ['title' => 'Reset password', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/login_client.php'      => ['title' => 'Client sign in', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/login_provider.php'    => ['title' => 'Provider sign in', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/login_admin.php'       => ['title' => 'Team sign in', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/login_manager.php'     => ['title' => 'Manager sign in', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/login_superadmin.php'  => ['title' => 'Superadmin sign in', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/register.php'          => ['title' => 'Create account', 'tab' => 'join', 'lean' => true, 'minimal_footer' => true],
+        'public/register_client.php'   => ['title' => 'Join as a client', 'tab' => 'join', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/register_provider.php' => ['title' => 'Join as a provider', 'tab' => 'join', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
+        'public/provider_onboarding.php' => ['title' => 'Become a provider', 'tab' => 'join', 'lean' => true, 'minimal_footer' => true],
+        'public/verify_email.php'      => ['title' => 'Verify email', 'tab' => 'login', 'lean' => true, 'sub' => true, 'minimal_footer' => true],
         'public/register_admin.php'    => ['title' => 'Add an admin', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/register_manager.php'  => ['title' => 'Add a manager', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/register_superadmin.php' => ['title' => 'Add a superadmin', 'tab' => 'dash', 'lean' => true, 'sub' => true],
@@ -163,19 +168,29 @@ function nu_page_config() {
         'public/chat.php'              => ['title' => 'Chat', 'tab' => 'messages', 'lean' => true, 'sub' => true],
         'public/calendar.php'          => ['title' => 'Calendar', 'tab' => 'calendar', 'lean' => true],
         'public/provider_route.php'    => ['title' => 'Today’s route', 'tab' => 'route', 'lean' => true],
-        'public/service.php'           => ['title' => 'Book a service', 'tab' => 'book', 'lean' => true, 'sub' => true],
+        'public/service.php'           => ['title' => 'Book a service', 'tab' => 'book', 'lean' => true, 'sub' => true, 'map' => 'defer'],
         'public/plans.php'             => ['title' => 'Basic or Premium', 'tab' => 'book', 'lean' => true, 'sub' => true],
+        'public/premium_snow.php'      => ['title' => 'Premium snow contract', 'tab' => 'book', 'lean' => true, 'sub' => true, 'map' => 'defer'],
         'public/care_plans.php'        => ['title' => 'Your care plans', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
         'public/change_appointment.php' => ['title' => 'Change appointment', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
-        'public/snow_event.php'        => ['title' => 'Snow event', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
+        'public/snow_event.php'        => ['title' => 'Snow event', 'tab' => 'bookings', 'lean' => true, 'sub' => true, 'map' => 'defer'],
         'public/activity.php'          => ['title' => 'Activity', 'tab' => 'activity', 'lean' => true],
         'public/mechanics.php'         => ['title' => 'Mobile Mechanics', 'tab' => 'book', 'lean' => true, 'sub' => true],
-        'public/mechanic_request.php'  => ['title' => 'Mechanic request', 'tab' => 'book', 'lean' => true, 'sub' => true],
+        'public/mechanic_request.php'  => ['title' => 'Mechanic request', 'tab' => 'book', 'lean' => true, 'sub' => true, 'map' => 'defer'],
+        'public/post_task.php'         => ['title' => 'Post a task', 'tab' => 'book', 'lean' => true, 'sub' => true, 'map' => 'defer'],
+        'public/offers.php'            => ['title' => 'Review offers', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
+        'public/contractor.php'        => ['title' => 'Contractor profile', 'tab' => '', 'lean' => true, 'sub' => true],
+        'public/approve.php'           => ['title' => 'Review and approve', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
+        'public/open_jobs.php'         => ['title' => 'Open jobs near you', 'tab' => 'jobs', 'lean' => true, 'console' => true],
         'public/quote.php'             => ['title' => 'Review quote', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
         'public/provider_dashboard.php' => ['title' => 'Today', 'tab' => 'today', 'lean' => true, 'console' => true],
         'public/operations.php'        => ['title' => 'Operations', 'tab' => 'ops', 'lean' => true, 'console' => true],
         'public/service_settings.php'  => ['title' => 'Service settings', 'tab' => 'ops', 'lean' => true, 'console' => true, 'sub' => true],
-        'public/status.php'            => ['title' => 'Booking states', 'tab' => '', 'lean' => true, 'sub' => true],
+        'actions/marketplace.php'      => ['title' => 'Nuahn', 'tab' => '', 'lean' => true, 'sub' => true],
+        'public/pay.php'               => ['title' => 'Secure payment', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
+        'public/contractor_setup.php'  => ['title' => 'Contractor profile', 'tab' => 'profile', 'lean' => true, 'console' => true, 'map' => 'defer'],
+        'public/updates.php'           => ['title' => 'Updates', 'tab' => 'messages', 'lean' => true],
+        'public/status.php'            => ['title' => 'Job states', 'tab' => '', 'lean' => true, 'sub' => true],
         'public/admin/dashboard.php'   => ['title' => 'Admin overview', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/admin/manage_users.php' => ['title' => 'Manage users', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/admin/manage_admins.php' => ['title' => 'Manage staff', 'tab' => 'dash', 'lean' => true, 'sub' => true],
@@ -203,7 +218,7 @@ function nu_page_config() {
             'bsjs'  => (strpos($src, 'data-bs-') !== false || strpos($src, 'bootstrap.') !== false),
         ];
     }
-    $cfg += ['console' => false, 'lean' => false, 'map' => false, 'cluster' => false, 'chart' => false, 'icons' => false, 'bsjs' => false, 'sub' => false, 'landing' => false, 'tab' => ''];
+    $cfg += ['console' => false, 'lean' => false, 'map' => false, 'cluster' => false, 'chart' => false, 'icons' => false, 'bsjs' => false, 'sub' => false, 'landing' => false, 'minimal_footer' => false, 'tab' => ''];
     $cfg['rel'] = $rel;
     $cfg['slug'] = preg_replace('/[^a-z0-9]+/', '-', strtolower(str_replace('.php', '', $rel)));
     return $cfg;
@@ -217,8 +232,8 @@ function nu_nav_items() {
             return [
                 ['today', 'Today', $u('public/provider_dashboard.php'), 'calendar-check', 'calendar2-check'],
                 ['route', 'Route', $u('public/provider_route.php'), 'signpost-split', 'signpost-split-fill'],
-                ['jobs', 'Find jobs', $u('public/provider_home.php'), 'search', 'search'],
-                ['messages', 'Messages', $u('public/messages.php'), 'chat-dots', 'chat-dots-fill'],
+                ['jobs', 'Open jobs', $u('public/open_jobs.php'), 'search', 'search'],
+                ['messages', 'Updates', $u('public/updates.php'), 'bell', 'bell-fill'],
                 ['profile', 'Profile', $u('public/profile.php'), 'person', 'person-fill'],
             ];
         case 'client':
@@ -227,7 +242,7 @@ function nu_nav_items() {
                 ['bookings', 'Bookings', $u('public/bookings.php'), 'calendar-check', 'calendar2-check'],
                 ['book', 'Book', $u('public/index.php#services'), 'plus-lg', 'plus-lg', true],
                 ['activity', 'Activity', $u('public/activity.php'), 'activity', 'activity'],
-                ['messages', 'Messages', $u('public/messages.php'), 'chat-dots', 'chat-dots-fill'],
+                ['messages', 'Updates', $u('public/updates.php'), 'bell', 'bell-fill'],
             ];
         case 'manager': case 'admin': case 'superadmin':
             return [
@@ -255,8 +270,8 @@ function nu_auth_head($title, $subtitle, $icon = 'person-circle', $navy = false)
 }
 
 /** Left brand panel of the auth layout. */
-function nu_auth_aside($headline = 'Every season. Every service. One hub.', $copy = 'Home and property services, all in one place. Reliable. Local. Built for Canadian seasons.') {
-    echo '<aside class="auth__aside"><span class="auth__logo">' . nu_logo(40) . '</span>';
+function nu_auth_aside($headline = 'Every season. Trusted local pros. One hub.', $copy = 'A trusted marketplace connecting homeowners with vetted local independent pros. Built for Canadian seasons.') {
+    echo '<aside class="auth__aside"><span class="auth__logo">' . nu_logo(40, 'dark') . '</span>';
     echo '<h2>' . nu_e($headline) . '</h2><p>' . nu_e($copy) . '</p>';
     echo '<ul class="auth__list">';
     echo '<li>' . nu_icon('geo-alt') . 'Location-based job matching</li>';
@@ -265,8 +280,27 @@ function nu_auth_aside($headline = 'Every season. Every service. One hub.', $cop
     echo '</ul></aside>';
 }
 
-/** Password input with show/hide toggle. */
-function nu_password_field($name, $id, $label, $autocomplete = 'current-password', $extra = '') {
+/** Hidden CSRF token plus the validated post-login destination (?next=) for the sign-in and register forms. */
+function nu_csrf_field($carryNext = true) {
+    if (!function_exists('mk_csrf_field')) require_once __DIR__ . '/marketplace/core.php';
+    $o = mk_csrf_field();
+    if ($carryNext) {
+        $n = mk_safe_next($_POST['next'] ?? ($_GET['next'] ?? ''));
+        if ($n !== '') $o .= '<input type="hidden" name="next" value="' . nu_e($n) . '">';
+    }
+    return $o;
+}
+
+/** Password input with show/hide toggle and optional Forgot password link. */
+function nu_password_field($name, $id, $label, $autocomplete = 'current-password', $extra = '', $forgotHref = '') {
+    if ($forgotHref !== '') {
+        echo '<div class="field"><div class="pw-head-row"><label class="label" for="' . nu_e($id) . '">' . nu_e($label) . '</label><a class="pw-forgot-link" href="' . nu_e($forgotHref) . '">Forgot password?</a></div>';
+        echo '<span class="input-icon has-reveal">' . nu_icon('lock');
+        echo '<input type="password" class="input" name="' . nu_e($name) . '" id="' . nu_e($id) . '" autocomplete="' . nu_e($autocomplete) . '" required ' . $extra . '>';
+        echo '<button type="button" class="reveal-btn" data-reveal-for="' . nu_e($id) . '" aria-label="Show password">' . nu_icon('eye') . '</button>';
+        echo '</span></div>';
+        return;
+    }
     echo '<label class="field" for="' . nu_e($id) . '"><span class="label">' . nu_e($label) . '</span>';
     echo '<span class="input-icon has-reveal">' . nu_icon('lock');
     echo '<input type="password" class="input" name="' . nu_e($name) . '" id="' . nu_e($id) . '" autocomplete="' . nu_e($autocomplete) . '" required ' . $extra . '>';
@@ -278,9 +312,10 @@ function nu_password_field($name, $id, $label, $autocomplete = 'current-password
 function nu_login_form($action, $btnLabel = 'Sign in') {
     $act = $action === null ? '' : ' action="' . nu_e($action) . '"';
     echo '<form method="POST"' . $act . ' class="auth-form">';
+    echo nu_csrf_field();
     echo '<label class="field" for="email"><span class="label">Email address</span><span class="input-icon">' . nu_icon('envelope');
     echo '<input type="email" name="email" id="email" class="input" placeholder="you@example.com" autocomplete="email" required autofocus></span></label>';
-    nu_password_field('password', 'password', 'Password');
+    nu_password_field('password', 'password', 'Password', 'current-password', '', nu_url('public/forgot_password.php'));
     echo '<button type="submit" class="btn btn-primary btn-lg btn-block">' . nu_e($btnLabel) . ' ' . nu_icon('arrow-right') . '</button>';
     echo '</form>';
 }
@@ -288,6 +323,7 @@ function nu_login_form($action, $btnLabel = 'Sign in') {
 /** Name/email/password form used by the per-role register pages. */
 function nu_register_form($btnLabel = 'Create account') {
     echo '<form method="POST" class="auth-form">';
+    echo nu_csrf_field(false);
     echo '<label class="field" for="name"><span class="label">Full name</span><span class="input-icon">' . nu_icon('person');
     echo '<input type="text" name="name" id="name" class="input" placeholder="Jane Doe" autocomplete="name" required></span></label>';
     echo '<label class="field" for="email"><span class="label">Email address</span><span class="input-icon">' . nu_icon('envelope');
@@ -422,20 +458,27 @@ function nu_photo($name, $alt, $opts = []) {
     return $out . '</picture>';
 }
 
-/** Nuahn mark: pine trees + house, drawn as inline SVG (inherits currentColor). */
-function nu_logo_mark($size = 34) {
-    return '<svg class="logo-mark" width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 48 48" aria-hidden="true" focusable="false">'
-        . '<path fill="currentColor" d="M11 6 3.5 19H7l-5 8.5h6.2L4 34h6v6h3v-6h6l-4.2-6.5H21L16 19h3.5Z"/>'
-        . '<path fill="currentColor" opacity=".72" d="M37.5 9 31.8 19h2.7l-3.8 6.6h4.6l-3 5h4.3v4.4h2.4v-4.4h4.3l-3-5h4.6L41 19h2.7Z"/>'
-        . '<path fill="currentColor" d="M24.5 16 13 25.4V42h8.2v-8.2h6.6V42H36V25.4Zm0 3.3 8.3 6.8v12.7H31v-8.2H18v8.2h-1.8V26.1Z"/>'
-        . '<rect x="22.3" y="26" width="4.4" height="3.6" rx=".6" fill="currentColor"/>'
-        . '<path fill="currentColor" d="M2 43.2h44v1.8H2z"/>'
-        . '</svg>';
+/**
+ * Brand mark only (four-petal mark), for compact places such as the mobile bar. $h = display height in px.
+ * One small webp (96 px source, 256 px for high-density), explicit width and height so nothing shifts.
+ */
+function nu_logo_mark($h = 34) {
+    $h = (int) $h; $w = (int) round($h * 256 / 250);
+    return '<img class="logo-mark" src="' . nu_e(nu_asset('public/assets/img/mark-96.webp')) . '" srcset="' . nu_e(nu_asset('public/assets/img/mark-96.webp')) . ' 96w, ' . nu_e(nu_asset('public/assets/img/mark-256.webp')) . ' 256w"'
+        . ' sizes="' . $w . 'px" width="' . $w . '" height="' . $h . '" alt="Nuahn Seasonal Hub" decoding="async">';
 }
 
-/** Full lockup: mark + "Nuahn" serif wordmark + "SEASONAL HUB" small caps. */
-function nu_logo($size = 34) {
-    return '<span class="logo">' . nu_logo_mark($size) . '<span class="logo__word"><span class="logo__name">Nuahn</span><span class="logo__sub">Seasonal Hub</span></span></span>';
+/**
+ * Brand lockup: the four-petal mark (image) beside the words "Nuahn Seasonal Hub" as real text in the page font
+ * (Plus Jakarta Sans 800). $h = mark height in px; the text scales with it. The text follows currentColor: ink on
+ * light surfaces, white inside dark areas (.logo--dark, the footer, sign-in aside, console and the dark theme).
+ * $mode: 'auto' (inherits, theme CSS decides), 'dark' (always white text, for dark teal surfaces) or 'light'.
+ */
+function nu_logo($h = 34, $mode = 'auto') {
+    $h = (int) $h; $w = (int) round($h * 256 / 250); $fs = round($h * 0.52, 1);
+    $m = nu_e(nu_asset('public/assets/img/mark-96.webp')); $m2 = nu_e(nu_asset('public/assets/img/mark-256.webp'));
+    return '<span class="logo logo--' . nu_e($mode) . '"><img class="logo-mark" src="' . $m . '" srcset="' . $m . ' 96w, ' . $m2 . ' 256w" sizes="' . $w . 'px" width="' . $w . '" height="' . $h . '" alt="" decoding="async">'
+        . '<span class="logo__text" style="font-size:' . $fs . 'px">Nuahn Seasonal Hub</span></span>';
 }
 
 /** Legacy (v2) service slugs -> current slugs, so old links keep working. */
@@ -445,9 +488,230 @@ function nu_service_slug($slug) {
     return $alias[$slug] ?? $slug;
 }
 /** Service page URL (doc2 p2-7: one page per service with the booking form). */
-function nu_book_url($slug) { return nu_url('public/service.php') . '?s=' . rawurlencode(nu_service_slug($slug)); }
+/** The service detail page (about, what is included, direct-price sample). Locked services only have this page. */
+function nu_service_page_url($slug) { return nu_url('public/service.php') . '?s=' . rawurlencode(nu_service_slug($slug)); }
+/** Main "start" link for a service card: live services go straight into the marketplace flow, locked ones to their coming-soon page. */
+function nu_book_url($slug) { return nu_start_url($slug); }
+/**
+ * Where a live service's main "start" button goes in the marketplace model: Snow Removal opens the task builder,
+ * Mobile Mechanics opens the pathway chooser. Locked services keep the coming-soon service page.
+ */
+function nu_start_url($slug) {
+    $s = nu_service_slug($slug);
+    if ($s === 'snow-removal') return nu_url('public/post_task.php');
+    if ($s === 'mobile-mechanics') return nu_url('public/mechanics.php');
+    return nu_service_page_url($s);
+}
+
+/**
+ * Remember returning users via a 5-day cookie (3–7 day window) so the single header
+ * auth button shows "Sign in" for returning visitors and "Register" for new visitors.
+ */
+function nu_mark_returning_visitor($days = 5) {
+    if (headers_sent()) return;
+    $days = max(3, min(7, (int) $days));
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    setcookie('nuahn_returning', '1', [
+        'expires'  => time() + ($days * 86400),
+        'path'     => '/',
+        'secure'   => $secure,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    $_COOKIE['nuahn_returning'] = '1';
+}
+
+function nu_is_returning_visitor() {
+    return !empty($_COOKIE['nuahn_returning']);
+}
+
+/**
+ * Context-aware "Get started" CTA label across the site for both customers and providers.
+ * Customizes to the specific service for customers without forcing a blanket rule.
+ */
+function nu_get_started_label($serviceSlug = null, $audience = null) {
+    if ($audience === 'provider') {
+        return 'Get started as a Pro';
+    }
+    if ($serviceSlug !== null && $serviceSlug !== '') {
+        $s = nu_service_slug($serviceSlug);
+        $map = [
+            'snow-removal'         => 'Get started · Snow clearing',
+            'mobile-mechanics'     => 'Get started · Mobile mechanic',
+            'lawn-mowing'          => 'Get started · Lawn mowing',
+            'fall-cleanup'         => 'Get started · Fall cleanup',
+            'garbage-bin-cleaning' => 'Get started · Bin cleaning',
+            'car-wash'             => 'Get started · Car wash',
+        ];
+        if (isset($map[$s])) return $map[$s];
+    }
+    return 'Get started';
+}
+
+/**
+ * Dynamic schedule label for snow removal bookings/tasks:
+ * Returns "Snow Removal Due Today" or "Snow Removal Due Tomorrow" based on scheduled date.
+ */
+function nu_snow_schedule_label($dateOrWhen = null) {
+    $today = date('Y-m-d');
+    $tomorrow = date('Y-m-d', strtotime('+1 day'));
+    if ($dateOrWhen !== null && $dateOrWhen !== '') {
+        $raw = trim((string) $dateOrWhen);
+        $low = strtolower($raw);
+        if ($low === 'today' || $low === '+0 day' || $low === '0 day') {
+            return 'Snow Removal Due Today';
+        }
+        if ($low === 'tomorrow' || $low === '+1 day' || $low === '1 day') {
+            return 'Snow Removal Due Tomorrow';
+        }
+        $ts = strtotime($raw);
+        if ($ts !== false) {
+            $d = date('Y-m-d', $ts);
+            if ($d === $today) return 'Snow Removal Due Today';
+            if ($d === $tomorrow) return 'Snow Removal Due Tomorrow';
+            return 'Snow Removal · ' . date('M j', $ts);
+        }
+    }
+    return 'Snow Removal Due Today';
+}
+
+/**
+ * Load Jawg Maps configuration from JAWG_ACCESS_TOKEN env var or config/maps.local.php.
+ */
+function nu_map_config() {
+    $cfg = [
+        'provider'      => 'osm',
+        'jawg_token'    => '',
+        'style_light'   => 'jawg-streets',
+        'style_sunny'   => 'jawg-sunny',
+        'style_terrain' => 'jawg-terrain',
+        'style_snow'    => 'jawg-light',
+        'style_dark'    => 'jawg-dark',
+        'weather_cat'   => '',
+    ];
+    $localFile = __DIR__ . '/../config/maps.local.php';
+    if (is_file($localFile)) {
+        $local = include $localFile;
+        if (is_array($local)) {
+            if (!empty($local['jawg_token']))    $cfg['jawg_token']    = trim((string) $local['jawg_token']);
+            if (!empty($local['style_light']))   $cfg['style_light']   = trim((string) $local['style_light']);
+            if (!empty($local['style_sunny']))   $cfg['style_sunny']   = trim((string) $local['style_sunny']);
+            if (!empty($local['style_terrain'])) $cfg['style_terrain'] = trim((string) $local['style_terrain']);
+            if (!empty($local['style_snow']))    $cfg['style_snow']    = trim((string) $local['style_snow']);
+            if (!empty($local['style_dark']))    $cfg['style_dark']    = trim((string) $local['style_dark']);
+        }
+    }
+    $envTok = getenv('JAWG_ACCESS_TOKEN');
+    if (is_string($envTok) && trim($envTok) !== '') {
+        $cfg['jawg_token'] = trim($envTok);
+    }
+    $setFile = __DIR__ . '/settings.php';
+    if (is_file($setFile)) {
+        require_once $setFile;
+        if (function_exists('nu_setting_get')) {
+            $dbTok = nu_setting_get('jawg_access_token');
+            if ($dbTok !== '') $cfg['jawg_token'] = $dbTok;
+        }
+    }
+    if ($cfg['jawg_token'] !== '') {
+        $cfg['provider'] = 'jawg';
+    }
+    // Pull live weather category from cached Open-Meteo data when available
+    $wxFile = __DIR__ . '/weather.php';
+    if (is_file($wxFile)) {
+        require_once $wxFile;
+        if (function_exists('nu_wx_fetch')) {
+            try {
+                $wx = nu_wx_fetch();
+                $cfg['weather_cat'] = (string) ($wx['now']['cat'] ?? '');
+            } catch (Throwable $e) {
+                $cfg['weather_cat'] = '';
+            }
+        }
+    }
+    return $cfg;
+}
 /** Service record for a slug (aliases resolved), or null. */
 function nu_service($slug) { $all = nu_fixture('services'); return $all[nu_service_slug($slug)] ?? null; }
+
+/** True when a service is bookable ('live'). Unknown slugs count as not live. */
+function nu_service_live($slug) { $sv = nu_service($slug); return $sv !== null && ($sv['status'] ?? 'live') === 'live'; }
+/** Services filtered by status, keeping fixture order: nu_services_by_status('live') | ('coming_soon'). */
+function nu_services_by_status($status) {
+    return array_filter(nu_fixture('services'), function ($sv) use ($status) { return ($sv['status'] ?? 'live') === $status; });
+}
+/** "Coming soon" badge (locked services). */
+function nu_soon_chip($label = 'Coming soon') {
+    return '<span class="chip chip--soon">' . nu_icon('lock-fill') . nu_e($label) . '</span>';
+}
+
+/**
+ * Coming-soon state for a locked service: what to expect + a UI-only "Notify me when it launches" form.
+ * Used by public/service.php and public/book.php (direct hits). Nothing is stored or sent.
+ * Sir Paul: POST /api/notify {email, postal_code, service} when the endpoint exists (docs/UI-DATA-HOOKUP.md).
+ */
+function nu_soon_panel($slug, $sv) {
+    $done = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['notify_email'])
+        && filter_var(trim((string) $_POST['notify_email']), FILTER_VALIDATE_EMAIL);
+    $bad = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['notify_email']) && !$done;
+    $expect = [
+        ['shield-check', 'Vetted local independent pros', 'Every pro on Nuahn is reviewed before they can take jobs in your area.'],
+        ['cash-coin', 'Clear price before you confirm', 'See the price and the arrival window first. Nothing is charged until you confirm.'],
+        ['camera', 'Proof of work', 'Photos and a checklist land in your activity feed when the job is done.'],
+    ];
+    $live = nu_services_by_status('live');
+    ob_start(); ?>
+  <section class="soonp" aria-labelledby="soonp-h">
+    <div class="sv-card soonp__info">
+      <p class="soonp__tag"><?= nu_soon_chip() ?> <span>Not bookable yet</span></p>
+      <h2 id="soonp-h" class="soonp__h">What to expect from <?= nu_e($sv['name']) ?></h2>
+      <p class="soonp__lead"><?= nu_e($sv['blurb']) ?> We are opening Nuahn with <?= nu_e(implode(' and ', array_map(function ($x) { return $x['name']; }, $live))) ?> first. This service follows.</p>
+      <ul class="soonp__list">
+<?php foreach ($expect as $e): ?>
+        <li><span class="soonp__ic"><?= nu_icon($e[0]) ?></span><div><b><?= nu_e($e[1]) ?></b><span><?= nu_e($e[2]) ?></span></div></li>
+<?php endforeach; ?>
+      </ul>
+      <p class="soonp__meta"><?= nu_icon('calendar3') ?> Season: <?= nu_e($sv['season']) ?> <?= nu_sample_tag('Sample details') ?></p>
+    </div>
+    <div class="sv-card soonp__form">
+      <h2 class="soonp__h">Notify me when it launches</h2>
+      <p class="soonp__lead">Leave your email and we will tell you the day <?= nu_e($sv['name']) ?> opens in your area.</p>
+      <form class="soonp-form" method="post" action="#notify" id="notify" novalidate data-notify<?= $done ? ' hidden' : '' ?>>
+        <label class="label" for="soonp-email">Email address</label>
+        <input class="input" id="soonp-email" name="notify_email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
+        <label class="label" for="soonp-zip">Postal code <span class="muted">(optional)</span></label>
+        <input class="input" id="soonp-zip" name="notify_postal" type="text" autocomplete="postal-code" placeholder="T5J 0N3" maxlength="7">
+        <p class="soonp-err" role="alert" data-err<?= $bad ? '' : ' hidden' ?>>Please enter a valid email address.</p>
+        <button class="btn btn-primary btn-lg btn-block" type="submit"><?= nu_icon('bell') ?> Notify me when it launches</button>
+        <p class="soonp__fine">We only use this to tell you about the launch. <?= nu_sample_tag('Preview only, nothing is stored') ?></p>
+      </form>
+      <div class="soonp-thanks" role="status" data-thanks<?= $done ? '' : ' hidden' ?>>
+        <span class="soonp-thanks__ic"><?= nu_icon('check-lg') ?></span>
+        <div><b>Thanks, we'll be in touch.</b><span>We will let you know when <?= nu_e($sv['name']) ?> is ready to book.</span></div>
+      </div>
+      <div class="soonp__alt">
+        <p>Need help now? Book one of the services launching first:</p>
+<?php foreach ($live as $ls => $lv): ?>
+        <a class="btn btn-outline btn-sm" href="<?= nu_e(nu_book_url($ls)) ?>"><?= nu_icon($lv['icon']) ?> <?= nu_e($lv['name']) ?></a>
+<?php endforeach; ?>
+      </div>
+    </div>
+  </section>
+  <script>
+  (function () {
+    var f = document.querySelector('[data-notify]'), t = document.querySelector('[data-thanks]'), e = document.querySelector('[data-err]');
+    if (!f) return;
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = f.elements.notify_email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { e.hidden = false; f.elements.notify_email.focus(); f.elements.notify_email.setAttribute('aria-invalid', 'true'); return; }
+      e.hidden = true; f.hidden = true; t.hidden = false; t.setAttribute('tabindex', '-1'); t.focus();
+    });
+  })();
+  </script>
+<?php return ob_get_clean();
+}
 
 /**
  * Shared booking / job status vocabulary (doc1 p8 "State and payment rules", doc2 p21).
@@ -463,6 +727,8 @@ function nu_booking_status($s) {
         'completed' => ['Completed', 'navy'], 'disputed' => ['Disputed', 'danger'], 'closed' => ['Closed', ''], 'cancelled' => ['Cancelled', 'danger'],
         'reminder_due' => ['Reminder due', 'blue'], 'skipped' => ['Skipped', ''], 'next' => ['Up next', 'blue'], 'queued' => ['Queued', ''],
         'available' => ['Available', 'success'], 'busy' => ['Busy', 'danger'],
+        'awaiting_payment' => ['Awaiting payment', 'warning'], 'open_for_bids' => ['Open for bids', 'blue'], 'pending_approval' => ['Pending approval', 'warning'], 'approved' => ['Approved', 'navy'],
+        'funds_held' => ['Confirmed · funds held', 'blue'], 'review' => ['In review', 'warning'], 'open' => ['Open', 'warning'],
     ];
     return $m[$s] ?? [ucfirst(str_replace('_', ' ', (string) $s)), ''];
 }
@@ -470,12 +736,98 @@ function nu_booking_chip($s, $dot = true) {
     [$l, $t] = nu_booking_status($s);
     return '<span class="chip' . ($t ? ' chip--' . $t : '') . ($dot ? ' chip--dot' : '') . '">' . nu_e($l) . '</span>';
 }
+/** Where a booking row opens, by job state. $b = a task row (id, status); real task links, no previews. */
+function nu_booking_href($b) {
+    $id = rawurlencode((string) $b['id']);
+    if (!ctype_digit((string) $b['id'])) return nu_url('public/track.php') . '?id=' . $id;
+    switch ($b['status']) {
+        case 'awaiting_payment': return nu_url('public/pay.php') . '?task=' . $id;
+        case 'open_for_bids': return nu_url('public/offers.php') . '?task=' . $id;
+        case 'quote_pending': return nu_url('public/quote.php') . '?task=' . $id;
+        case 'pending_approval': return nu_url('public/approve.php') . '?id=' . $id;
+        default: return nu_url('public/track.php') . '?id=' . $id;
+    }
+}
 /** Payment is a separate state from job progress (doc2 p21). */
 function nu_payment_chip($s) {
-    $m = ['unpaid' => ['Unpaid', ''], 'authorized' => ['Authorized', 'blue'], 'paid' => ['Paid', 'success'], 'failed' => ['Payment failed', 'danger'],
-          'partially_refunded' => ['Partially refunded', 'warning'], 'refunded' => ['Refunded', '']];
-    [$l, $t] = $m[$s] ?? [ucfirst((string) $s), ''];
-    return '<span class="chip chip--pay' . ($t ? ' chip--' . $t : '') . '">' . nu_icon('credit-card') . nu_e($l) . '</span>';
+    // Marketplace payment states: Unpaid, Authorized (funds held), Captured (paid out), Refunded, Disputed.
+    $m = ['unpaid' => ['Unpaid', '', 'credit-card'], 'authorized' => ['Authorized · funds held', 'blue', 'lock-fill'], 'held' => ['Authorized · funds held', 'blue', 'lock-fill'],
+          'paid' => ['Captured · paid out', 'success', 'check-circle-fill'], 'captured' => ['Captured · payout queued', 'success', 'check-circle-fill'], 'released' => ['Captured · paid out', 'success', 'check-circle-fill'],
+          'failed' => ['Payment failed', 'danger', 'exclamation-circle'], 'disputed' => ['Disputed · funds held', 'danger', 'flag-fill'],
+          'partially_refunded' => ['Partially refunded', 'warning', 'arrow-repeat'], 'refunded' => ['Refunded', '', 'arrow-repeat']];
+    [$l, $t, $ic] = $m[$s] ?? [ucfirst((string) $s), '', 'credit-card'];
+    return '<span class="chip chip--pay' . ($t ? ' chip--' . $t : '') . '">' . nu_icon($ic) . nu_e($l) . '</span>';
+}
+/** Plain-text label for a payment state (for lists and aria text). */
+function nu_payment_label($s) { return trim(strip_tags(nu_payment_chip($s))); }
+/** Payment state implied by a job state in the marketplace state machine (they are still stored separately). */
+function nu_job_payment($state) {
+    if (in_array($state, ['requested', 'open_for_bids', 'quote_pending', 'searching'], true)) return 'unpaid';
+    if ($state === 'approved' || $state === 'completed') return 'captured';
+    if ($state === 'disputed') return 'disputed';
+    return 'authorized';
+}
+/**
+ * Job state machine (Requested → Open for bids → Confirmed with funds held → On the way → Arrived → In progress →
+ * Completed, pending approval → Approved or Disputed). $key is a fixtures/marketplace.php 'states' key or 'disputed'.
+ * mode 'bar' = compact 8-segment bar with the current state; mode 'list' = the full timeline. Job status and payment
+ * status stay separate: the payment chip is rendered next to it by the caller.
+ */
+function nu_job_machine($key, $mode = 'bar', $times = []) {
+    $st = nu_fixture('marketplace')['states'];
+    $keys = array_keys($st);
+    $disputed = $key === 'disputed';
+    if ($disputed) $key = 'pending_approval';
+    $alias = ['awaiting_payment' => 'requested', 'no_provider' => 'open_for_bids', 'cancelled' => 'requested', 'completed' => 'pending_approval', 'quote_pending' => 'open_for_bids', 'awaiting_quote' => 'open_for_bids', 'searching' => 'open_for_bids', 'assigned' => 'confirmed', 'change_requested' => 'confirmed', 'weather_review' => 'confirmed', 'paused' => 'in_progress', 'closed' => 'approved'];
+    if (isset($alias[$key])) $key = $alias[$key];
+    $at = array_search($key, $keys, true); if ($at === false) $at = 0;
+    $labels = $st; if ($disputed) $labels['approved'] = 'Disputed';
+    $final = $disputed ? ' is-disputed' : '';
+    if ($mode === 'bar') {
+        $o = '<div class="jsm' . $final . '" role="group" aria-label="Job progress"><div class="jsm__bar" aria-hidden="true">';
+        foreach ($keys as $i => $k) $o .= '<i class="' . ($i < $at ? 'is-done' : ($i === $at ? 'is-now' : '')) . '"></i>';
+        $o .= '</div><p class="jsm__now"><b>' . nu_e($disputed ? 'Disputed · under review' : $labels[$key]) . '</b><span>Step ' . ($at + 1) . ' of ' . count($keys) . '</span></p></div>';
+        return $o;
+    }
+    $o = '<ol class="jsm-list' . $final . '" aria-label="Job progress">';
+    foreach ($keys as $i => $k) {
+        $c = $i < $at ? 'is-done' : ($i === $at ? 'is-now' : '');
+        $o .= '<li class="' . $c . '"' . ($i === $at ? ' aria-current="step"' : '') . '><span class="jsm-list__dot">' . ($i <= $at ? nu_icon('check-lg') : '') . '</span><span class="jsm-list__l">' . nu_e($labels[$k]) . '</span>'
+            . (!empty($times[$k]) ? '<small>' . nu_e($times[$k]) . '</small>' : '') . '</li>';
+    }
+    return $o . '</ol>';
+}
+
+/** Independent contractor lookup (fixtures/contractors.php), or null. */
+function nu_contractor($id) {
+    if (ctype_digit((string) $id)) {
+        if (!function_exists('mk_contractor_card')) require_once __DIR__ . '/marketplace/core.php';
+        try { return mk_contractor_card((int) $id); } catch (Throwable $e) { return null; }
+    }
+    $all = nu_fixture('contractors'); return $all[$id] ?? null;
+}
+/** Initials avatar for a contractor (no photo, so nothing to load). */
+function nu_avatar($c, $size = 'md') {
+    return '<span class="avt avt--' . nu_e($c['tone'] ?? 'teal') . ' avt--' . nu_e($size) . '" aria-hidden="true">' . nu_e($c['initials']) . '</span>';
+}
+/** Trust badges. $compact = icons + short text only for the first three. */
+function nu_badges($c, $compact = false) {
+    $def = ['verified' => ['Verified', 'patch-check-fill'], 'insured' => ['Insured', 'shield-check'], 'id_checked' => ['ID checked', 'person-vcard'], 'certified' => ['Certified', 'award']];
+    $o = '<span class="bdgs">';
+    foreach ($c['badges'] as $b) { if (!isset($def[$b])) continue; $o .= '<span class="bdg bdg--' . $b . '">' . nu_icon($def[$b][1]) . $def[$b][0] . '</span>'; }
+    return $o . '</span>';
+}
+/** Star rating line, e.g. "★ 4.9 (212)". */
+function nu_rating($c) {
+    return '<span class="rate">' . nu_icon('star-fill') . '<b>' . number_format($c['rating'], 1) . '</b><small>(' . (int) $c['reviews'] . ')</small></span>';
+}
+/** Trust copy about payments. UI copy only: no processor names or logos. */
+function nu_trust_note($variant = 'held') {
+    $t = [
+        'held' => ['Funds held securely until you approve the work', 'Your card details never touch Nuahn. They go straight to our secure payment processor and we only keep a token. You are charged only when you approve the finished job.'],
+        'card' => ['Payment is handled by a secure processor', 'Card details are entered in the processor’s secure form, never on Nuahn’s servers. We store a token, not your card number.'],
+    ][$variant] ?? ['', ''];
+    return '<p class="trust"><span class="trust__ic">' . nu_icon('lock-fill') . '</span><span><b>' . nu_e($t[0]) . '</b><small>' . nu_e($t[1]) . '</small></span></p>';
 }
 
 /**
@@ -494,28 +846,46 @@ function nu_steps($steps, $at, $class = '') {
 }
 
 /**
- * Lightweight illustrative route map (inline SVG, no tiles). Used on service pages where the mockups show a
- * small trip map. The live map on track.php uses real tiles. $v picks one of three sample routes.
+ * Property / location picker: address field, "Use my location", and a draggable pin on a self-contained map
+ * (inline SVG, no external scripts or tiles). The pin also moves with the arrow keys.
+ *
+ * HOOK FOR GOOGLE MAPS OR MAPBOX (Sir Paul): define window.NuahnMapProvider BEFORE public/assets/map-picker.js runs:
+ *   { mount(el, {lat, lng, onMove(lat, lng)}) -> {setPosition(lat, lng)},   // draw the real map inside el
+ *     geocode(addressText) -> Promise<{lat, lng, label}>,                     // address box "Find"
+ *     reverse(lat, lng) -> Promise<string> }                                  // pin dropped -> address text
+ * Without it, the built-in static sample map is used. Hidden inputs <name>_lat / <name>_lng carry the pin position.
+ * Never put an API key in this file; read it from server config.
  */
-function nu_mini_map($v = 0, $label = 'Map preview of the team’s route to your home') {
-    $routes = [
-        'M40 132 C 80 132, 96 104, 132 104 S 176 76, 206 76 S 252 60, 268 44',
-        'M34 52 L 92 52 L 92 98 L 168 98 L 168 128 L 236 128 L 236 70 L 280 70',
-        'M30 140 C 70 120, 90 70, 140 74 S 210 120, 250 92 S 270 50, 284 40',
-    ];
-    $r = $routes[$v % 3];
-    preg_match_all('/-?\d+(?:\.\d+)?/', $r, $m); $n = $m[0];
-    $sx = $n[0]; $sy = $n[1]; $ex = $n[count($n) - 2]; $ey = $n[count($n) - 1];
-    return '<svg class="minimap" viewBox="0 0 320 180" role="img" aria-label="' . nu_e($label) . '" preserveAspectRatio="xMidYMid slice">'
-        . '<rect width="320" height="180" fill="var(--map-bg)"/>'
-        . '<path d="M200 0 C 230 40, 300 40, 320 30 V0Z M0 150 C 40 140, 60 180, 70 180 H0Z" fill="var(--map-park)"/>'
-        . '<path d="M262 120 c 18 -6 40 6 42 26 s -22 30 -40 22 s -18 -42 -2 -48z" fill="var(--map-water)"/>'
-        . '<g stroke="var(--map-road)" stroke-width="7" fill="none" stroke-linecap="round"><path d="M0 52 H320 M0 104 H320 M0 150 H320 M92 0 V180 M168 0 V180 M236 0 V180"/></g>'
-        . '<g stroke="var(--map-road)" stroke-width="3" fill="none" opacity=".85"><path d="M0 78 H320 M0 128 H320 M40 0 V180 M128 0 V180 M204 0 V180 M282 0 V180"/></g>'
-        . '<path d="' . $r . '" fill="none" stroke="var(--teal)" stroke-width="3.2" stroke-dasharray="2 6" stroke-linecap="round"/>'
-        . '<g transform="translate(' . $sx . ' ' . $sy . ')"><circle r="13" fill="var(--teal)" opacity=".18"/><rect x="-10" y="-7" width="20" height="13" rx="3" fill="var(--pine)"/><rect x="4" y="-4" width="5" height="5" rx="1" fill="#CFE9E5"/></g>'
-        . '<g transform="translate(' . $ex . ' ' . $ey . ')"><circle r="15" fill="var(--teal)" opacity=".2"/><circle r="10" fill="var(--pine)"/><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"/></g>'
-        . '</svg>';
+function nu_map_picker($o = []) {
+    $o += ['name' => 'loc', 'address' => '', 'lat' => 53.5461, 'lng' => -113.4938, 'label' => 'Service location', 'placeholder' => 'Enter the property address'];
+    $n = nu_e($o['name']);
+    ob_start(); ?>
+<div class="mp" data-map-picker data-lat="<?= (float) $o['lat'] ?>" data-lng="<?= (float) $o['lng'] ?>">
+  <label class="label" for="<?= $n ?>-addr"><?= nu_e($o['label']) ?></label>
+  <div class="mp__row">
+    <span class="mp__in">
+      <?= nu_icon('geo-alt') ?>
+      <input class="input" id="<?= $n ?>-addr" name="<?= $n ?>_address" value="<?= nu_e($o['address']) ?>" placeholder="<?= nu_e($o['placeholder']) ?>" autocomplete="off" data-mp-addr>
+      <div class="mp__suggest" data-mp-suggest hidden role="listbox" aria-label="Address suggestions"></div>
+    </span>
+    <button class="btn btn-soft btn-sm" type="button" data-mp-find>Find</button>
+  </div>
+  <div class="mp__map" data-mp-map>
+    <div class="mp__canvas" data-mp-canvas role="application" aria-label="Interactive street map. Click or drag the pin to your property."></div>
+    <button class="mp__pin" type="button" data-mp-pin aria-label="Property pin. Drag it, or use the arrow keys, to move it." style="left:50%;top:50%" hidden><span class="mp__pulse"></span><?= nu_icon('geo-alt-fill') ?></button>
+    <button class="mp__loc" type="button" data-mp-locate><?= nu_icon('crosshair') ?> Use my location</button>
+  </div>
+  <p class="mp__msg" data-mp-msg role="status"><?= nu_icon('pin-map') ?> <span data-mp-text>Search your street address, click the map, or drag the pin onto your property.</span></p>
+  <input type="hidden" name="<?= $n ?>_lat" data-mp-lat value="<?= (float) $o['lat'] ?>"><input type="hidden" name="<?= $n ?>_lng" data-mp-lng value="<?= (float) $o['lng'] ?>">
+</div>
+<?php return ob_get_clean();
+}
+
+/**
+ * Live Jawg Maps route preview (service pages & snow event cards).
+ */
+function nu_mini_map($v = 0, $label = 'Map preview of the contractor’s route to your home') {
+    return '<div class="minimap nu-minimap" data-nu-minimap="' . ((int) $v % 3) . '" role="img" aria-label="' . nu_e($label) . '"></div>';
 }
 
 /**
@@ -620,7 +990,7 @@ function nu_form_fields($fields, $idp = 'f') {
  * $items = [[key, label, url, icon, badge?], ...]
  */
 function nu_console_nav($items, $active, $label, $tagline = '') {
-    $o = '<aside class="console__side" aria-label="' . nu_e($label) . '"><a class="console__brand" href="' . nu_e(nu_home_url()) . '">' . nu_logo(40) . '</a><nav class="console__nav">';
+    $o = '<aside class="console__side" aria-label="' . nu_e($label) . '"><a class="console__brand" href="' . nu_e(nu_home_url()) . '">' . nu_logo(52, 'dark') . '</a><nav class="console__nav">';
     foreach ($items as $it) {
         $o .= '<a href="' . nu_e($it[2]) . '"' . ($it[0] === $active ? ' aria-current="page"' : '') . '>' . nu_icon($it[3]) . '<span>' . nu_e($it[1]) . '</span>'
             . (!empty($it[4]) ? '<b class="console__badge">' . (int) $it[4] . '</b>' : '') . '</a>';
@@ -630,12 +1000,65 @@ function nu_console_nav($items, $active, $label, $tagline = '') {
     return $o . '</aside>';
 }
 
-/** Unread message count for the nav dot (sample data until messages exist). */
-function nu_unread_count() {
-    if (!in_array(nu_role(), ['client', 'provider'], true)) return 0;
-    $n = 0;
-    foreach ((nu_fixture('messages')['threads'] ?? []) as $t) { $n += (int) ($t['unread'] ?? 0); }
-    return $n;
+/** Contractor console nav shared by provider_dashboard.php and open_jobs.php. */
+function nu_provider_nav() {
+    $u = function ($p) { return nu_url('public/' . $p); };
+    $open = 0; $unread = nu_unread_count(true);
+    try { if (function_exists('mk_board') || @include_once __DIR__ . '/marketplace/bootstrap.php') $open = count(mk_board(mk_uid())); } catch (Throwable $e) {}
+    return [
+        ['today', 'Today', $u('provider_dashboard.php'), 'calendar-event'],
+        ['open', 'Open jobs', $u('open_jobs.php'), 'megaphone', $open],
+        ['jobs', 'My jobs', $u('provider_home.php'), 'list-ul'],
+        ['route', 'Route', $u('provider_route.php'), 'geo-alt'],
+        ['messages', 'Updates', $u('updates.php'), 'bell', $unread],
+        ['earnings', 'Earnings', $u('provider_dashboard.php') . '#earnings', 'wallet2'],
+        ['profile', 'My profile', $u('contractor_setup.php'), 'person-vcard'],
+        ['availability', 'Availability', $u('provider_dashboard.php') . '#availability', 'calendar2-week'],
+        ['support', 'Support', $u('chat.php') . '?thread=support', 'question-circle'],
+    ];
+}
+
+/** Vehicle selector: Year, Make, Model, Trim, Engine. Model options depend on the make (data-vehicle JSON; behaviour in public/assets/mech.js). SAMPLE lists from fixtures/mechanic.php. */
+function nu_vehicle_select($name = 'vehicle') {
+    $m = nu_fixture('mechanic'); $n = nu_e($name);
+    $years = array_merge(range(2026, 2005), ['Older']);
+    $sel = function ($key, $label, $ph, $opts, $dis = false) use ($n) {
+        $o = '<label class="vgrid__f" for="' . $n . '-' . $key . '"><span class="label label--sm">' . nu_e($label) . '</span><select class="input" id="' . $n . '-' . $key . '" name="' . $n . '[' . $key . ']" data-v="' . $key . '"' . ($dis ? ' disabled' : '') . '><option value="">' . nu_e($ph) . '</option>';
+        foreach ($opts as $x) $o .= '<option>' . nu_e($x) . '</option>';
+        return $o . '</select></label>';
+    };
+    return '<fieldset class="fset" data-vehicle=\'' . nu_e(json_encode($m['vehicles'])) . '\'><legend class="label">Your vehicle</legend><div class="vgrid vgrid--5">'
+        . $sel('year', 'Year', 'Select', $years) . $sel('make', 'Make', 'Select', array_keys($m['vehicles'])) . $sel('model', 'Model', 'Select make first', [], true)
+        . $sel('trim', 'Trim', 'If known', $m['trims']) . $sel('engine', 'Engine', 'If known', $m['engines'])
+        . '</div></fieldset>';
+}
+
+/** Operations console nav shared by operations.php and service_settings.php. */
+function nu_ops_nav() {
+    $u = function ($p) { return nu_url('public/' . $p); };
+    $c = ['open' => 0, 'vetting' => 0, 'disputes' => 0, 'payouts' => 0];
+    try { if (function_exists('mk_ops_counts') || @include_once __DIR__ . '/marketplace/bootstrap.php') $c = mk_ops_counts(); } catch (Throwable $e) {}
+    return [
+        ['overview', 'Overview', $u('operations.php'), 'grid-fill'],
+        ['open', 'Open jobs', $u('operations.php') . '?view=open', 'megaphone', $c['open']],
+        ['vetting', 'Vetting queue', $u('operations.php') . '?view=vetting', 'person-vcard', $c['vetting']],
+        ['disputes', 'Disputes', $u('operations.php') . '?view=disputes', 'flag-fill', $c['disputes']],
+        ['bookings', 'All jobs', $u('jobs.php'), 'calendar3'],
+        ['payments', 'Payments', $u('operations.php') . '?view=payouts', 'credit-card', $c['payouts']],
+        ['audit', 'Audit log', $u('operations.php') . '?view=audit', 'journal-text'],
+        ['snow', 'Snow events', $u('operations.php') . '?view=snow', 'cloud-snow'],
+        ['settings', 'Service settings', $u('service_settings.php'), 'gear-fill'],
+        ['support', 'Support', $u('chat.php') . '?thread=support', 'question-circle'],
+    ];
+}
+
+/** Unread job updates for the nav dot (live notifications). */
+function nu_unread_count($force = false) {
+    if (!$force && !in_array(nu_role(), ['client', 'provider'], true)) return 0;
+    try {
+        if (!function_exists('mk_unread_count')) require_once __DIR__ . '/marketplace/core.php';
+        return mk_unread_count();
+    } catch (Throwable $e) { return 0; }
 }
 
 } // end guard

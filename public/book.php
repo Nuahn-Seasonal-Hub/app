@@ -10,10 +10,16 @@
 // hosted / tokenized payment authorization). See docs/UI-DATA-HOOKUP.md.
 require_once("../config/init.php");
 
-$slug = nu_service_slug($_GET['service'] ?? $_POST['service'] ?? 'garbage-bin-cleaning');
+$slug = nu_service_slug($_GET['service'] ?? $_POST['service'] ?? 'snow-removal');
 $services = nu_fixture('services');
 if (!isset($services[$slug])) { $slug = array_key_first($services); }
 $sv = $services[$slug];
+if (!nu_service_live($slug)) { // Direct hit for a locked service: same coming-soon state as the service page, never a booking
+    include_once("../includes/header.php");
+    echo '<main class="rv soonp-page" id="book"><header class="soonp-head"><h1>' . nu_e($sv['name']) . '</h1>' . nu_soon_chip() . '</header>' . nu_soon_panel($slug, $sv) . '</main>';
+    include_once("../includes/footer.php");
+    return;
+}
 $logged = isset($_SESSION['user_id']);
 $confirmed = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['confirm'] ?? '') === '1';
 $fromReminder = ($_GET['from'] ?? '') === 'reminder';
@@ -70,11 +76,11 @@ include_once("../includes/header.php");
     <p><?= nu_sample_tag('Preview only: nothing was saved or charged') ?></p>
     <div class="row-flex" style="justify-content:center">
 <?php if ($logged): ?>
-      <a class="btn btn-primary" href="<?= nu_e(nu_book_url($slug)) ?>">Back to <?= nu_e($sv['name']) ?></a>
+      <a class="btn btn-primary" href="<?= nu_e(nu_service_page_url($slug)) ?>">Back to <?= nu_e($sv['name']) ?></a>
       <a class="btn btn-outline" href="<?= nu_e(nu_url('public/bookings.php')) ?>">My bookings</a>
 <?php else: ?>
-      <a class="btn btn-primary" href="<?= nu_e(nu_url('public/login_client.php')) ?>">Sign in</a>
-      <a class="btn btn-outline" href="<?= nu_e(nu_url('public/register_client.php')) ?>">Create account</a>
+      <a class="btn btn-primary" href="<?= nu_e(nu_url('public/register.php')) ?>">Create account</a>
+      <a class="btn btn-outline" href="<?= nu_e(nu_url('public/login.php')) ?>">Sign in</a>
 <?php endif; ?>
     </div>
   </section>
@@ -106,7 +112,7 @@ include_once("../includes/header.php");
           </dl>
         </div>
         <label class="btn btn-outline btn-sm rv-photo-btn"><?= nu_icon('camera') ?> Add access photo<input type="file" accept="image/*" class="sr-only" data-files></label>
-        <a class="sv-link rv-edit" href="<?= nu_e(nu_book_url($slug)) ?>"><?= nu_icon('pencil') ?> Edit details</a>
+        <a class="sv-link rv-edit" href="<?= nu_e(nu_service_page_url($slug)) ?>"><?= nu_icon('pencil') ?> Edit details</a>
       </section>
       <section class="rv-plan<?= $plan === 'premium' ? ' is-premium' : '' ?>">
         <?= nu_icon($plan === 'premium' ? 'calendar-week' : 'calendar-check') ?>

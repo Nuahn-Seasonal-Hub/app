@@ -4,26 +4,134 @@
   var d = document, root = d.documentElement;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* Theme toggle (persists locally, and to the profile when signed in) */
+  /* Seasonal theme switcher (winter / spring / summer / fall + live weather Auto mode) */
+  var SEASON_META = {
+    winter: { name: 'Winter', color: '#0F5E8C' },
+    spring: { name: 'Spring', color: '#157A54' },
+    summer: { name: 'Summer', color: '#C47A0A' },
+    fall:   { name: 'Fall',   color: '#B44B1E' }
+  };
+  function setCookie(k, v, days) {
+    try {
+      var exp = new Date(Date.now() + (days || 30) * 864e5).toUTCString();
+      d.cookie = k + '=' + encodeURIComponent(v) + '; expires=' + exp + '; path=/; SameSite=Lax';
+    } catch (_) {}
+  }
+  function getSeasonMode() {
+    try {
+      var sm = localStorage.getItem('nuahn-season-mode');
+      if (sm === 'manual') return 'manual';
+      if (!sm && localStorage.getItem('nuahn-season')) return 'manual';
+      return 'auto';
+    } catch (_) { return 'auto'; }
+  }
+  function syncSeasonUI(s) {
+    var m = SEASON_META[s] || SEASON_META.winter;
+    var mode = getSeasonMode();
+    d.querySelectorAll('[data-season-label]').forEach(function (el) { el.textContent = m.name; });
+    d.querySelectorAll('[data-season-dot]').forEach(function (el) { el.style.background = m.color; });
+    d.querySelectorAll('[data-season-pick]').forEach(function (el) {
+      var pk = el.getAttribute('data-season-pick');
+      var active = (mode === 'auto') ? (pk === 'auto') : (pk === s);
+      el.setAttribute('aria-current', active ? 'true' : 'false');
+    });
+    var meta = d.querySelector('meta[name="theme-color"]');
+    if (meta && root.getAttribute('data-theme') !== 'dark') meta.setAttribute('content', m.color);
+  }
+  syncSeasonUI(root.getAttribute('data-season') || 'winter');
+  function closePopover(el) {
+    if (!el) return;
+    el.classList.remove('is-open');
+    if (el.hidePopover) { try { el.hidePopover(); } catch (_) {} }
+  }
+  function setSeason(pick) {
+    var s = pick;
+    var pop = d.getElementById('season-menu');
+    closePopover(pop);
+    if (pick === 'auto') {
+      s = root.getAttribute('data-weather-season') || 'winter';
+      try {
+        localStorage.setItem('nuahn-season-mode', 'auto');
+        localStorage.removeItem('nuahn-season');
+      } catch (_) {}
+      setCookie('nuahn_season_mode', 'auto', 30);
+      setCookie('nuahn_season', '', -1);
+    } else {
+      if (!SEASON_META[s]) return;
+      try {
+        localStorage.setItem('nuahn-season-mode', 'manual');
+        localStorage.setItem('nuahn-season', s);
+      } catch (_) {}
+      setCookie('nuahn_season_mode', 'manual', 30);
+      setCookie('nuahn_season', s, 30);
+    }
+    root.setAttribute('data-season', s);
+    syncSeasonUI(s);
+    d.dispatchEvent(new CustomEvent('nuahn:season', { detail: s }));
+  }
+  window.nuahnSyncWeatherSeason = function (info) {
+    if (!info || !SEASON_META[info.season]) return;
+    var ws = info.season;
+    var wm = SEASON_META[ws];
+    root.setAttribute('data-weather-season', ws);
+    d.querySelectorAll('[data-auto-season]').forEach(function (el) { el.setAttribute('data-auto-season', ws); });
+    d.querySelectorAll('[data-auto-season-dot]').forEach(function (el) { el.style.background = wm.color; });
+    d.querySelectorAll('[data-auto-season-sub]').forEach(function (el) {
+      el.textContent = (info.temp !== null && info.temp !== undefined)
+        ? (info.temp + '°C · ' + (info.label || wm.name) + ' → ' + wm.name)
+        : ('Detected: ' + wm.name);
+    });
+    if (getSeasonMode() === 'auto') {
+      root.setAttribute('data-season', ws);
+      syncSeasonUI(ws);
+      d.dispatchEvent(new CustomEvent('nuahn:season', { detail: ws }));
+    }
+  };
+
+  /* Theme toggle (persists locally, cookie, and to the profile when signed in) */
   function setTheme(t) {
     root.setAttribute('data-theme', t);
     root.setAttribute('data-bs-theme', t);
     try { localStorage.setItem('nuahn-theme', t); } catch (_) {}
+    setCookie('nuahn_theme', t, 365);
     var ep = d.body.getAttribute('data-theme-endpoint');
     if (ep && window.fetch) {
       var fd = new FormData(); fd.append('theme', t);
       fetch(ep, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
     }
+    var curSeason = SEASON_META[root.getAttribute('data-season')] || SEASON_META.winter;
     var meta = d.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', t === 'dark' ? '#050E28' : '#0A1A3F');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#08131E' : curSeason.color);
     d.dispatchEvent(new CustomEvent('nuahn:theme', { detail: t }));
   }
+  var supportsNativePopover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
   d.addEventListener('click', function (e) {
+    if (!supportsNativePopover) {
+      var pt = e.target.closest('[popovertarget]');
+      if (pt) {
+        var target = d.getElementById(pt.getAttribute('popovertarget'));
+        if (target) {
+          e.preventDefault();
+          var wasOpen = target.classList.contains('is-open');
+          d.querySelectorAll('.sheet.is-open').forEach(function (s) { s.classList.remove('is-open'); });
+          if (!wasOpen) target.classList.add('is-open');
+          return;
+        }
+      } else if (!e.target.closest('.sheet')) {
+        d.querySelectorAll('.sheet.is-open').forEach(function (s) { s.classList.remove('is-open'); });
+      }
+    }
+    var sp = e.target.closest('[data-season-pick]');
+    if (sp) {
+      e.preventDefault();
+      setSeason(sp.getAttribute('data-season-pick'));
+      return;
+    }
     var tgl = e.target.closest('[data-theme-toggle]');
     if (tgl) {
+      e.preventDefault();
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      if (d.startViewTransition && !reduce) d.startViewTransition(function () { setTheme(next); });
-      else setTheme(next);
+      setTheme(next);
       return;
     }
     /* App-bar back button: go back in history when we came from this site */
@@ -146,5 +254,89 @@
   var menu = d.getElementById('user-menu');
   if (menu && menu.hidePopover) {
     menu.addEventListener('click', function (e) { if (e.target.closest('a')) { try { menu.hidePopover(); } catch (_) {} } });
+  }
+
+  /* Jawg Places autocomplete on homepage hero address bar */
+  var heroAddr = d.querySelector('form.addr input[name="address"]');
+  var mCfg = window.NUAHN_MAP_CFG || {};
+  if (heroAddr && mCfg.jawg_token && window.fetch) {
+    heroAddr.setAttribute('autocomplete', 'off');
+    var wrap = heroAddr.closest('.addr__field');
+    if (wrap) {
+      wrap.style.position = 'relative';
+      var box = d.createElement('div');
+      box.className = 'mp__suggest mp__suggest--hero';
+      box.hidden = true;
+      wrap.appendChild(box);
+      var hTimer = null;
+      heroAddr.addEventListener('input', function () {
+        clearTimeout(hTimer);
+        var q = heroAddr.value.trim();
+        if (q.length < 3) { box.hidden = true; box.innerHTML = ''; return; }
+        hTimer = setTimeout(function () {
+          fetch('https://api.jawg.io/places/v1/autocomplete?text=' + encodeURIComponent(q) + '&boundary.country=CA&size=5&access-token=' + encodeURIComponent(mCfg.jawg_token))
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+              var feats = (res && res.features) || [];
+              if (!feats.length || d.activeElement !== heroAddr) { box.hidden = true; return; }
+              box.innerHTML = '';
+              feats.forEach(function (f) {
+                var lbl = f.properties && f.properties.label;
+                if (!lbl) return;
+                var b = d.createElement('button');
+                b.type = 'button';
+                b.className = 'mp__sug-item';
+                b.textContent = lbl;
+                b.addEventListener('mousedown', function (ev) {
+                  ev.preventDefault();
+                  heroAddr.value = lbl;
+                  box.hidden = true;
+                });
+                box.appendChild(b);
+              });
+              box.hidden = !box.children.length;
+            }).catch(function () {});
+        }, 220);
+      });
+      heroAddr.addEventListener('blur', function () { setTimeout(function () { box.hidden = true; }, 160); });
+    }
+  }
+
+  /* Sync homepage Local Weather card with user's saved location (and auto-season) */
+  var homeWx = d.querySelector('[data-home-wx]');
+  if (homeWx && window.fetch) {
+    try {
+      localStorage.removeItem('nuahn-wx-loc');
+      var savedLoc = JSON.parse(localStorage.getItem('nuahn-wx-loc-v2') || 'null');
+      var curCity = (homeWx.getAttribute('data-wx-city-cur') || '').trim();
+      var wxApi = homeWx.getAttribute('data-wx-api');
+      var wxSprite = homeWx.getAttribute('data-icon-sprite') || '';
+      if (savedLoc && savedLoc.lat && savedLoc.lon && savedLoc.city && wxApi && savedLoc.city.toLowerCase() !== curCity.toLowerCase()) {
+        var qs = new URLSearchParams({ lat: savedLoc.lat, lon: savedLoc.lon, city: savedLoc.city });
+        fetch(wxApi + '?' + qs.toString(), { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (!res || !res.ok || !res.weather) return;
+            var w = res.weather;
+            var tEl = homeWx.querySelector('[data-home-wx-temp]');
+            var xEl = homeWx.querySelector('[data-home-wx-text]');
+            var cEl = homeWx.querySelector('[data-home-wx-city]');
+            var dEl = homeWx.querySelector('[data-home-wx-detail]');
+            var iEl = homeWx.querySelector('[data-home-wx-icon]');
+            var pEl = homeWx.querySelector('[data-home-wx-pill]');
+            var lEl = homeWx.querySelector('[data-home-wx-live]');
+            if (tEl && w.now) tEl.textContent = Math.round(w.now.temp) + '°C';
+            if (xEl && w.now) xEl.textContent = w.now.text || '';
+            if (cEl) cEl.textContent = w.city || '';
+            if (dEl && w.now) dEl.textContent = 'Feels like ' + Math.round(w.now.feels) + '°C';
+            if (iEl && w.now && w.now.icon && wxSprite) {
+              iEl.innerHTML = '<svg class="ic" aria-hidden="true" focusable="false"><use href="' + wxSprite + '#' + w.now.icon + '"></use></svg>';
+            }
+            if (pEl) pEl.classList.toggle('is-live', !!w.live);
+            if (lEl) lEl.textContent = w.live ? 'Live' : 'Forecast';
+            if (res.season && window.nuahnSyncWeatherSeason) window.nuahnSyncWeatherSeason(res.season);
+          }).catch(function () {});
+      }
+    } catch (_) {}
   }
 })();

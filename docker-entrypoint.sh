@@ -138,7 +138,8 @@ echo "✅ config/db.php generated"
 # with data on a persistent volume that would carry over to the next boot.
 # ---------------------------------------------------------------------------
 shutdown_all() {
-    echo "Stopping Apache and MariaDB..."
+    echo "Stopping Apache, cron loop, and MariaDB..."
+    [ -n "$CRON_PID" ] && kill -TERM "$CRON_PID" 2>/dev/null || true
     [ -n "$APACHE_PID" ] && kill -TERM "$APACHE_PID" 2>/dev/null || true
     [ -n "$APACHE_PID" ] && wait "$APACHE_PID" 2>/dev/null || true
     # Ask MariaDB to shut down (it may already be doing so if it got the stop
@@ -158,6 +159,21 @@ shutdown_all() {
     exit 0
 }
 trap shutdown_all SIGTERM SIGINT
+
+# Background cron loop: run scripts/auto_release.php every 5 minutes (48h auto-approval & stale request cleanup)
+(
+    sleep 30
+    while true; do
+        php "$APP_DIR/scripts/auto_release.php" 2>&1 || true
+        sleep 300
+    done
+) &
+CRON_PID=$!
+echo "✅ Auto-release cron loop started (every 5 min, PID $CRON_PID)"
+
+# Ensure only mpm_prefork is enabled at runtime (fixes AH00534 on some container runtimes)
+rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.*
+ls -la /etc/apache2/mods-enabled/mpm_* 2>&1 || true
 
 apache2-foreground &
 APACHE_PID=$!

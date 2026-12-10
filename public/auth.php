@@ -21,14 +21,14 @@ include_once("../includes/header.php");
   <?php endif; ?>
   <?php include_once("../includes/flash.php"); ?>
 
-  <div class="grid grid-3">
+  <div class="grid grid-2">
     <!-- Client -->
     <div class="card role-card" data-reveal style="--i:0">
       <div class="tile__icon"><?= nu_icon('briefcase-fill') ?></div>
       <h3>Client</h3>
       <p>Post and manage seasonal jobs, then review and approve applicants.</p>
       <a href="login_client.php" class="btn btn-primary btn-block">Sign in as client</a>
-      <a href="register_client.php" class="btn btn-outline btn-block">Register as client</a>
+      <a href="register.php" class="btn btn-outline btn-block">Register as client</a>
     </div>
 
     <!-- Provider -->
@@ -37,18 +37,7 @@ include_once("../includes/header.php");
       <h3>Provider</h3>
       <p>Browse jobs near you, save the ones you like and apply in a tap.</p>
       <a href="login_provider.php" class="btn btn-primary btn-block">Sign in as provider</a>
-      <a href="register_provider.php" class="btn btn-outline btn-block">Register as provider</a>
-    </div>
-
-    <!-- Manager/Admin/Superadmin -->
-    <div class="card role-card" data-reveal style="--i:2">
-      <div class="tile__icon tile__icon--navy"><?= nu_icon('shield-check') ?></div>
-      <h3>Management</h3>
-      <p>Restricted access for managers, admins, and superadmins.</p>
-      <a href="login_admin.php" class="btn btn-navy btn-block">Team sign in</a>
-      <?php if (isRole('superadmin')): ?>
-        <a href="register_admin.php" class="btn btn-outline btn-block">Register Admin/Manager</a>
-      <?php endif; ?>
+      <a href="provider_onboarding.php" class="btn btn-outline btn-block">Register as provider</a>
     </div>
   </div>
 </main>

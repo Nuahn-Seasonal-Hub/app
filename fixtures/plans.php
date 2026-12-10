@@ -1,15 +1,26 @@
 <?php
-// fixtures/plans.php: SAMPLE DATA ONLY (doc2 p9). Sir Paul: replace with GET /api/plans?service= .
-// Premium = provider reminders + saved preferences, not priority routing, discounts or automatic visits (doc2 p9 "No hidden assumptions").
+// fixtures/plans.php: Simplified 2-tier model: General (automatic Basic access on signup) + Premium (scheduled/recurring contracts).
 return [
-    'basic' => [
-        'name' => 'Basic', 'price' => 'Pay per visit', 'tag' => 'Book whenever you need it', 'icon' => 'calendar3',
-        'points' => ['One service visit at a time', 'Pick an available date and window', 'Track your team and job progress', 'Message, reschedule and view receipts', 'No ongoing care plan'],
-        'freq' => ['One-time'],
+    'general' => [
+        'name' => 'General (Included)', 'price' => 'Automatic on signup · pay per job', 'tag' => 'No plan to select — included for every account', 'icon' => 'lightning-charge-fill',
+        'points' => [
+            'Automatically enabled when you sign up (no Basic plan selection needed)',
+            'Post individual jobs anytime across live services',
+            'Receive competitive bids within 10–30 minutes based on job value',
+            'Compare offers, check ratings, and pick your preferred provider',
+            'Track progress, review before/after photos, and release payment securely',
+        ],
+        'freq' => ['On demand'],
     ],
     'premium' => [
-        'name' => 'Premium', 'price' => 'Plan fee, if any, shown before activation', 'tag' => 'Stay on top of regular care', 'icon' => 'arrow-repeat',
-        'points' => ['Monthly reminders from your provider', 'Save service and location preferences', 'Confirm, change or skip the next visit', 'Manage an ongoing care plan', 'Track every visit and message your team'],
-        'freq' => ['Recurring'],
+        'name' => 'Premium', 'price' => 'Scheduled & recurring contracts', 'tag' => 'Hands-free seasonal & monthly care', 'icon' => 'arrow-repeat',
+        'points' => [
+            'Snow Removal: 2-month, 3-month, or Full Winter season contracts',
+            'Business properties welcome under Premium (group homes, apartments, gas stations, strip malls, restaurants, motels & more)',
+            'Mobile Mechanic: Once-a-month or twice-a-month scheduled vehicle maintenance',
+            'Mobile Car Wash: Once-a-month or twice-a-month recurring car wash',
+            'No need to re-post jobs every time it snows or maintenance is due',
+        ],
+        'freq' => ['2-month', '3-month', 'Full winter', 'Once / Twice monthly'],
     ],
 ];

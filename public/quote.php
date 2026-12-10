@@ -2,150 +2,168 @@
 // UI design & front-end development: Christo Innocent
 //   Email: xristoinno@gmail.com | Phone: +256783335335
 // (Server-side comment only; never output to the browser.)
-// public/quote.php: "Review mechanic quote" (doc2 p18, doc1 p16-17). Itemised parts / labour / call-out fee / tax,
-// total and expiry; Approve / Ask a question / Decline; the approved version is recorded. Choose a window ->
-// booking confirmation. Payment entry is hosted / tokenised and its status is separate from work status.
-// Additional work found on-site: the mechanic pauses affected work and sends a revised version; previously approved
-// work stays distinguishable from newly proposed work.
-// UI ONLY: amounts are SAMPLE DATA (fixtures/mechanic.php) and must not ship as business prices.
-// Sir Paul: GET /api/quotes/{id}?version=, POST /api/quotes/{id}/approve {version, window} -> booking,
-// POST /api/quotes/{id}/decline {reason}, POST /api/quotes/{id}/questions {text} (posts to the booking thread),
-// POST /api/payments/intents (hosted, idempotency key). Preview: ?state=approved|declined|expired|revised.
+// public/quote.php: mechanic quotes, on live data (quotes + quote_items).
+//   Provider (vetted, mobile-mechanics): the itemised quote builder, parts + labour + call-out fee, GST/PST added for the service address.
+//   Client (owner only): review each quote, then approve (choose a window; the payment is authorised and held), ask a question or decline.
+// Posts go through actions/marketplace.php (quote_send, quote_decide). Extra work found on site is a separate revision flow on track.php.
 require_once("../config/init.php");
-requireLogin('client');
-
-$q = nu_fixture('mechanic')['quote'];
-$state = (string) ($_GET['state'] ?? '');
-if ($_SERVER['REQUEST_METHOD'] === 'POST') { $state = ($_POST['decision'] ?? '') === 'decline' ? 'declined' : (($_POST['decision'] ?? '') === 'extra' ? 'revised_ok' : 'approved'); }
-$revised = in_array($state, ['revised', 'revised_ok'], true);
-$sum = function ($items) { $s = 0; foreach ($items as $i) { $s += $i[2] * $i[3]; } return $s; };
-$base = $sum($q['items']); $extra = $sum($q['extra']['items']);
-$tax = $q['tax_rate'];
-$win = (string) ($_POST['window'] ?? $q['windows'][2]);
+requireLogin(['client', 'provider']);
+require_once("../includes/marketplace/view.php");
+$taskId = (int) ($_GET['task'] ?? 0);
+$a = mk_task_access($taskId);
+$role = mk_role();
+$deny = function () { http_response_code(404); include_once("../includes/header.php"); echo '<main class="screen"><div class="sv-card"><h1>Request not found</h1><p><a href="' . nu_e(nu_url(mk_role() === 'provider' ? 'public/open_jobs.php' : 'public/bookings.php')) . '">Back</a></p></div></main>'; include_once("../includes/footer.php"); exit; };
+if (!$a || $a[0]['service'] !== 'mobile-mechanics') $deny();
+[$task, $rel] = $a;
+if ($rel === 'client' && $task['status'] !== 'quote_pending') { header('Location: ' . nu_booking_href(['id' => $taskId, 'status' => $task['status']])); exit; }
+if ($rel === 'contractor') { header('Location: ' . nu_url('public/track.php') . '?id=' . $taskId); exit; }
+if (!in_array($rel, ['client', 'board', 'bidder'], true)) $deny();
+$det = mk_details($task);
+$veh = $det['vehicle'] ?? [];
+$vehTxt = trim(($veh['year'] ?? '') . ' ' . ($veh['make'] ?? '') . ' ' . ($veh['model'] ?? '') . ' ' . ($veh['trim'] ?? '') . ' ' . ($veh['engine'] ?? ''));
+$gst = (float) MK_GST_PCT; $pst = (float) MK_PST_PCT;
+$back = 'quote.php?task=' . $taskId;
 include_once("../includes/header.php");
 ?>
 <main class="qt" id="quote">
   <div class="ac-wrap qt-wrap">
     <div class="ac-head">
       <div>
-        <h1>Review mechanic quote</h1>
-        <p class="crumbs"><a href="<?= nu_e(nu_url('public/client_home.php')) ?>">Nuahn</a> / <a href="<?= nu_e(nu_url('public/bookings.php')) ?>">My Bookings</a> / <a href="<?= nu_e(nu_url('public/activity.php')) ?>">Activity</a> / <a href="<?= nu_e(nu_url('public/messages.php')) ?>">Messages</a></p>
+        <h1><?= $rel === 'client' ? 'Review mechanic quotes' : 'Send a quote' ?></h1>
+        <p class="crumbs"><a href="<?= nu_e(nu_url($rel === 'client' ? 'public/bookings.php' : 'public/open_jobs.php')) ?>"><?= $rel === 'client' ? 'My Bookings' : 'Open jobs' ?></a> / <?= nu_e(mk_ref($task)) ?></p>
       </div>
-      <span class="qt-ver"><?= nu_icon('file-earmark-text') ?> <?= nu_e($q['id']) ?> · v<?= $revised ? 2 : 1 ?> <?= nu_booking_chip($state === 'approved' ? 'confirmed' : ($state === 'declined' ? 'cancelled' : ($revised ? ($state === 'revised_ok' ? 'in_progress' : 'paused') : 'quote_pending'))) ?></span>
+      <span class="qt-ver"><?= nu_icon('file-earmark-text') ?> <?= nu_e($task['title']) ?> <?= nu_booking_chip($task['status']) ?></span>
     </div>
+    <?= mk_test_note() ?>
 
-<?php if ($state === 'approved'): ?>
-    <section class="ch-result" role="status"><?= nu_icon('check-circle-fill') ?><div><h2>Quote v1 approved · booking confirmed</h2>
-      <p><?= nu_e($q['service']) ?> with <?= nu_e($q['mechanic']) ?>, <b><?= nu_e($win) ?></b>. Approved version and time are recorded. Payment is <b>authorized</b>, not charged; it’s captured after the work is completed.</p>
-      <div class="row-flex"><a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/track.php')) ?>">Visit status</a><a class="btn btn-outline btn-sm" href="<?= nu_e(nu_url('public/change_appointment.php')) ?>?id=MECH-1042">Change appointment</a></div></div></section>
-<?php elseif ($state === 'declined'): ?>
-    <section class="ch-result ch-result--declined" role="status"><?= nu_icon('x-circle') ?><div><h2>Quote declined</h2><p>No work will be done and nothing was charged. The mechanic has been told. You can ask for a new quote any time.</p>
-      <div class="row-flex"><a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/mechanic_request.php')) ?>">Request a new quote</a></div></div></section>
-<?php elseif ($state === 'expired'): ?>
-    <section class="ch-result ch-result--pending" role="status"><?= nu_icon('hourglass-bottom') ?><div><h2>This quote has expired</h2><p>Parts prices or availability may have changed. Ask the mechanic to refresh it; you’ll see the revised scope and price before confirming a visit.</p>
-      <div class="row-flex"><button class="btn btn-primary btn-sm" type="button">Request refreshed quote</button></div></div></section>
-<?php elseif ($state === 'revised_ok'): ?>
-    <section class="ch-result" role="status"><?= nu_icon('check-circle-fill') ?><div><h2>Additional work approved (v2)</h2><p>The mechanic resumes work. Your invoice will show the original and additional work separately.</p></div></section>
+<?php if ($rel !== 'client'):
+    $mine = null;
+    foreach (mk_quotes_for_task($taskId) as $q) { if ((int) $q['contractor_id'] === mk_uid()) { $mine = $q; break; } }
+    $vetted = mk_is_vetted(mk_uid(), 'mobile-mechanics');
+?>
+<?php if (!$vetted): ?>
+    <section class="ac-box"><p class="mk-note mk-note--warn"><?= nu_icon('exclamation-circle') ?> <span>Only approved mechanics can send quotes. <a href="<?= nu_e(nu_url('public/contractor_setup.php?tab=licence&need=mobile-mechanics')) ?>">Upload your licence &amp; check status</a>.</span></p></section>
+<?php elseif ($task['status'] !== 'quote_pending'): ?>
+    <section class="ac-box"><p class="qt-p">This request is no longer waiting for quotes.</p></section>
+<?php else: ?>
+<?php if ($mine): ?>
+    <section class="ch-result" role="status"><?= nu_icon('check-circle-fill') ?><div><h2>You sent a quote (v<?= (int) $mine['version'] ?>)</h2><p>Status: <b><?= nu_e($mine['status']) ?></b> · CAD <?= number_format((float) $mine['total'], 2) ?> incl. tax. Sending again replaces it.</p></div></section>
 <?php endif; ?>
-
+    <?= mk_form('quote_send', ['task_id' => $taskId], 'class="ac-box qt-draft" data-draft', $back) ?>
+      <div class="qt-scope__top"><h2>Itemised quote</h2><span class="qt-exp"><?= nu_icon('clock') ?> Valid for <?= (int) MK_QUOTE_VALID_HOURS ?> hours</span></div>
+      <p class="qt-veh"><?= nu_icon('car-front-fill') ?> <?= nu_e($vehTxt) ?> · <?= nu_e($task['title']) ?> · <?= nu_e(mk_area($task['address'])) ?></p>
+<?php if (!empty($det['extras'])): ?>
+      <p class="qt-p"><?php foreach ($det['extras'] as $k => $v): if ($v === '' || $v === []) continue; ?><b><?= nu_e(ucfirst(str_replace('_', ' ', $k))) ?>:</b> <?= nu_e(is_array($v) ? implode(', ', $v) : $v) ?> · <?php endforeach; ?></p>
+<?php endif; ?>
+<?php if ($task['notes']): ?><p class="qt-p">Client notes: <?= nu_e($task['notes']) ?></p><?php endif; ?>
+      <div class="mk-photos"><?= mk_photo_grid($taskId, 'issue', '') ?></div>
+      <p class="qt-p">Itemise parts, labour and your call-out fee. GST (<?= nu_e(rtrim(rtrim(number_format($gst, 2), '0'), '.')) ?>%)<?= $pst > 0 ? ' and PST (' . nu_e(rtrim(rtrim(number_format($pst, 2), '0'), '.')) . '%)' : '' ?> is added automatically. The client can approve, ask a question or decline. Nothing is charged until they approve.</p>
+      <div class="qd-rows" data-rows>
+<?php $defaults = [['Fee', 'Call-out fee', 1, 40], ['Parts', '', 1, ''], ['Labour', '', 1, '']]; foreach ($defaults as $i => $r): ?>
+        <div class="mk-form mk-form--row qd-row"><select class="input" name="item_type[]" aria-label="Type"><?php foreach (['Parts', 'Labour', 'Fee'] as $ty): ?><option<?= $ty === $r[0] ? ' selected' : '' ?>><?= $ty ?></option><?php endforeach; ?></select><input class="input" name="item_desc[]" value="<?= nu_e($r[1]) ?>" placeholder="Description" maxlength="200" aria-label="Item"><input class="input" name="item_qty[]" type="number" min="0.25" max="999" step="0.25" value="<?= (float) $r[2] ?>" aria-label="Quantity or hours" data-qty><input class="input" name="item_price[]" type="number" min="0" max="99999" step="0.01" value="<?= nu_e($r[3]) ?>" placeholder="0.00" aria-label="Unit price in CAD" data-price></div>
+<?php endforeach; ?>
+      </div>
+      <button class="btn btn-soft btn-sm" type="button" data-add><?= nu_icon('plus-lg') ?> Add line</button>
+      <dl class="ap-sum qd-sum"><div><dt>Subtotal</dt><dd data-sub>CAD 0.00</dd></div><div><dt>GST</dt><dd data-tax="<?= $gst / 100 ?>"></dd></div><?php if ($pst > 0): ?><div><dt>PST</dt><dd data-tax="<?= $pst / 100 ?>"></dd></div><?php endif; ?>
+        <div class="is-total"><dt>Quote total</dt><dd data-total></dd></div></dl>
+      <label class="fld"><span class="label">Scope of work</span><textarea class="input" name="scope" rows="2" maxlength="600" required placeholder="What you will do"></textarea></label>
+      <label class="fld"><span class="label">Includes <small>(one per line, optional)</small></span><textarea class="input" name="includes" rows="2" maxlength="400"></textarea></label>
+      <label class="fld"><span class="label">Not included <small>(optional)</small></span><textarea class="input" name="excludes" rows="2" maxlength="400"></textarea></label>
+      <label class="fld"><span class="label">Time windows you can offer <small>(one per line)</small></span><textarea class="input" name="windows" rows="3" maxlength="400" required><?= nu_e("Tomorrow 9–11 AM\nTomorrow 1–3 PM\nThis weekend") ?></textarea></label>
+      <div class="qt-acts"><button class="btn btn-primary" type="submit"><?= nu_icon('send') ?> <?= $mine ? 'Replace quote' : 'Send quote' ?></button><a class="btn btn-ghost" href="<?= nu_e(nu_url('public/open_jobs.php')) ?>">Back to open jobs</a></div>
+    </form>
+<?php endif; ?>
+<?php else:
+    $quotes = mk_quotes_for_task($taskId);
+?>
+<?php if (!$quotes): ?>
+    <section class="ac-box"><?php nu_empty('hourglass-split', 'Waiting for quotes', 'Approved mechanics near you were notified. You will get an alert when the first itemised quote arrives. Nothing is charged until you approve one.'); ?>
+      <?= mk_form('task_cancel', ['task_id' => $taskId], 'class="qt-acts"', 'bookings.php') ?><button class="btn btn-ghost btn-sm" type="submit">Cancel request</button></form></section>
+<?php endif; ?>
+<?php foreach ($quotes as $q): $mech = mk_contractor_card($q['contractor_id']); $open = in_array($q['status'], ['sent', 'question'], true) && (int) $q['left_min'] > 0; $wins = array_values(array_filter(explode('|', (string) $q['windows']))); ?>
     <section class="ac-box qt-scope">
-      <div class="qt-scope__top"><h2><?= nu_e($q['service']) ?></h2><span class="qt-exp"><?= nu_icon('clock') ?> <?= nu_e($q['expires']) ?></span></div>
-      <p class="qt-veh"><?= nu_icon('car-front-fill') ?> <?= nu_e($q['vehicle']) ?> · <?= nu_e($q['mechanic']) ?></p>
+      <div class="qt-scope__top"><h2><?= nu_e($task['title']) ?> · v<?= (int) $q['version'] ?></h2><span class="qt-exp"><?= nu_icon('clock') ?> <?= $q['status'] === 'declined' ? 'Declined' : ((int) $q['left_min'] > 0 ? 'Expires in ' . ((int) $q['left_min'] >= 90 ? (int) round($q['left_min'] / 60) . ' h' : (int) $q['left_min'] . ' min') : 'Expired') ?></span></div>
+<?php if ($mech): ?>
+      <div class="qt-mech"><?= nu_avatar($mech, 'sm') ?><span><a href="<?= nu_e(nu_url('public/contractor.php')) ?>?id=<?= (int) $mech['id'] ?>"><b><?= nu_e($mech['name']) ?></b></a><small><?= nu_icon('star-fill') ?> <?= $mech['reviews'] ? nu_e(number_format($mech['rating'], 1)) : 'New' ?> · <?= (int) $mech['jobs'] ?> jobs</small></span><?= nu_badges($mech) ?></div>
+<?php endif; ?>
       <p class="qt-p"><?= nu_e($q['scope']) ?></p>
       <table class="qt-tbl">
         <thead><tr><th scope="col">Item</th><th scope="col">Amount</th></tr></thead>
-<?php if ($revised): ?><tbody><tr class="qt-grp"><td colspan="2"><?= nu_icon('check2-circle') ?> Approved in v1</td></tr></tbody><?php endif; ?>
-        <tbody<?= $revised ? ' class="is-approved"' : '' ?>>
+        <tbody>
 <?php foreach ($q['items'] as $i): ?>
-          <tr><td><?= nu_e($i[0]) ?><span class="qt-meta"><span class="qt-type qt-type--<?= strtolower($i[1]) ?>"><?= nu_e($i[1]) ?></span><?= $i[1] === 'Labour' ? $i[2] . ' h × CAD ' . number_format($i[3], 2) : 'Qty ' . (int) $i[2] ?></span></td><td>CAD <?= number_format($i[2] * $i[3], 2) ?></td></tr>
+          <tr><td><?= nu_e($i['description']) ?><span class="qt-meta"><span class="qt-type qt-type--<?= strtolower($i['type']) ?>"><?= nu_e($i['type']) ?></span><?= $i['type'] === 'Labour' ? rtrim(rtrim(number_format((float) $i['qty'], 2), '0'), '.') . ' h × CAD ' . number_format((float) $i['unit_price'], 2) : 'Qty ' . rtrim(rtrim(number_format((float) $i['qty'], 2), '0'), '.') ?></span></td><td>CAD <?= number_format((float) $i['qty'] * (float) $i['unit_price'], 2) ?></td></tr>
 <?php endforeach; ?>
         </tbody>
-<?php if ($revised): ?>
-        <tbody class="is-new"><tr class="qt-grp"><td colspan="2"><?= nu_icon('plus-circle') ?> Newly proposed in v2</td></tr>
-<?php foreach ($q['extra']['items'] as $i): ?>
-          <tr><td><?= nu_e($i[0]) ?><span class="qt-meta"><span class="qt-type qt-type--<?= strtolower($i[1]) ?>"><?= nu_e($i[1]) ?></span><?= $i[1] === 'Labour' ? $i[2] . ' h × CAD ' . number_format($i[3], 2) : 'Qty ' . (int) $i[2] ?></span></td><td>CAD <?= number_format($i[2] * $i[3], 2) ?></td></tr>
-<?php endforeach; ?>
-        </tbody>
-<?php endif; ?>
         <tfoot>
-          <tr><td>Subtotal</td><td>CAD <?= number_format($base + ($revised ? $extra : 0), 2) ?></td></tr>
-          <tr><td><?= nu_e($q['tax_label']) ?></td><td>CAD <?= number_format(($base + ($revised ? $extra : 0)) * $tax, 2) ?></td></tr>
-          <tr class="is-total"><td>Quote total<?= $revised ? ' (v2)' : '' ?></td><td>CAD <?= number_format(($base + ($revised ? $extra : 0)) * (1 + $tax), 2) ?></td></tr>
+          <tr><td>Subtotal</td><td>CAD <?= number_format((float) $q['subtotal'], 2) ?></td></tr>
+          <tr><td>GST</td><td>CAD <?= number_format((float) $q['gst'], 2) ?></td></tr>
+<?php if ((float) $q['pst'] > 0): ?><tr><td>PST</td><td>CAD <?= number_format((float) $q['pst'], 2) ?></td></tr><?php endif; ?>
+          <tr class="is-total"><td>Quote total</td><td>CAD <?= number_format((float) $q['total'], 2) ?></td></tr>
         </tfoot>
       </table>
-      <div class="qt-inc"><div><b><?= nu_icon('check-circle') ?> Includes</b><?php foreach ($q['includes'] as $x): ?><span><?= nu_e($x) ?></span><?php endforeach; ?></div>
-        <div><b><?= nu_icon('dash-circle') ?> Not included</b><?php foreach ($q['excludes'] as $x): ?><span><?= nu_e($x) ?></span><?php endforeach; ?></div></div>
-      <?= nu_sample_tag('Sample amounts, not business prices') ?>
-    </section>
-
-<?php if ($revised): ?>
-    <section class="ac-box qt-extra">
-      <h2><?= nu_icon('exclamation-triangle') ?> Additional work found on-site</h2>
-      <p class="qt-p"><b><?= nu_e($q['extra']['found']) ?></b> Work on the front brakes is <b>paused</b> until you decide. Previously approved work and charges stay separate from this proposal.</p>
-      <div class="qt-extra__sum"><span>Additional (incl. tax)</span><b>+ CAD <?= number_format($extra * (1 + $tax), 2) ?></b></div>
-<?php if ($state === 'revised'): ?>
-      <form method="post" action="?state=revised" class="qt-acts"><button class="btn btn-primary" name="decision" value="extra">Approve additional work</button><button class="btn btn-outline" name="decision" value="extra_decline" type="button" data-extra-no>Decline: finish approved work only</button><a class="btn btn-ghost" href="<?= nu_e(nu_url('public/track.php')) ?>"><?= nu_icon('chat-dots') ?> Ask the mechanic</a></form>
-      <p class="ac-ok" data-extra-msg hidden role="status"><?= nu_icon('info-circle') ?> Declined. The mechanic will finish the approved v1 work only and note the rotor condition in the report. (Preview)</p>
+<?php if ($q['includes_text'] || $q['excludes_text']): ?>
+      <div class="qt-inc"><div><b><?= nu_icon('check-circle') ?> Includes</b><?php foreach (array_filter(preg_split('/\R/', (string) $q['includes_text'])) as $x): ?><span><?= nu_e($x) ?></span><?php endforeach; ?></div>
+        <div><b><?= nu_icon('dash-circle') ?> Not included</b><?php foreach (array_filter(preg_split('/\R/', (string) $q['excludes_text'])) as $x): ?><span><?= nu_e($x) ?></span><?php endforeach; ?></div></div>
 <?php endif; ?>
-    </section>
-<?php elseif (!in_array($state, ['approved', 'declined', 'expired'], true)): ?>
-    <form class="ac-two" method="post" data-quote>
-      <section class="ac-box">
-        <h2>Approve or ask</h2>
-        <div class="qt-dec">
-          <label class="qt-opt"><input type="radio" name="decision" value="approve" checked><span><?= nu_icon('check-circle') ?><b>Approve quote</b><small>The approved version (v1) and time are recorded.</small></span></label>
-          <label class="qt-opt"><input type="radio" name="decision" value="ask"><span><?= nu_icon('chat-dots') ?><b>Ask a question</b><small>Goes to your booking thread; the quote stays open.</small></span></label>
-          <label class="qt-opt"><input type="radio" name="decision" value="decline"><span><?= nu_icon('x-circle') ?><b>Decline quote</b><small>No work, no charge.</small></span></label>
-        </div>
-        <div class="qt-ask" data-ask hidden><label class="sr-only" for="qt-q">Your question</label><textarea class="input" id="qt-q" rows="2" placeholder="e.g. Can you check the rear pads too?"></textarea><p class="ac-ok" data-ask-ok hidden><?= nu_icon('check-circle-fill') ?> Question added to your thread (preview).</p></div>
-      </section>
-      <section class="ac-box" data-win-box>
-        <h2>Choose your window</h2>
-        <div class="ch-wins">
-<?php foreach ($q['windows'] as $i => $w): ?>
-          <label class="ch-win<?= $i === 2 ? '' : '' ?>"><input type="radio" name="window" value="<?= nu_e($w) ?>"<?= $i === 2 ? ' checked' : '' ?>><i class="ch-win__r" aria-hidden="true"></i><span><?= nu_e($w) ?></span><em>Available</em></label>
+<?php if ($open): ?>
+      <?= mk_form('quote_decide', ['quote_id' => $q['id'], 'task_id' => $taskId], 'class="ac-two"', $back) ?>
+        <section class="ac-box" data-win-box>
+          <h2>Choose your window</h2>
+          <div class="ch-wins">
+<?php foreach ($wins as $i => $w): ?>
+            <label class="ch-win"><input type="radio" name="window" value="<?= nu_e($w) ?>"<?= $i === 0 ? ' checked' : '' ?>><i class="ch-win__r" aria-hidden="true"></i><span><?= nu_e($w) ?></span><em>Offered</em></label>
 <?php endforeach; ?>
+          </div>
+        </section>
+        <section class="ac-box qt-pay">
+          <h2><?= nu_icon('credit-card') ?> Payment <?= nu_payment_chip('unpaid') ?></h2>
+          <?= mk_test_card_field() ?>
+          <?= nu_trust_note('held') ?>
+          <p class="qt-mini"><?= nu_icon('shield-lock') ?> Approving <b>holds</b> CAD <?= number_format((float) $q['total'], 2) ?>. It is not charged until you approve the finished work. Card details are entered in the secure payment form and never reach Nuahn.</p>
+        </section>
+        <section class="ac-box">
+          <details class="mk-more"><summary><?= nu_icon('chat-dots') ?> Ask a question first</summary>
+            <label class="sr-only" for="qq<?= (int) $q['id'] ?>">Your question</label><textarea class="input" id="qq<?= (int) $q['id'] ?>" name="message" rows="2" maxlength="800" placeholder="e.g. Can you check the rear pads too?"></textarea>
+            <button class="btn btn-soft btn-sm" type="submit" name="decision" value="question">Send question</button></details>
+        </section>
+        <div class="qt-submit">
+          <button class="btn btn-primary btn-lg" type="submit" name="decision" value="approve">Approve &amp; book <?= nu_icon('arrow-right') ?></button>
+          <button class="btn btn-outline" type="submit" name="decision" value="decline" data-confirm="Decline this quote? No work will be done and nothing is charged.">Decline</button>
+          <span class="qt-mini">Total CAD <?= number_format((float) $q['total'], 2) ?><?= $q['status'] === 'question' ? ' · question sent, waiting for a reply' : '' ?></span>
         </div>
-        <p class="qt-mini"><?= nu_icon('info-circle') ?> You can change the appointment later. Visit reminders and live status follow.</p>
-      </section>
-      <section class="ac-box qt-pay">
-        <h2><?= nu_icon('credit-card') ?> Payment</h2>
-        <div class="qt-card"><span class="qt-card__brand">VISA</span><span>•••• 4242 · exp 08/28</span><button class="linkbtn" type="button">Change</button></div>
-        <p class="qt-mini"><?= nu_icon('shield-lock') ?> Secure hosted card entry. Approving <b>authorizes</b> CAD <?= number_format($base * (1 + $tax), 2) ?>; it’s captured after the work is completed. Payment status is shown separately from the job. Retries never duplicate a charge.</p>
-        <p class="qt-mini"><?= nu_icon('gem') ?> Premium care reminders never charge you by themselves; any plan or visit charge is shown before you confirm.</p>
-      </section>
-      <div class="qt-submit">
-        <button class="btn btn-primary btn-lg" type="submit" data-submit>Approve &amp; book <?= nu_icon('arrow-right') ?></button>
-        <span class="qt-mini">Total CAD <?= number_format($base * (1 + $tax), 2) ?> · <?= nu_e($q['expires']) ?></span>
-      </div>
-    </form>
+      </form>
+<?php else: ?>
+      <p class="qt-mini"><?= nu_icon('info-circle') ?> <?= $q['status'] === 'declined' ? 'You declined this quote.' : 'This quote has expired. Ask the mechanic to send a fresh one.' ?></p>
 <?php endif; ?>
-    <p class="ch-demo">Preview states: <a href="?">Quote ready</a> · <a href="?state=approved">Approved</a> · <a href="?state=declined">Declined</a> · <a href="?state=expired">Expired</a> · <a href="?state=revised">Additional work (v2)</a></p>
+    </section>
+<?php endforeach; ?>
+<?php endif; ?>
   </div>
   <aside class="cp-rules ac-rules">
-    <h3>Real prices only</h3><p>Mockup amounts are not business prices. Record inclusions, exclusions and parts availability.</p>
-    <h3>Reschedule impact</h3><p>If the quote expires or parts / provider change, show the revised scope and price before confirming a new visit.</p>
-    <h3>Secure payments</h3><p>Use hosted / tokenised payment entry. Keep payment status separate from work status. Retry without duplicate charges.</p>
-    <h3>No surprise recurring fees</h3><p>Premium terms must name any plan charge and visit charges. A monthly reminder alone never charges the customer.</p>
+    <h3>Itemised and clear</h3><p>Parts, labour, call-out fee and tax are listed separately, with what is and is not included.</p>
+    <h3>Extra work needs your OK</h3><p>If the mechanic finds more work on site they pause and send a revised quote. Nothing extra happens until you approve it.</p>
+    <h3>Funds held securely</h3><p>Funds are held until you approve the finished work. Card details never touch Nuahn.</p>
   </aside>
 </main>
 <script>
 (function () {
-  var f = document.querySelector('[data-quote]');
-  if (f) {
-    var ask = f.querySelector('[data-ask]'), btn = f.querySelector('[data-submit]'), win = f.querySelector('[data-win-box]');
-    var upd = function () {
-      var d = f.querySelector('input[name=decision]:checked').value;
-      ask.hidden = d !== 'ask'; win.style.opacity = d === 'approve' ? '' : '.5';
-      btn.firstChild.textContent = d === 'approve' ? 'Approve & book ' : d === 'ask' ? 'Send question ' : 'Decline quote ';
+  var d = document.querySelector('[data-draft]');
+  if (d) {
+    var m = function (n) { return 'CAD ' + n.toFixed(2); };
+    var calc = function () {
+      var t = 0; d.querySelectorAll('[data-rows] .qd-row').forEach(function (r) { t += (parseFloat(r.querySelector('[data-qty]').value) || 0) * (parseFloat(r.querySelector('[data-price]').value) || 0); });
+      d.querySelector('[data-sub]').textContent = m(t); var tot = t;
+      d.querySelectorAll('[data-tax]').forEach(function (x) { var v = Math.round(t * parseFloat(x.dataset.tax) * 100) / 100; x.textContent = m(v); tot += v; });
+      d.querySelector('[data-total]').textContent = m(tot);
     };
-    f.addEventListener('change', upd);
-    f.addEventListener('submit', function (e) {
-      if (f.querySelector('input[name=decision]:checked').value === 'ask') { e.preventDefault(); f.querySelector('[data-ask-ok]').hidden = false; }
+    d.addEventListener('input', calc); calc();
+    d.querySelector('[data-add]').addEventListener('click', function () {
+      var src = d.querySelector('[data-rows] .qd-row'), r = src.cloneNode(true);
+      r.querySelectorAll('input').forEach(function (i) { i.value = i.hasAttribute('data-qty') ? '1' : ''; }); r.querySelector('select').value = 'Parts';
+      d.querySelector('[data-rows]').appendChild(r); calc();
     });
   }
-  var no = document.querySelector('[data-extra-no]');
-  if (no) no.addEventListener('click', function () { document.querySelector('[data-extra-msg]').hidden = false; no.closest('form').hidden = true; });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-confirm]'); if (b && !window.confirm(b.dataset.confirm)) e.preventDefault(); });
 })();
 </script>
 <?php include_once("../includes/footer.php"); ?>

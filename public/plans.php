@@ -2,103 +2,69 @@
 // UI design & front-end development: Christo Innocent
 //   Email: xristoinno@gmail.com | Phone: +256783335335
 // (Server-side comment only; never output to the browser.)
-// public/plans.php: "Basic or Premium. Your choice." (doc2 p9). Booking mode and ongoing reminders are separate
-// from the work package. Premium never implies unlimited work, discounts, priority routing or a recurring charge.
-// UI ONLY. Sir Paul: GET /api/plans (terms per service: cadence, included scope, plan fee, per-visit charges, cancellation).
+// public/plans.php: Clean, compact 2-tier overview — General (automatic Basic access on signup) & Premium
+// (scheduled/recurring contracts). Premium snow contract setup opens its own dedicated page (public/premium_snow.php).
 require_once("../config/init.php");
-$services = nu_fixture('services');
-$logged = isset($_SESSION['user_id']) && isRole('client');
-$rem = nu_fixture('care_plans')['reminders'][0];
+require_once("../includes/marketplace/config.php");
+$logged = isset($_SESSION['user_id']);
+$isProvider = $logged && isRole('provider');
 include_once("../includes/header.php");
 ?>
 <main class="pl" id="plans">
   <div class="pl-head">
-    <h1>Basic or Premium. Your choice.</h1>
-    <p>Available across Nuahn services. Select a service and see its plan details.</p>
-    <label class="pl-svc"><span class="sr-only">Service</span><select class="input" data-plan-svc>
-<?php foreach ($services as $s => $o): ?>
-      <option value="<?= nu_e($s) ?>"<?= $s === 'car-wash' ? ' selected' : '' ?>><?= nu_e($o['name']) ?></option>
-<?php endforeach; ?>
-    </select></label>
+    <h1>Simple access. Premium when you want it.</h1>
+    <p>Everyone who signs up automatically gets <strong>General (Basic)</strong> marketplace access — no plan to pick. Upgrade to <strong>Premium</strong> for scheduled, recurring contracts without re-posting jobs.</p>
   </div>
+
+  <!-- 2-Tier Overview: General (automatic) vs Premium -->
   <div class="pl-grid">
     <section class="pl-card">
-      <span class="pl-ic"><?= nu_icon('calendar3') ?></span>
-      <p class="pl-tag">Basic</p>
-      <h2>Book whenever you need it</h2>
+      <span class="pl-ic"><?= nu_icon('lightning-charge-fill') ?></span>
+      <p class="pl-tag">General · Automatic on signup</p>
+      <h2>Included for every user</h2>
       <ul class="pl-list">
-        <li><?= nu_icon('check-lg') ?>One service visit at a time</li>
-        <li><?= nu_icon('check-lg') ?>Pick an available date and window</li>
-        <li><?= nu_icon('check-lg') ?>Track your team and job progress</li>
-        <li><?= nu_icon('check-lg') ?>Message, reschedule and view receipts</li>
-        <li><?= nu_icon('check-lg') ?>No ongoing care plan</li>
+        <li><?= nu_icon('check-lg') ?>Automatically Basic on signup — no separate Basic plan to select</li>
+        <li><?= nu_icon('check-lg') ?>Post individual jobs anytime across live services</li>
+        <li><?= nu_icon('check-lg') ?>Receive competitive bids within 10–30 minutes based on job value</li>
+        <li><?= nu_icon('check-lg') ?>Compare offers, check ratings, and pick your preferred provider</li>
+        <li><?= nu_icon('check-lg') ?>Funds held safely until you approve before/after photos</li>
       </ul>
-      <a class="btn btn-primary btn-lg btn-block" href="<?= nu_e(nu_book_url('car-wash')) ?>" data-plan-link="basic">Book a one-time service <?= nu_icon('arrow-right') ?></a>
+      <a class="btn btn-outline btn-lg btn-block" href="<?= nu_e(nu_url('public/post_task.php')) ?>">Post an individual job <?= nu_icon('arrow-right') ?></a>
     </section>
+
     <section class="pl-card pl-card--prem">
       <span class="pl-ic"><?= nu_icon('arrow-repeat') ?></span>
-      <p class="pl-tag">Premium</p>
-      <h2>Stay on top of regular care</h2>
+      <p class="pl-tag">Premium · Scheduled &amp; recurring</p>
+      <h2>Hands-free seasonal &amp; monthly care</h2>
       <ul class="pl-list">
-        <li><?= nu_icon('check-lg') ?>Monthly reminders from your provider</li>
-        <li><?= nu_icon('check-lg') ?>Save service and location preferences</li>
-        <li><?= nu_icon('check-lg') ?>Confirm, change or skip the next visit</li>
-        <li><?= nu_icon('check-lg') ?>Manage an ongoing care plan</li>
-        <li><?= nu_icon('check-lg') ?>Track every visit and message your team</li>
+        <li><?= nu_icon('check-lg') ?><span><strong>Snow Removal:</strong> 2-month, 3-month, or Full Winter season contracts</span></li>
+        <li><?= nu_icon('check-lg') ?><span><strong>Business properties:</strong> Supported right inside Premium (no separate commercial division)</span></li>
+        <li><?= nu_icon('check-lg') ?><span><strong>Mobile Mechanic:</strong> <a href="<?= nu_e(nu_url('public/mechanics.php')) ?>" style="color:inherit;text-decoration:underline">Once- or twice-monthly scheduled maintenance</a></span></li>
+        <li><?= nu_icon('check-lg') ?><span><strong>Mobile Car Wash:</strong> <a href="<?= nu_e(nu_book_url('car-wash')) ?>" style="color:inherit;text-decoration:underline">Once- or twice-monthly scheduled car wash</a></span></li>
+        <li><?= nu_icon('check-lg') ?><span>No need to repeatedly post jobs whenever it snows or service is due</span></li>
       </ul>
-      <a class="btn btn-primary btn-lg btn-block" href="<?= nu_e(nu_book_url('car-wash')) ?>&amp;plan=premium" data-plan-link="premium">Set up a care plan <?= nu_icon('arrow-right') ?></a>
+      <a class="btn btn-primary btn-lg btn-block" href="<?= nu_e(nu_url('public/premium_snow.php')) ?>">Set up Premium snow contract <?= nu_icon('arrow-right') ?></a>
     </section>
   </div>
-<?php if ($logged): ?>
-  <section class="pl-rem" data-reminder>
-    <span class="pl-ic"><?= nu_icon('car-front') ?></span>
-    <div class="pl-rem__t"><b>Your monthly car-care reminder</b><span>Would you like to book this month’s car wash?</span></div>
-    <div class="pl-rem__a" data-reminder-acts>
-      <a class="btn btn-primary" href="<?= nu_e(nu_url('public/book.php')) ?>?service=car-wash&amp;from=reminder">Confirm a visit</a>
-      <a class="btn btn-outline" href="<?= nu_e(nu_url('public/change_appointment.php')) ?>?id=WASH-1048&amp;reminder=1">Change date</a>
-      <button class="btn btn-outline" type="button" data-skip>Skip this month</button>
+
+  <!-- Compact summary notes (keeps Plans page short & scannable) -->
+  <div class="pl-rules">
+    <div>
+      <h3>Value-based bidding windows</h3>
+      <p>30 min under $100 · 20 min ($100–$249) · 15 min ($250–$499) · 10 min ($500+) so higher-value jobs match faster.</p>
     </div>
-    <p class="sv-prem__done" data-skipped hidden><?= nu_icon('check-circle-fill') ?> Skipped for this month. <button type="button" class="linkbtn" data-unskip>Undo</button></p>
-  </section>
-<?php endif; ?>
-  <div class="pl-fine">
-    <span>A reminder is not a booking or charge. Automatic visits require separate opt-in.</span>
-    <span>Service schedule and payment terms are shown before plan activation.</span>
+    <div>
+      <h3>Residential &amp; Business Premium</h3>
+      <p>Homes and businesses (apartments, group homes, plazas, restaurants, gas stations &amp; motels) are configured on the <a href="<?= nu_e(nu_url('public/premium_snow.php')) ?>">Premium snow contract page</a>.</p>
+    </div>
+    <div>
+      <h3>Scheduled vehicle care</h3>
+      <p>Book recurring monthly or twice-monthly visits for <a href="<?= nu_e(nu_url('public/mechanics.php')) ?>">Mobile Mechanics</a> and <a href="<?= nu_e(nu_book_url('car-wash')) ?>">Mobile Car Wash</a>.</p>
+    </div>
+    <div>
+      <h3>Premium Service Providers</h3>
+      <p>Vetted pros can opt in to recurring &amp; business contracts (<?= (int) MK_COMMISSION_PCT ?>% general · <?= (int) MK_PREMIUM_COMMISSION_PCT ?>% Premium sample rate). <a href="<?= nu_e($isProvider ? nu_url('public/contractor_setup.php') : nu_url('public/provider_onboarding.php')) ?>"><?= $isProvider ? 'Manage status' : 'Become a provider' ?> &rarr;</a></p>
+    </div>
   </div>
-
-  <div class="pl-rules" id="terms">
-    <div><h3>Basic = on demand</h3><p>Book a service whenever needed. No ongoing care plan is required.</p></div>
-    <div><h3>Premium = ongoing care</h3><p>Sign up for a service plan; the provider reminds you each month and helps arrange the next visit.</p></div>
-    <div><h3>Both retain control</h3><p>Tracking, messages, appointment changes, invoices and support are available in both modes.</p></div>
-    <div><h3>No hidden assumptions</h3><p>Premium does not imply unlimited work, discounts, priority routing or a recurring charge. Plan terms say exactly what is included.</p></div>
-  </div>
-
-  <section class="sv-card pl-table">
-    <h2 class="rv-h">What Premium means for each service</h2>
-    <div class="table-wrap"><table class="table">
-      <thead><tr><th>Service</th><th>Basic</th><th>Premium</th></tr></thead>
-      <tbody>
-<?php foreach ($services as $s => $o): [$b, $p] = array_pad(explode(' / ', $o['plans'], 2), 2, ''); ?>
-        <tr><td><a href="<?= nu_e(nu_book_url($s)) ?>"><?= nu_icon($o['icon']) ?> <?= nu_e($o['name']) ?></a></td><td><?= nu_e(ucfirst($b)) ?></td><td><?= nu_e(ucfirst($p)) ?></td></tr>
-<?php endforeach; ?>
-      </tbody>
-    </table></div>
-    <p class="sv-note"><?= nu_icon('info-circle') ?> Plan fee, per-visit charges, billing terms and cancellation rules are configured by Nuahn and shown before sign-up. <?= nu_sample_tag('Sample terms') ?></p>
-  </section>
 </main>
-<script>
-(function () {
-  var sel = document.querySelector('[data-plan-svc]');
-  if (sel) sel.addEventListener('change', function () {
-    document.querySelectorAll('[data-plan-link]').forEach(function (a) { a.href = a.href.replace(/s=[^&]+/, 's=' + sel.value); });
-  });
-  document.querySelectorAll('[data-reminder]').forEach(function (r) {
-    r.addEventListener('click', function (e) {
-      var acts = r.querySelector('[data-reminder-acts]'), done = r.querySelector('[data-skipped]');
-      if (e.target.closest('[data-skip]')) { acts.hidden = true; done.hidden = false; }
-      if (e.target.closest('[data-unskip]')) { acts.hidden = false; done.hidden = true; }
-    });
-  });
-})();
-</script>
 <?php include_once("../includes/footer.php"); ?>

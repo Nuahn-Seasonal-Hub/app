@@ -4,12 +4,21 @@
 
 # Sensitive config — copy config/db.example.php and fill in locally
 config/db.php
+config/onboarding.local.php
+
+# Preview-bypass secret for the public-domain gate (never commit; see docs/UI-DATA-HOOKUP.md)
+config/preview.local.php
+
+# Payment-provider keys (never commit; see docs/BOOKING-BACKEND.md). Env vars work too.
+config/payments.local.php
+config/marketplace.local.php
 
 # SSL certificates
 ssl/
 
 # User-uploaded files (large binary assets)
-uploads/jobs/
+uploads/jobs/*
+!uploads/jobs/.htaccess
 
 # Database dumps at root level
 /*.sql
@@ -28,3 +37,8 @@ Thumbs.db
 new 1.txt
 nice.php
 *.log
+
+# Local API secrets
+config/maps.local.php
+config/azure_face.php
+config/mail.local.php

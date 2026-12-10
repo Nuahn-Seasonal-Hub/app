@@ -1,4 +1,6 @@
 <?php
+// Launch gate: public domain shows only the Coming Soon page until launch (includes/gate.php).
+require_once __DIR__ . '/../includes/gate.php';
 // public/logout.php
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
@@ -16,6 +18,10 @@ if (ini_get("session.use_cookies")) {
 
 // Destroy the session
 session_destroy();
+
+// Keep a 5-day returning-visitor cookie so the header shows "Sign in" next visit
+require_once __DIR__ . '/../includes/ui.php';
+nu_mark_returning_visitor(5);
 
 // Regenerate session ID for security
 if (session_status() === PHP_SESSION_NONE) { session_start(); }

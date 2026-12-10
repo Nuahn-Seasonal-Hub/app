@@ -1,4 +1,6 @@
 <?php
+// Launch gate: public domain shows only the Coming Soon page until launch (includes/gate.php).
+require_once __DIR__ . '/gate.php';
 // UI design & front-end development: Christo Innocent
 //   Email: xristoinno@gmail.com | Phone: +256783335335
 // (Server-side comment only; never output to the browser.)
@@ -13,8 +15,25 @@ $nuPage   = nu_page_config();
 $nuRole   = nu_role();
 $nuUser   = $_SESSION['user_name'] ?? null;
 $nuLogged = isset($_SESSION['user_id']);
+if ($nuLogged) { nu_mark_returning_visitor(5); }
 $nuNav    = nu_nav_items();
-$nuTheme  = (isset($_SESSION['theme']) && $_SESSION['theme'] === 'dark') ? 'dark' : 'light';
+$nuCookieTheme = $_COOKIE['nuahn_theme'] ?? null;
+$nuThemeRaw = $_SESSION['theme'] ?? $nuCookieTheme;
+$nuTheme  = ($nuThemeRaw === 'dark') ? 'dark' : 'light';
+require_once __DIR__ . '/weather.php';
+$nuWxSeason = nu_wx_detect_season();
+$nuAutoSeason = $nuWxSeason['season'];
+$nuSeasons = [
+    'winter' => ['Winter', '#0F5E8C', 'Snow clearing & winter care'],
+    'spring' => ['Spring', '#157A54', 'Fresh spring yard & vehicle care'],
+    'summer' => ['Summer', '#C47A0A', 'Lawn mowing, car wash & summer care'],
+    'fall'   => ['Fall',   '#B44B1E', 'Leaf cleanup & winter prep'],
+];
+$nuCookieMode = $_COOKIE['nuahn_season_mode'] ?? '';
+$nuCookieSeason = $_COOKIE['nuahn_season'] ?? '';
+$nuSeason = ($nuCookieMode === 'manual' && isset($nuSeasons[$nuCookieSeason]))
+    ? $nuCookieSeason
+    : $nuAutoSeason;
 $nuUnread = nu_unread_count();
 $nuIsTab  = false;
 foreach ($nuNav as $item) { if ($item[0] === $nuPage['tab']) { $nuIsTab = true; } }
@@ -31,12 +50,12 @@ $bodyClass = [
     $nuPage['console'] ? 'is-console' : '',
 ];
 ?><!DOCTYPE html>
-<html lang="en" data-theme="<?= $nuTheme ?>" data-bs-theme="<?= $nuTheme ?>">
+<html lang="en" data-theme="<?= $nuTheme ?>" data-bs-theme="<?= $nuTheme ?>" data-season="<?= $nuSeason ?>" data-weather-season="<?= $nuAutoSeason ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title><?= nu_e($nuPage['title']) ?> · Nuahn Seasonal Hub</title>
-  <meta name="description" content="Every season. Every service. One hub. Home and property services in one place: bin cleaning, mobile mechanics, detailing, snow removal, lawn care and more. Reliable. Local. Built for Canadian seasons.">
+  <meta name="description" content="Every season. One trusted hub. Nuahn is a marketplace connecting homeowners with vetted local independent pros for Canadian seasonal care. Winter snow removal and mobile mechanics launch first, end of November 2026, with more services coming soon.">
   <meta name="theme-color" content="#FFFFFF">
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -44,7 +63,10 @@ $bodyClass = [
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Nuahn">
   <link rel="manifest" href="<?= nu_asset('public/assets/manifest.webmanifest') ?>">
-  <link rel="icon" type="image/png" href="<?= nu_asset('public/assets/img/logo-72.png') ?>">
+  <link rel="icon" href="<?= nu_asset('public/assets/img/favicon.ico') ?>" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="<?= nu_asset('public/assets/img/favicon-48.png') ?>">
+  <link rel="icon" type="image/png" sizes="32x32" href="<?= nu_asset('public/assets/img/favicon-32.png') ?>">
+  <link rel="icon" type="image/png" sizes="16x16" href="<?= nu_asset('public/assets/img/favicon-16.png') ?>">
   <link rel="apple-touch-icon" href="<?= nu_asset('public/assets/img/icon-180.png') ?>">
   <link rel="preload" href="<?= nu_url('public/assets/fonts/jakarta-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= nu_url('public/assets/fonts/dmserif-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
@@ -52,8 +74,15 @@ $bodyClass = [
   <script>
     (function (d) {
       var e = d.documentElement; e.classList.add('js');
-      try { var t = localStorage.getItem('nuahn-theme'); if (t === 'dark' || t === 'light') { e.setAttribute('data-theme', t); e.setAttribute('data-bs-theme', t); } } catch (_) {}
+      try {
+        var t = localStorage.getItem('nuahn-theme');
+        if (t === 'dark' || t === 'light') { e.setAttribute('data-theme', t); e.setAttribute('data-bs-theme', t); }
+        var sm = localStorage.getItem('nuahn-season-mode');
+        var s = localStorage.getItem('nuahn-season');
+        if ((sm === 'manual' || (!sm && s)) && (s === 'winter' || s === 'spring' || s === 'summer' || s === 'fall')) { e.setAttribute('data-season', s); }
+      } catch (_) {}
     })(document);
+    window.NUAHN_MAP_CFG = <?= json_encode(nu_map_config(), JSON_UNESCAPED_SLASHES) ?>;
   </script>
 <?php if (!$nuPage['lean']): ?>
   <link rel="stylesheet" href="<?= nu_asset('public/assets/vendor/bootstrap/bootstrap.min.css') ?>">
@@ -89,7 +118,7 @@ $bodyClass = [
 <header class="topnav" id="topnav">
   <div class="wrap topnav__inner">
     <a class="icon-btn appbar-back" href="<?= nu_e(nu_home_url()) ?>" data-back aria-label="Back"><?= nu_icon('chevron-left') ?></a>
-    <a class="brand" href="<?= nu_e($nuLogged ? nu_home_url() : nu_url('public/index.php')) ?>"><?= nu_logo(34) ?></a>
+    <a class="brand" href="<?= nu_e($nuLogged ? nu_home_url() : nu_url('public/index.php')) ?>"><?= nu_logo(36) ?></a>
     <span class="appbar-title"><?= nu_e($nuPage['title']) ?></span>
 
     <nav class="navlinks" aria-label="Main">
@@ -101,7 +130,7 @@ $bodyClass = [
 <?php else: ?>
       <a class="navlink" href="<?= nu_e(nu_url('public/plans.php')) ?>"<?= $nuPage['rel'] === 'public/plans.php' ? ' aria-current="page"' : '' ?>>Plans</a>
 <?php endif; ?>
-      <a class="navlink" href="<?= nu_e(nu_url('public/messages.php')) ?>"<?= $nuPage['tab'] === 'messages' ? ' aria-current="page"' : '' ?>>Messages<?= $nuUnread ? '<span class="dot" aria-label="' . (int) $nuUnread . ' unread"></span>' : '' ?></a>
+      <a class="navlink" href="<?= nu_e(nu_url('public/updates.php')) ?>"<?= $nuPage['tab'] === 'messages' ? ' aria-current="page"' : '' ?>>Updates<?= $nuUnread ? '<span class="dot" aria-label="' . (int) $nuUnread . ' unread"></span>' : '' ?></a>
 <?php else: foreach ($nuNav as $item):
         if ($item[0] === 'profile') continue; ?>
       <a class="navlink" href="<?= nu_e($item[2]) ?>"<?= $item[0] === $nuPage['tab'] ? ' aria-current="page"' : '' ?>><?= nu_e($item[1]) ?><?= ($item[0] === 'messages' && $nuUnread) ? '<span class="dot" aria-label="' . (int) $nuUnread . ' unread"></span>' : '' ?></a>
@@ -112,26 +141,49 @@ $bodyClass = [
     </nav>
 
     <div class="topnav__actions">
+      <button type="button" class="season-btn" popovertarget="season-menu" aria-label="Switch seasonal theme" title="Seasonal theme">
+        <span class="season-dot" data-season-dot style="background:<?= nu_e($nuSeasons[$nuSeason][1]) ?>"></span>
+        <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
+      </button>
+      <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_icon('calendar3') ?></a>
       <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle dark mode">
         <span class="theme-ic-light"><?= nu_icon('moon-stars') ?></span><span class="theme-ic-dark"><?= nu_icon('sun') ?></span>
       </button>
 <?php if ($nuLogged): ?>
       <button type="button" class="account-btn" popovertarget="user-menu"><span class="avatar"><?= nu_e(nu_initials($nuUser ?: 'U')) ?></span><span class="account-btn__label">Account</span></button>
-<?php else: ?>
-      <a class="btn btn-outline btn-sm nav-cta-desktop" href="<?= nu_e(nu_url('public/login.php')) ?>">Account · Sign in</a>
-      <a class="btn btn-primary btn-sm nav-cta-desktop" href="<?= nu_e(nu_url('public/register.php')) ?>">Get started</a>
+<?php else: $nuReturning = nu_is_returning_visitor(); ?>
+      <a class="btn btn-primary btn-sm nav-cta-desktop" href="<?= nu_e(nu_url($nuReturning ? 'public/login.php' : 'public/register.php')) ?>"><?= $nuReturning ? 'Sign in' : 'Register' ?></a>
 <?php endif; ?>
     </div>
   </div>
 </header>
+<div id="season-menu" class="sheet sheet--season" popover>
+  <div class="sheet__label">Seasonal theme</div>
+  <button type="button" class="menu-item" data-season-pick="auto" data-auto-season="<?= nu_e($nuAutoSeason) ?>">
+    <span class="season-dot season-dot--lg" data-auto-season-dot style="background:<?= nu_e($nuSeasons[$nuAutoSeason][1]) ?>"></span>
+    <span>Auto · Live weather<small data-auto-season-sub><?= $nuWxSeason['temp'] !== null ? nu_e($nuWxSeason['temp'] . '°C · ' . $nuWxSeason['label'] . ' → ' . $nuSeasons[$nuAutoSeason][0]) : nu_e('Detected: ' . $nuSeasons[$nuAutoSeason][0]) ?></small></span>
+  </button>
+  <div class="menu-sep"></div>
+<?php foreach ($nuSeasons as $nuSk => $nuSvSeason): ?>
+  <button type="button" class="menu-item" data-season-pick="<?= nu_e($nuSk) ?>" data-season-color="<?= nu_e($nuSvSeason[1]) ?>" data-season-name="<?= nu_e($nuSvSeason[0]) ?>">
+    <span class="season-dot season-dot--lg" style="background:<?= nu_e($nuSvSeason[1]) ?>"></span>
+    <span><?= nu_e($nuSvSeason[0]) ?><small><?= nu_e($nuSvSeason[2]) ?></small></span>
+  </button>
+<?php endforeach; ?>
+</div>
 <?php if ($nuRole === 'client' || !$nuLogged): ?>
 <div id="services-menu" class="sheet sheet--services" popover>
-<?php foreach (nu_fixture('services') as $nuSvSlug => $nuSv): ?>
+  <div class="sheet__label">Launching first, end of November</div>
+<?php foreach (nu_services_by_status('live') as $nuSvSlug => $nuSv): ?>
   <a class="menu-item" href="<?= nu_e(nu_book_url($nuSvSlug)) ?>"><?= nu_icon($nuSv['icon']) ?> <span><?= nu_e($nuSv['name']) ?><small><?= nu_e($nuSv['blurb']) ?></small></span></a>
+<?php endforeach; ?>
+  <div class="sheet__label">Coming soon</div>
+<?php foreach (nu_services_by_status('coming_soon') as $nuSvSlug => $nuSv): ?>
+  <a class="menu-item is-soon" href="<?= nu_e(nu_book_url($nuSvSlug)) ?>"><?= nu_icon($nuSv['icon']) ?> <span><?= nu_e($nuSv['name']) ?><small>Not bookable yet. Get notified when it launches.</small></span><?= nu_soon_chip() ?></a>
 <?php endforeach; ?>
   <div class="menu-sep"></div>
   <a class="menu-item" href="<?= nu_e(nu_url('public/mechanics.php')) ?>"><?= nu_icon('tools') ?> <span>Roadside help &amp; repairs<small>Mobile mechanic service menu</small></span></a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/plans.php')) ?>"><?= nu_icon('arrow-repeat') ?> <span>Basic or Premium<small>Book when needed, or get monthly provider reminders</small></span></a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/plans.php')) ?>"><?= nu_icon('arrow-repeat') ?> <span>Premium plans &amp; contracts<small>Scheduled snow, business properties, monthly mechanic &amp; car wash</small></span></a>
   <a class="menu-item" href="<?= nu_e($nuLogged ? nu_url('public/jobs.php#post') : nu_url('public/register_client.php')) ?>"><?= nu_icon('plus-circle-fill') ?> <span>Other jobs<small>Post any job and get offers from local providers</small></span></a>
 </div>
 <?php endif; ?>
@@ -139,20 +191,20 @@ $bodyClass = [
 <?php
 // Session flash messages (set via addFlash()/flashSuccess()/flashError()) shown as toasts.
 $nuFlashes = [];
-foreach (['flash_alert', 'flash_toast'] as $k) {
-    if (!empty($_SESSION[$k]) && is_array($_SESSION[$k])) {
-        foreach ($_SESSION[$k] as $type => $msgs) {
-            foreach ((array) $msgs as $m) { $nuFlashes[] = [$type, $m]; }
+foreach (['flash_alert', 'flash_toast'] as $nuK) {
+    if (!empty($_SESSION[$nuK]) && is_array($_SESSION[$nuK])) {
+        foreach ($_SESSION[$nuK] as $nuTy => $nuMs) {
+            foreach ((array) $nuMs as $nuM) { $nuFlashes[] = [$nuTy, $nuM]; }
         }
-        unset($_SESSION[$k]);
+        unset($_SESSION[$nuK]);
     }
 }
 if ($nuFlashes): ?>
 <div class="toasts" role="status" aria-live="polite">
-<?php foreach ($nuFlashes as $f):
-    $t = in_array($f[0], ['success', 'danger', 'warning', 'info'], true) ? $f[0] : 'info';
-    $ic = ['success' => 'check-circle-fill', 'danger' => 'x-circle', 'warning' => 'bell', 'info' => 'bell'][$t]; ?>
-  <div class="toast toast--<?= $t ?>"><?= nu_icon($ic) ?><span><?= nu_e($f[1]) ?></span></div>
+<?php foreach ($nuFlashes as $nuF):
+    $nuFt = in_array($nuF[0], ['success', 'danger', 'warning', 'info'], true) ? $nuF[0] : 'info';
+    $nuFi = ['success' => 'check-circle-fill', 'danger' => 'x-circle', 'warning' => 'bell', 'info' => 'bell'][$nuFt]; ?>
+  <div class="toast toast--<?= $nuFt ?>"><?= nu_icon($nuFi) ?><span><?= nu_e($nuF[1]) ?></span></div>
 <?php endforeach; ?>
 </div>
 <?php endif; ?>

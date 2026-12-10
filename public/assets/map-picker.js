@@ -1,0 +1,177 @@
+/* Property / location picker — powered by Jawg Maps + Jawg Places (window.NuahnMapProvider in assets/js/map.js). */
+(function () {
+  'use strict';
+
+  function initPickers() {
+    var P = window.NuahnMapProvider || null;
+    document.querySelectorAll('[data-map-picker]').forEach(function (root) {
+      if (root._mpBound) return;
+      root._mpBound = true;
+
+      var mapEl = root.querySelector('[data-mp-map]');
+      var pin = root.querySelector('[data-mp-pin]');
+      var addr = root.querySelector('[data-mp-addr]');
+      var suggest = root.querySelector('[data-mp-suggest]');
+      var msg = root.querySelector('[data-mp-text]');
+      var iLat = root.querySelector('[data-mp-lat]');
+      var iLng = root.querySelector('[data-mp-lng]');
+      var lat = parseFloat(root.dataset.lat) || 53.5461;
+      var lng = parseFloat(root.dataset.lng) || -113.4938;
+      var api = null;
+
+      function emit() {
+        root.dispatchEvent(new CustomEvent('mp:change', {
+          bubbles: true,
+          detail: { lat: lat, lng: lng, address: addr.value }
+        }));
+      }
+
+      function place(la, ln, quiet, zoom) {
+        lat = la; lng = ln;
+        iLat.value = la.toFixed(6);
+        iLng.value = ln.toFixed(6);
+        if (api && api.setPosition) api.setPosition(la, ln, zoom);
+        if (!quiet) emit();
+      }
+
+      function settle(fromPin) {
+        msg.textContent = 'Pin set at ' + lat.toFixed(4) + ', ' + lng.toFixed(4) + '.';
+        if (fromPin && P && P.reverse) {
+          P.reverse(lat, lng).then(function (t) {
+            if (t) {
+              addr.value = t;
+              msg.textContent = 'Selected: ' + t;
+              emit();
+            }
+          });
+        }
+      }
+
+      if (P && P.mount) {
+        if (pin) pin.hidden = true;
+        api = P.mount(mapEl, {
+          lat: lat,
+          lng: lng,
+          onMove: function (a, b) {
+            lat = a; lng = b;
+            iLat.value = a.toFixed(6);
+            iLng.value = b.toFixed(6);
+            emit();
+            settle(true);
+          }
+        });
+      }
+
+      place(lat, lng, true);
+
+      // If an address was pre-filled (e.g. from homepage search or saved profile), center the map on it
+      if (addr.value.trim() && P && P.geocode) {
+        P.geocode(addr.value.trim()).then(function (r) {
+          if (r) place(r.lat, r.lng, true, 16);
+        });
+      }
+
+      function hideSuggest() {
+        if (suggest) { suggest.hidden = true; suggest.innerHTML = ''; }
+      }
+
+      // Live Jawg Places autocomplete while typing
+      var debTimer = null;
+      addr.addEventListener('input', function () {
+        clearTimeout(debTimer);
+        var v = addr.value.trim();
+        if (!suggest || !P || !P.autocomplete || v.length < 3) { hideSuggest(); return; }
+        debTimer = setTimeout(function () {
+          P.autocomplete(v).then(function (items) {
+            if (!items || !items.length || document.activeElement !== addr) { hideSuggest(); return; }
+            suggest.innerHTML = '';
+            items.forEach(function (it) {
+              var b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'mp__sug-item';
+              b.setAttribute('role', 'option');
+              b.textContent = it.label;
+              b.addEventListener('mousedown', function (ev) {
+                ev.preventDefault();
+                addr.value = it.label;
+                addr.removeAttribute('aria-invalid');
+                hideSuggest();
+                place(it.lat, it.lng, false, 17);
+                msg.textContent = 'Pinned: ' + it.label;
+              });
+              suggest.appendChild(b);
+            });
+            suggest.hidden = false;
+          });
+        }, 220);
+      });
+
+      addr.addEventListener('blur', function () { setTimeout(hideSuggest, 160); });
+
+      function find() {
+        hideSuggest();
+        var t = addr.value.trim();
+        if (!t) { msg.textContent = 'Type a street address first.'; addr.focus(); return; }
+        msg.textContent = 'Searching address…';
+        if (P && P.geocode) {
+          P.geocode(t).then(function (r) {
+            if (r) {
+              if (r.label) addr.value = r.label;
+              addr.removeAttribute('aria-invalid');
+              place(r.lat, r.lng, false, 17);
+              msg.textContent = 'Address found. Drag the pin onto your exact driveway if needed.';
+            } else {
+              msg.textContent = 'Could not find that exact address — try adding city/province or click the map.';
+            }
+          });
+        }
+      }
+
+      var findBtn = root.querySelector('[data-mp-find]');
+      if (findBtn) findBtn.addEventListener('click', find);
+      addr.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); find(); }
+        if (e.key === 'Escape') hideSuggest();
+      });
+      addr.addEventListener('change', emit);
+
+      var locBtn = root.querySelector('[data-mp-locate]');
+      if (locBtn) {
+        locBtn.addEventListener('click', function () {
+          hideSuggest();
+          msg.textContent = 'Finding your current location…';
+          if (!navigator.geolocation) {
+            msg.textContent = 'Browser geolocation is unavailable. Type your street address above.';
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            var la = pos.coords.latitude, ln = pos.coords.longitude;
+            place(la, ln, false, 17);
+            msg.textContent = 'Moved pin to your current location.';
+            if (P && P.reverse) {
+              P.reverse(la, ln).then(function (label) {
+                if (label) {
+                  addr.value = label;
+                  addr.removeAttribute('aria-invalid');
+                  msg.textContent = 'Current location: ' + label;
+                  emit();
+                }
+              });
+            } else if (!addr.value.trim()) {
+              addr.value = la.toFixed(5) + ', ' + ln.toFixed(5);
+              emit();
+            }
+          }, function () {
+            msg.textContent = 'Location permission denied. Type your address above or click on the map.';
+          }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+        });
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPickers);
+  } else {
+    initPickers();
+  }
+}());
