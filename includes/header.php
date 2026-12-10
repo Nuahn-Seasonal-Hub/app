@@ -146,6 +146,10 @@ $bodyClass = [
         <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
       </button>
       <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_icon('calendar3') ?></a>
+<?php if ($nuLogged): ?>
+      <a class="icon-btn" href="<?= nu_e(nu_url('public/inbox.php')) ?>" aria-label="Inbox" title="Inbox"><?= nu_icon('chat-dots') ?></a>
+      <?php include __DIR__ . '/notifications_dropdown.php'; ?>
+<?php endif; ?>
       <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle dark mode">
         <span class="theme-ic-light"><?= nu_icon('moon-stars') ?></span><span class="theme-ic-dark"><?= nu_icon('sun') ?></span>
       </button>
