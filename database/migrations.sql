@@ -631,3 +631,417 @@ SELECT @t7, @kweku, 'Area missed (steps, walkway)', 'The front walkway to the do
 
 INSERT INTO `mk_audit_log` (`actor_id`, `actor_role`, `action`, `entity`, `entity_id`, `detail`, `ip`)
 SELECT @carol, 'superadmin', 'seed.demo', 'system', NULL, 'Demo marketplace data loaded', '' FROM DUAL WHERE @seeded = 0;
+
+-- =====================================================================================================
+-- UPDATE 3 INTEGRATION MIGRATIONS (Idempotent)
+-- Adds Calendar/Scheduling, Messaging/Notifications, Weather Sync/Alerts, Provider Directory/Reviews,
+-- Verification/Credentials, and Subscription/Stripe Checkout tables + columns without disturbing
+-- the existing InnoDB marketplace `payments` and `reviews` tables.
+-- =====================================================================================================
+
+-- Additional user verification review columns
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'reviewed_by') = 0,
+  'ALTER TABLE `users` ADD COLUMN `reviewed_by` int DEFAULT NULL AFTER `face_verified`', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'reviewed_at') = 0,
+  'ALTER TABLE `users` ADD COLUMN `reviewed_at` datetime DEFAULT NULL AFTER `reviewed_by`', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'verification_notes') = 0,
+  'ALTER TABLE `users` ADD COLUMN `verification_notes` text COLLATE utf8mb4_unicode_ci AFTER `reviewed_at`', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+-- Additional jobs columns (multi-photo, category, date, city, lat/lng)
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'image2') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `image2` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'image3') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `image3` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'image4') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `image4` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'category_id') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `category_id` int DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'job_type') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `job_type` enum(''seasonal'',''task'',''service'') COLLATE utf8mb4_unicode_ci DEFAULT ''seasonal''', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'job_date') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `job_date` date DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'city') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `city` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT ''''', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'latitude') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `latitude` decimal(10,8) DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'longitude') = 0,
+  'ALTER TABLE `jobs` ADD COLUMN `longitude` decimal(11,8) DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+-- Additional applications columns (bidding & timestamps)
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'applications' AND COLUMN_NAME = 'bid_amount') = 0,
+  'ALTER TABLE `applications` ADD COLUMN `bid_amount` decimal(10,2) DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'applications' AND COLUMN_NAME = 'bid_message') = 0,
+  'ALTER TABLE `applications` ADD COLUMN `bid_message` text COLLATE utf8mb4_unicode_ci', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'applications' AND COLUMN_NAME = 'assigned_at') = 0,
+  'ALTER TABLE `applications` ADD COLUMN `assigned_at` datetime DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+SET @nuahn_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'applications' AND COLUMN_NAME = 'completed_at') = 0,
+  'ALTER TABLE `applications` ADD COLUMN `completed_at` datetime DEFAULT NULL', 'DO 0');
+PREPARE nuahn_stmt FROM @nuahn_sql; EXECUTE nuahn_stmt; DEALLOCATE PREPARE nuahn_stmt;
+
+-- Calendar & Scheduling
+CREATE TABLE IF NOT EXISTS `schedule_events` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `role` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `job_id` int DEFAULT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `event_type` enum('job','appointment','availability','personal','weather_alert') COLLATE utf8mb4_unicode_ci DEFAULT 'appointment',
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `start_datetime` datetime NOT NULL,
+  `end_datetime` datetime DEFAULT NULL,
+  `location` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `city` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `weather_risk` enum('none','low','moderate','high','severe') COLLATE utf8mb4_unicode_ci DEFAULT 'none',
+  `status` enum('scheduled','completed','cancelled') COLLATE utf8mb4_unicode_ci DEFAULT 'scheduled',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_sched_user` (`user_id`),
+  KEY `idx_sched_start` (`start_datetime`),
+  KEY `idx_sched_job` (`job_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `provider_schedule_events` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `provider_id` int NOT NULL,
+  `job_id` int DEFAULT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `start_datetime` datetime NOT NULL,
+  `end_datetime` datetime DEFAULT NULL,
+  `location` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` enum('scheduled','completed','cancelled') COLLATE utf8mb4_unicode_ci DEFAULT 'scheduled',
+  `weather_risk` enum('none','low','moderate','high','severe') COLLATE utf8mb4_unicode_ci DEFAULT 'none',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_prov_sched_provider` (`provider_id`),
+  KEY `idx_prov_sched_start` (`start_datetime`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Messaging & Notifications
+CREATE TABLE IF NOT EXISTS `conversations` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `conversation_participants` (
+  `conversation_id` int NOT NULL,
+  `user_id` int NOT NULL,
+  PRIMARY KEY (`conversation_id`, `user_id`),
+  KEY `idx_cp_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `messages` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `sender_id` int NOT NULL,
+  `receiver_id` int NOT NULL,
+  `content` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `is_read` tinyint(1) NOT NULL DEFAULT '0',
+  `job_id` int DEFAULT NULL,
+  `message_type` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT 'text',
+  `attachment` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_msg_sender` (`sender_id`),
+  KEY `idx_msg_receiver` (`receiver_id`),
+  KEY `idx_msg_pair` (`sender_id`, `receiver_id`),
+  KEY `idx_msg_unread` (`receiver_id`, `is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `notifications` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `message` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'general',
+  `related_job_id` int DEFAULT NULL,
+  `is_read` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_notif_user_read` (`user_id`, `is_read`),
+  KEY `idx_notif_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `activity_feed` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int DEFAULT NULL,
+  `activity_type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `activity_title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `activity_description` text COLLATE utf8mb4_unicode_ci,
+  `related_job_id` int DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_activity_created` (`created_at`),
+  KEY `idx_activity_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Weather System
+CREATE TABLE IF NOT EXISTS `weather_forecasts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `city` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `forecast_date` date NOT NULL,
+  `temperature` decimal(5,2) DEFAULT NULL,
+  `rain_probability` int DEFAULT '0',
+  `wind_speed` decimal(5,2) DEFAULT NULL,
+  `weather_description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_city_date` (`city`, `forecast_date`),
+  KEY `idx_wf_date` (`forecast_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `weather_alerts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `city` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `alert_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `severity` enum('low','moderate','high','severe') COLLATE utf8mb4_unicode_ci DEFAULT 'moderate',
+  `message` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `forecast_date` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_wa_city_date` (`city`, `forecast_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Provider Directory, Reviews, Skills & Verification
+CREATE TABLE IF NOT EXISTS `provider_reviews` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `provider_id` int NOT NULL,
+  `client_id` int NOT NULL,
+  `job_id` int DEFAULT NULL,
+  `rating` tinyint NOT NULL DEFAULT '5',
+  `review` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_pr_provider` (`provider_id`),
+  KEY `idx_pr_client` (`client_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `provider_skills` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `provider_id` int NOT NULL,
+  `category_id` int NOT NULL,
+  `years_experience` int DEFAULT '0',
+  `description` text COLLATE utf8mb4_unicode_ci,
+  PRIMARY KEY (`id`),
+  KEY `idx_ps_provider` (`provider_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `provider_verifications` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `provider_id` int NOT NULL,
+  `license_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `license_image` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_photo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `selfie_photo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `face_match_score` decimal(5,2) DEFAULT NULL,
+  `identity_verified` tinyint(1) DEFAULT '0',
+  `verification_status` enum('pending','approved','rejected','suspended') COLLATE utf8mb4_unicode_ci DEFAULT 'pending',
+  `reviewed_by` int DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_pv_provider` (`provider_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `provider_verification_logs` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `provider_id` int NOT NULL,
+  `admin_id` int NOT NULL,
+  `old_status` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `new_status` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `notes` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_pvl_provider` (`provider_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `user_locations` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `address` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `latitude` decimal(10,8) DEFAULT NULL,
+  `longitude` decimal(11,8) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ul_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `user_professional_credentials` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `profession` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `license_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `insurance_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `certification_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `issuing_authority` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `expiry_date` date DEFAULT NULL,
+  `verified` tinyint(1) DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_upc_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `email_verification_attempts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_eva_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Job Categories, Assignments & Completion Photos
+CREATE TABLE IF NOT EXISTS `job_categories` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `category_name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `status` enum('active','inactive') COLLATE utf8mb4_unicode_ci DEFAULT 'active',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `job_assignments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `job_id` int NOT NULL,
+  `client_id` int NOT NULL,
+  `provider_id` int NOT NULL,
+  `status` enum('assigned','in_progress','completed','cancelled') COLLATE utf8mb4_unicode_ci DEFAULT 'assigned',
+  `assigned_at` datetime DEFAULT NULL,
+  `completed_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_ja_job` (`job_id`),
+  KEY `idx_ja_provider` (`provider_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `job_completion_photos` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `assignment_id` int NOT NULL,
+  `photo_type` enum('before','after') COLLATE utf8mb4_unicode_ci DEFAULT 'after',
+  `photo_path` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_jcp_assignment` (`assignment_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Subscriptions, Subscription Payments, Provider Payouts & Stripe Webhook Logs
+CREATE TABLE IF NOT EXISTS `subscription_plans` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `role` enum('client','provider','both') COLLATE utf8mb4_unicode_ci DEFAULT 'client',
+  `price` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `job_post_limit` int DEFAULT NULL,
+  `application_limit` int DEFAULT NULL,
+  `features` text COLLATE utf8mb4_unicode_ci,
+  `billing_cycle` enum('monthly','yearly','seasonal') COLLATE utf8mb4_unicode_ci DEFAULT 'monthly',
+  `stripe_price_id` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stripe_product_id` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `user_subscriptions` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `plan_id` int NOT NULL,
+  `start_date` datetime DEFAULT NULL,
+  `end_date` datetime DEFAULT NULL,
+  `status` enum('active','trialing','past_due','canceled','expired') COLLATE utf8mb4_unicode_ci DEFAULT 'active',
+  `stripe_subscription_id` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stripe_customer_id` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_us_user` (`user_id`),
+  KEY `idx_us_stripe_sub` (`stripe_subscription_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `subscription_logs` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `plan_id` int DEFAULT NULL,
+  `action` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_sl_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `subscription_payments` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `provider_id` int DEFAULT NULL,
+  `subscription_id` int DEFAULT NULL,
+  `amount` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `currency` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'CAD',
+  `provider_amount` decimal(10,2) DEFAULT '0.00',
+  `platform_fee` decimal(10,2) DEFAULT '0.00',
+  `payment_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'subscription',
+  `payment_method` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'card',
+  `gateway` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'stripe',
+  `gateway_transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gateway_response` text COLLATE utf8mb4_unicode_ci,
+  `stripe_payment_intent` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stripe_customer_id` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` enum('pending','paid','failed','refunded') COLLATE utf8mb4_unicode_ci DEFAULT 'pending',
+  `paid_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_sp_user` (`user_id`),
+  KEY `idx_sp_pi` (`stripe_payment_intent`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `provider_payouts` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `provider_id` int NOT NULL,
+  `payment_id` int DEFAULT NULL,
+  `amount` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `payout_method` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'stripe',
+  `payout_reference` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stripe_transfer_id` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` enum('pending','processing','paid','failed') COLLATE utf8mb4_unicode_ci DEFAULT 'pending',
+  `paid_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_pp_provider` (`provider_id`),
+  KEY `idx_pp_payment` (`payment_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `stripe_webhook_logs` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `stripe_event_id` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `event_type` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `processing_status` enum('received','processed','ignored','failed') COLLATE utf8mb4_unicode_ci DEFAULT 'received',
+  `payload` longtext COLLATE utf8mb4_unicode_ci,
+  `error_message` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `processed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_swl_event_id` (`stripe_event_id`),
+  KEY `idx_swl_type` (`event_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
