@@ -3847,6 +3847,18 @@ body { transition: background-color .25s var(--ease), color .2s var(--ease); }
 }
 
 /* Editorial typography & tabular figures */
+body:not(.page-landing) .app-main {
+  padding-bottom: var(--s16);
+  position: relative;
+  z-index: 1;
+  overflow-x: clip;
+}
+@media (max-width: 860px) {
+  body:not(.page-landing) .app-main {
+    padding-bottom: calc(var(--tab-h) + var(--safe-b) + var(--s10));
+  }
+}
+.site-footer { position: relative; z-index: 2; }
 body, p { font-weight: 400; }
 h1, .h1 { font-weight: 800; letter-spacing: -0.025em; }
 h2, h3, .h2, .h3 { font-weight: 700; letter-spacing: -0.015em; }
