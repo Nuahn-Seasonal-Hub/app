@@ -5387,21 +5387,21 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
   margin: 0 !important;
   border-radius: 28px !important;
   overflow: hidden;
-  min-height: 290px !important;
+  height: 330px !important;
+  min-height: 330px !important;
   display: flex;
   align-items: flex-end;
-  padding-top: clamp(92px, 10vw, 114px);
+  padding-top: 96px;
 }
-.has-framed-hero .sv-hero__img {
+.has-framed-hero .sv-hero__img,
+.has-framed-hero .sv-hero__img picture,
+.has-framed-hero .sv-hero__img img {
   position: absolute !important;
   inset: 0 !important;
   height: 100% !important;
   width: 100% !important;
-}
-.has-framed-hero .sv-hero__img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
   object-position: 72% 50%;
 }
 .has-framed-hero .sv-hero::after {
@@ -5444,7 +5444,8 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
     top: 0;
   }
   .has-framed-hero .sv-hero {
+    height: auto !important;
     padding-top: 24px;
-    min-height: 240px !important;
+    min-height: 260px !important;
   }
 }
