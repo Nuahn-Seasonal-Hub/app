@@ -298,7 +298,96 @@ $isExactProv = in_array($activeCity, $caProvinces, true);
   </div>
 </div>
 
-<?php if (false): // Legacy lower landing sections hidden pending placement instructions ?>
+<?php
+$live = nu_services_by_status('live');
+$soon = nu_services_by_status('coming_soon');
+uksort($live, function ($x, $y) { $o = ['snow-removal' => 0, 'mobile-mechanics' => 1]; return ($o[$x] ?? 9) <=> ($o[$y] ?? 9); });
+$svcSlides = [
+    'snow-removal' => [
+        ['file' => 'snow-residential-driveway.jpg', 'tag' => 'Residential · Driveway clearing',   'alt' => 'Snow removal pro clearing a Canadian residential driveway with a snowblower'],
+        ['file' => 'snow-residential-walkway.jpg',  'tag' => 'Residential · Walkway & steps',     'alt' => 'Snow removal pro clearing and salting a residential front walkway and steps'],
+        ['file' => 'snow-residential-blower.jpg',   'tag' => 'Residential · Property clearing',   'alt' => 'Worker using a backpack blower to clear snow at a residential home'],
+    ],
+    'mobile-mechanics' => [
+        ['file' => 'mechanic-onsite.jpg',        'tag' => 'Mobile mechanic · On-site',       'alt' => 'Mobile mechanic working under the hood of a customer car'],
+        ['file' => 'mechanic-roadside-tire.jpg', 'tag' => 'Roadside assistance · Tire change', 'alt' => 'Roadside technician changing a tire on the shoulder of a road'],
+    ],
+];
+?>
+<section class="wrap nu-v4-services" id="services" aria-labelledby="svc-h">
+  <div class="nu-v4-frame nu-v4-services__frame">
+    <div class="nu-v4-sec-head">
+      <div>
+        <div class="nu-v4-eyebrow">AVAILABLE &amp; UPCOMING</div>
+        <h2 id="svc-h">Our Services</h2>
+      </div>
+      <div class="nu-v4-sec-aside">
+        <?= nu_lucide('map-pin', 14) ?>
+        <span><?= $addr !== '' ? 'Available near <strong>' . nu_e($addr) . '</strong>' : 'Vetted local independent pros across Canada' ?></span>
+      </div>
+    </div>
+
+    <div class="nu-v4-svc-sub">
+      <span class="nu-pill nu-pill--accent">Launching first, end of November 2026</span>
+    </div>
+    <div class="nu-v4-svc-grid nu-v4-svc-grid--live">
+<?php foreach ($live as $slug => $sv):
+    $svcHref = nu_book_url($slug);
+    if ($addrQs !== '' && $slug === 'snow-removal') {
+        $svcHref .= (strpos($svcHref, '?') === false ? '?' : '&') . 'address=' . rawurlencode($addr);
+    }
+    $slides = $svcSlides[$slug] ?? null;
+?>
+      <article class="nu-v4-scard nu-v4-scard--live">
+        <a class="svc__media nu-v4-scard__media<?= $slides ? ' svc-slide' : '' ?>" href="<?= nu_e($svcHref) ?>"<?= $slides ? ' data-svc-slide' : '' ?> aria-label="<?= nu_e($sv['name']) ?>">
+<?php if ($slides): ?>
+<?php foreach ($slides as $si => $sl): ?>
+          <figure class="svc-slide__item<?= $si === 0 ? ' is-active' : '' ?>">
+            <img src="<?= nu_e(nu_asset('public/assets/img/photos/' . $sl['file'])) ?>" alt="<?= nu_e($sl['alt']) ?>" loading="<?= $si === 0 ? 'eager' : 'lazy' ?>" decoding="async">
+            <figcaption class="svc-slide__cap"><?= nu_e($sl['tag']) ?></figcaption>
+          </figure>
+<?php endforeach; ?>
+          <span class="svc-slide__dots" aria-hidden="true"><?php foreach ($slides as $di => $_): ?><i<?= $di === 0 ? ' class="is-active"' : '' ?>></i><?php endforeach; ?></span>
+<?php else: ?>
+          <?= nu_photo($sv['photo'], $sv['alt'], ['sizes' => '(max-width: 640px) 92vw, (max-width: 1100px) 46vw, 560px']) ?>
+<?php endif; ?>
+        </a>
+        <div class="nu-v4-scard__body">
+          <h3><?= nu_e($slug === 'mobile-mechanics' ? 'Mobile Mechanics & Roadside Assistance' : $sv['name']) ?></h3>
+          <p><?= nu_e($slug === 'snow-removal' ? 'Residential driveways, walkways, and steps cleared by vetted local pros — plus Premium seasonal & business contracts.' : $sv['blurb']) ?></p>
+          <a class="nu-cta-pill nu-v4-scard__cta" href="<?= nu_e($svcHref) ?>" aria-label="<?= nu_e($sv['name'] . ': ' . nu_get_started_label($slug)) ?>">
+            <span><?= nu_e(nu_get_started_label($slug)) ?></span>
+            <span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 13) ?></span>
+          </a>
+        </div>
+      </article>
+<?php endforeach; ?>
+    </div>
+
+    <div class="nu-v4-svc-sub nu-v4-svc-sub--soon">
+      <span class="nu-pill nu-pill--muted">Coming soon</span>
+      <span class="nu-v4-svc-note">More seasonal services are on the way. Tap one to get notified.</span>
+    </div>
+    <div class="nu-v4-svc-grid nu-v4-svc-grid--soon">
+<?php foreach ($soon as $slug => $sv): ?>
+      <article class="nu-v4-scard nu-v4-scard--soon">
+        <a class="svc__media nu-v4-scard__media nu-v4-scard__media--sm" href="<?= nu_e(nu_book_url($slug)) ?>" tabindex="-1" aria-hidden="true">
+          <?= nu_photo($sv['photo'], $sv['alt'], ['sizes' => '(max-width: 640px) 46vw, (max-width: 1100px) 30vw, 260px']) ?>
+          <span class="nu-v4-scard__badge">Coming soon</span>
+        </a>
+        <div class="nu-v4-scard__body">
+          <h3><?= nu_e($sv['name']) ?></h3>
+          <a class="btn btn-outline btn-sm nu-v4-scard__notify" href="<?= nu_e(nu_book_url($slug)) ?>" aria-label="<?= nu_e($sv['name']) ?>: coming soon, get notified">
+            <span>Get notified</span> <?= nu_lucide('bell', 14) ?>
+          </a>
+        </div>
+      </article>
+<?php endforeach; ?>
+    </div>
+  </div>
+</section>
+
+<?php if (false): // Remaining legacy lower landing sections hidden pending placement instructions ?>
 <main class="wrap lmain" id="services">
   <section aria-labelledby="svc-h">
     <div class="lsec-head">
