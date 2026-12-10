@@ -2,9 +2,11 @@
 set -e
 
 APP_DIR="/var/www/html"
-DB_NAME="nuahseasonalapp_db"
-DB_USER="nuahn"
-DB_PASS="nuahn_secret"
+DB_HOST="${DB_HOST:-127.0.0.1}"
+DB_PORT="${DB_PORT:-3306}"
+DB_NAME="${DB_NAME:-nuahseasonalapp_db}"
+DB_USER="${DB_USER:-nuahn}"
+DB_PASS="${DB_PASS:-nuahn_secret}"
 
 # ---------------------------------------------------------------------------
 # Persistent storage
@@ -109,16 +111,26 @@ if [ -f "$APP_DIR/database/migrations.sql" ]; then
     fi
 fi
 
-# Generate config/db.php pointing to local MariaDB instance with dedicated user
+# Optional demo seed & demo password reset (OFF by default in production)
+if [ "${NUAHN_DEMO_SEED:-0}" = "1" ] && [ -f "$APP_DIR/database/demo_seed.sql" ]; then
+    if mysql "${DB_NAME}" < "$APP_DIR/database/demo_seed.sql"; then
+        echo "✅ Demo seed applied (NUAHN_DEMO_SEED=1)"
+    else
+        echo "⚠️  Demo seed failed (continuing)"
+    fi
+fi
+
+# Generate config/db.php pointing to configured MariaDB/MySQL instance
 cat > "$APP_DIR/config/db.php" <<EOF
 <?php
-\$host    = '127.0.0.1';
+\$host    = '${DB_HOST}';
+\$port    = '${DB_PORT}';
 \$db      = '${DB_NAME}';
 \$user    = '${DB_USER}';
 \$pass    = '${DB_PASS}';
 \$charset = 'utf8mb4';
 
-\$dsn = "mysql:host=\$host;dbname=\$db;charset=\$charset";
+\$dsn = "mysql:host=\$host;port=\$port;dbname=\$db;charset=\$charset";
 \$options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
