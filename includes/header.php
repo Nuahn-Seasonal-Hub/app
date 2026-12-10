@@ -47,6 +47,7 @@ $bodyClass = [
     $nuIsTab ? 'is-tabpage' : '',
     ($nuPage['sub'] || !$nuIsTab) ? 'is-subpage' : '',
     $nuPage['landing'] ? 'page-landing' : '',
+    (!empty($GLOBALS['nuFramedHero']) || $nuPage['slug'] === 'service') ? 'has-framed-hero' : '',
     $nuPage['console'] ? 'is-console' : '',
 ];
 ?><!DOCTYPE html>

@@ -48,30 +48,35 @@ function sv_premium($sv, $visit) {
 
 include_once("../includes/header.php");
 ?>
-<main class="svp svp--<?= nu_e($slug) ?>" id="svp">
-  <section class="sv-hero">
-    <?= nu_photo($sv['hero'], $sv['alt'], ['widths' => [640, 1024, 1600], 'sizes' => '(max-width: 900px) 100vw, 1200px', 'ratio' => 16 / 6, 'eager' => true, 'class' => 'sv-hero__img']) ?>
-    <div class="sv-hero__in">
+<div class="wrap nu-v4-wrap nu-v4-wrap--sub">
+  <div class="nu-v4-frame nu-v4-frame--sub">
+    <section class="sv-hero">
+      <?= nu_photo($sv['hero'], $sv['alt'], ['widths' => [640, 1024, 1600], 'sizes' => '(max-width: 900px) 100vw, 1200px', 'ratio' => 16 / 6, 'eager' => true, 'class' => 'sv-hero__img']) ?>
+      <div class="sv-hero__in">
 <?php if ($locked): ?>
-      <p class="sv-soon"><?= nu_soon_chip() ?></p>
+        <p class="sv-soon"><?= nu_soon_chip() ?></p>
 <?php endif; ?>
 <?php if (!empty($sv['eyebrow'])): ?>
-      <p class="sv-eyebrow"><?= !empty($sv['eyebrow_icon']) ? nu_icon($sv['eyebrow_icon']) : '' ?><?= nu_e($sv['eyebrow']) ?></p>
+        <p class="sv-eyebrow"><?= !empty($sv['eyebrow_icon']) ? nu_icon($sv['eyebrow_icon']) : '' ?><?= nu_e($sv['eyebrow']) ?></p>
 <?php endif; ?>
-      <h1><?= nu_e($sv['headline']) ?></h1>
-      <p class="sv-lead"><?= nu_e($sv['lead']) ?></p>
+        <h1><?= nu_e($sv['headline']) ?></h1>
+        <p class="sv-lead"><?= nu_e($sv['lead']) ?></p>
 <?php if ($sv['perks']): ?>
-      <ul class="sv-perks">
+        <ul class="sv-perks">
 <?php foreach ($sv['perks'] as $pk): ?>
-        <li><?= nu_icon($pk[0]) ?><span><?= nu_e($pk[1]) ?></span></li>
+          <li><?= nu_icon($pk[0]) ?><span><?= nu_e($pk[1]) ?></span></li>
 <?php endforeach; ?>
-      </ul>
+        </ul>
 <?php endif; ?>
-    </div>
+      </div>
 <?php if (!empty($sv['badge'])): ?>
-    <p class="sv-hero__badge"><?= nu_icon('tree') ?><span><?= nu_e($sv['badge']) ?></span></p>
+      <p class="sv-hero__badge"><?= nu_icon('tree') ?><span><?= nu_e($sv['badge']) ?></span></p>
 <?php endif; ?>
-  </section>
+    </section>
+  </div>
+</div>
+
+<main class="svp svp--<?= nu_e($slug) ?>" id="svp">
 
   <nav class="svc-switch sv-switch" aria-label="Other services">
 <?php foreach (array_merge(nu_services_by_status('live'), nu_services_by_status('coming_soon')) as $s2 => $o): ?>

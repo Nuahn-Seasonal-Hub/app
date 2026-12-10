@@ -4529,8 +4529,9 @@ h4, h5, .h4, .h5 { font-weight: 600; }
 :root[data-theme="dark"][data-season="summer"] { --nu-hero-grad: linear-gradient(135deg, #1B1710 0%, #2A2215 50%, #443318 100%); }
 :root[data-theme="dark"][data-season="fall"]   { --nu-hero-grad: linear-gradient(135deg, #1D1310 0%, #2D1C16 50%, #4B281B 100%); }
 
-/* --- Landing Exact Frame (Header overlaid inside top of hero box) --- */
-.page-landing .topnav {
+/* --- Landing & Framed-Hero Subpages (Header overlaid inside top of hero box) --- */
+.page-landing .topnav,
+.has-framed-hero .topnav {
   position: absolute;
   top: 52px;
   left: 0;
@@ -4542,23 +4543,28 @@ h4, h5, .h4, .h5 { font-weight: 600; }
   border-bottom: 0 !important;
   box-shadow: none !important;
 }
-.page-landing .topnav__inner {
+.page-landing .topnav__inner,
+.has-framed-hero .topnav__inner {
   padding-inline: clamp(36px, 5vw, 68px);
 }
-.page-landing .navlinks {
-  background: rgba(255,255,255,.72);
+.page-landing .navlinks,
+.has-framed-hero .navlinks {
+  background: rgba(255,255,255,.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-color: rgba(255,255,255,.55);
+  border-color: rgba(255,255,255,.6);
 }
-[data-theme="dark"] .page-landing .navlinks {
-  background: rgba(255,255,255,.08);
-  border-color: rgba(255,255,255,.12);
+[data-theme="dark"] .page-landing .navlinks,
+[data-theme="dark"] .has-framed-hero .navlinks {
+  background: rgba(15, 19, 28, .65);
+  border-color: rgba(255,255,255,.14);
 }
 [data-theme="dark"] .page-landing .icon-btn,
-[data-theme="dark"] .page-landing .season-btn {
-  background: rgba(255,255,255,.08);
-  border-color: rgba(255,255,255,.12);
+[data-theme="dark"] .page-landing .season-btn,
+[data-theme="dark"] .has-framed-hero .icon-btn,
+[data-theme="dark"] .has-framed-hero .season-btn {
+  background: rgba(15, 19, 28, .65);
+  border-color: rgba(255,255,255,.14);
 }
 [data-theme="dark"] .nu-spot-card {
   background: rgba(255,255,255,.06);
@@ -4756,7 +4762,7 @@ h4, h5, .h4, .h5 { font-weight: 600; }
    GLOBAL SITE-WIDE SCULPTED OVERHAUL (Every Page, Inner Headers, Cards, Footer)
    ========================================================================== */
 /* Inner-page floating rounded header bar */
-body:not(.page-landing) .topnav {
+body:not(.page-landing):not(.has-framed-hero) .topnav {
   position: sticky;
   top: 12px;
   z-index: 40;
@@ -4769,7 +4775,7 @@ body:not(.page-landing) .topnav {
   border: 1px solid var(--line) !important;
   box-shadow: var(--sh-sm);
 }
-body:not(.page-landing) .topnav__inner {
+body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
   padding-inline: 18px;
 }
 
@@ -5364,4 +5370,81 @@ body:not(.page-landing) .topnav__inner {
   border: 1px solid var(--line);
   font-size: 13.5px;
   color: var(--muted);
+}
+
+/* Shorter Sculpted Framed Hero for Service Subpages (with featured background image) */
+.has-framed-hero .app-main {
+  padding-top: 0;
+}
+.nu-v4-wrap--sub {
+  padding: 16px 0 8px;
+}
+.nu-v4-frame--sub {
+  padding: clamp(14px, 2vw, 22px);
+}
+.has-framed-hero .sv-hero {
+  position: relative;
+  margin: 0 !important;
+  border-radius: 28px !important;
+  overflow: hidden;
+  min-height: 290px !important;
+  display: flex;
+  align-items: flex-end;
+  padding-top: clamp(92px, 10vw, 114px);
+}
+.has-framed-hero .sv-hero__img {
+  position: absolute !important;
+  inset: 0 !important;
+  height: 100% !important;
+  width: 100% !important;
+}
+.has-framed-hero .sv-hero__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 50%;
+}
+.has-framed-hero .sv-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.18) 38%, rgba(255,255,255,0) 65%),
+    linear-gradient(90deg, rgba(248,250,252,.96) 0%, rgba(248,250,252,.88) 38%, rgba(248,250,252,.35) 62%, rgba(248,250,252,0) 82%) !important;
+  pointer-events: none;
+}
+[data-theme="dark"] .has-framed-hero .sv-hero::after {
+  background:
+    linear-gradient(180deg, rgba(11,15,24,.78) 0%, rgba(11,15,24,.28) 40%, rgba(11,15,24,0) 68%),
+    linear-gradient(90deg, rgba(11,15,24,.94) 0%, rgba(11,15,24,.84) 40%, rgba(11,15,24,.36) 64%, rgba(11,15,24,0) 84%) !important;
+}
+.has-framed-hero .sv-hero__in {
+  position: relative;
+  z-index: 2;
+  padding: 10px clamp(24px, 3.8vw, 48px) clamp(24px, 3vw, 34px) !important;
+  margin-top: 0 !important;
+  max-width: 620px;
+}
+.has-framed-hero .sv-hero h1 {
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem) !important;
+  margin-bottom: 6px;
+}
+.has-framed-hero .sv-hero__badge {
+  top: auto !important;
+  bottom: 22px;
+  right: 24px;
+  z-index: 2;
+}
+.has-framed-hero .sv-grid {
+  margin-top: 20px !important;
+}
+@media (max-width: 860px) {
+  .has-framed-hero .topnav {
+    position: sticky;
+    top: 0;
+  }
+  .has-framed-hero .sv-hero {
+    padding-top: 24px;
+    min-height: 240px !important;
+  }
 }
