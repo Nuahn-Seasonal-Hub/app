@@ -5490,3 +5490,143 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
     min-height: 260px !important;
   }
 }
+
+/* ==========================================================================
+   Global Uniform Scale — Titles, Descriptions, Badges & Icons (All Pages)
+   ========================================================================== */
+/* 1. Uniform Titles */
+.has-framed-hero .sv-hero h1,
+.wxcal-hero__title,
+.screen__head h1,
+.pl-head h1,
+.mx-title,
+.band h1,
+.hero-band h1 {
+  font-family: var(--font) !important;
+  font-size: clamp(1.85rem, 2.6vw, 2.35rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.025em !important;
+}
+.nu-v4-sec-head h2,
+.screen h2,
+.sv-card__h,
+.mx-sec h2 {
+  font-family: var(--font) !important;
+  font-size: clamp(1.25rem, 1.8vw, 1.55rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.22 !important;
+  letter-spacing: -0.02em !important;
+}
+.nu-v4-scard__body h3,
+.card h3,
+.scard h3,
+.pl-card h3 {
+  font-family: var(--font) !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+
+/* 2. Uniform Descriptions / Leads */
+.has-framed-hero .sv-lead,
+.wxcal-hero__sub,
+.screen__head p,
+.pl-head p,
+.band p.lead,
+.nu-v4-hero p {
+  font-size: 0.95rem !important;
+  line-height: 1.55 !important;
+  font-weight: 400 !important;
+}
+.nu-v4-scard__body p,
+.card p,
+.sv-card p,
+.pl-card p {
+  font-size: 0.875rem !important;
+  line-height: 1.5 !important;
+  font-weight: 400 !important;
+}
+
+/* 3. Uniform Badges, Chips & Pills */
+.chip,
+.nu-pill,
+.badge,
+.wxcal-live-pill,
+.wxcal-role-pill,
+.nu-v4-scard__badge,
+.chip--soon,
+.foot-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.foot-soon {
+  height: 20px !important;
+  padding: 0 8px !important;
+  font-size: 10px !important;
+}
+.sv-hero__badge {
+  padding: 10px 14px !important;
+  border-radius: 16px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+}
+
+/* 4. Uniform Icon Sizes */
+.btn .ic,
+.btn .nu-lucide,
+.nu-cta-pill .ic,
+.nu-cta-pill .nu-lucide,
+.menu-item .ic,
+.menu-item .nu-lucide,
+.navlink .ic,
+.navlink .nu-lucide {
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0;
+}
+.chip .ic,
+.chip .nu-lucide,
+.nu-pill .ic,
+.nu-pill .nu-lucide,
+.badge .ic,
+.badge .nu-lucide,
+.sv-eyebrow .ic {
+  width: 13px !important;
+  height: 13px !important;
+  flex-shrink: 0;
+}
+.icon-btn .ic,
+.icon-btn .nu-lucide {
+  width: 17px !important;
+  height: 17px !important;
+  flex-shrink: 0;
+}
+.sv-perks li {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  gap: 8px !important;
+}
+.sv-perks .ic,
+.sv-perks .nu-lucide {
+  width: 18px !important;
+  height: 18px !important;
+  flex-shrink: 0;
+}
+.sv-card__h .ic,
+.sv-card__h .nu-lucide {
+  width: 18px !important;
+  height: 18px !important;
+  flex-shrink: 0;
+}
