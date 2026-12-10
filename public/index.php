@@ -238,35 +238,130 @@ $isExactProv = in_array($activeCity, $caProvinces, true);
     })();
     </script>
 
-    <div class="nu-v4-bento">
-      <div class="nu-v4-bcard">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span class="nu-pill nu-pill--muted">FEATURED SERVICE</span>
-          <a class="icon-btn" href="<?= nu_e(nu_book_url('snow-removal')) ?>" style="width:32px;height:32px" aria-label="Open featured service"><?= nu_lucide('arrow-right', 14) ?></a>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" class="season-btn" popovertarget="season-menu" aria-label="Switch seasonal theme" title="Seasonal theme">
-            <span class="season-dot" data-season-dot style="background:<?= nu_e($nuSeasons[$nuSeason][1]) ?>"></span>
-            <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
-          </button>
-          <a class="icon-btn" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar" style="width:36px;height:36px"><?= nu_lucide('calendar', 16) ?></a>
-        </div>
-        <a href="<?= nu_e(nu_book_url('snow-removal')) ?>" style="text-decoration:none;color:inherit">
-          <div style="font-size:1.05rem;font-weight:700"><?= nu_e($sm['feat']) ?></div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:5px" class="nu-tabnums">
-            <span style="color:var(--accent)"><?= nu_lucide('star', 13) ?></span> 4.9 &middot; Photo-verified completion
-          </div>
-        </a>
+<?php
+$homeProviders = [];
+try {
+    if (isset($pdo)) {
+        $pStmt = $pdo->query("
+            SELECT
+                u.id,
+                COALESCE(NULLIF(TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))), ''), u.name, 'Provider') AS display_name,
+                u.photo,
+                COALESCE(NULLIF(u.location, ''), u.address, '') AS location_label,
+                u.latitude,
+                u.longitude,
+                u.profession,
+                u.verification_status,
+                u.identity_verified,
+                COALESCE(AVG(pr.rating), 0) AS avg_rating,
+                COUNT(pr.id) AS review_count
+            FROM users u
+            LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
+            WHERE u.role = 'provider'
+            GROUP BY u.id
+            LIMIT 60
+        ");
+        $homeProviders = $pStmt ? $pStmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        $uLat = is_numeric($activeLat) ? (float) $activeLat : null;
+        $uLng = is_numeric($activeLng) ? (float) $activeLng : null;
+        $locParts = array_values(array_filter(array_map('trim', explode(',', mb_strtolower((string) $activeCity)))));
+        $provAbbr = [
+            'alberta' => 'ab', 'british columbia' => 'bc', 'manitoba' => 'mb', 'new brunswick' => 'nb',
+            'newfoundland and labrador' => 'nl', 'northwest territories' => 'nt', 'nova scotia' => 'ns',
+            'nunavut' => 'nu', 'ontario' => 'on', 'prince edward island' => 'pe', 'quebec' => 'qc',
+            'saskatchewan' => 'sk', 'yukon' => 'yt',
+        ];
+        foreach ($homeProviders as &$hpRow) {
+            $hpRow['_dist_km'] = null;
+            if ($uLat !== null && $uLng !== null && !empty($hpRow['latitude']) && !empty($hpRow['longitude'])) {
+                $dLat = deg2rad((float) $hpRow['latitude'] - $uLat);
+                $dLon = deg2rad((float) $hpRow['longitude'] - $uLng);
+                $a = sin($dLat / 2) ** 2 + cos(deg2rad($uLat)) * cos(deg2rad((float) $hpRow['latitude'])) * sin($dLon / 2) ** 2;
+                $hpRow['_dist_km'] = round(6371 * 2 * atan2(sqrt($a), sqrt(1 - $a)), 1);
+            }
+            $pLocLow = mb_strtolower((string) $hpRow['location_label']);
+            $matchScore = 0;
+            foreach ($locParts as $idx => $part) {
+                if ($part !== '' && str_contains($pLocLow, $part)) {
+                    $matchScore += ($idx === 0 ? 2 : 1);
+                } elseif (isset($provAbbr[$part]) && preg_match('/\b' . $provAbbr[$part] . '\b/', $pLocLow)) {
+                    $matchScore += 1;
+                }
+            }
+            $hpRow['_city_match'] = $matchScore;
+        }
+        unset($hpRow);
+        usort($homeProviders, function ($a, $b) {
+            if ($a['_city_match'] !== $b['_city_match']) return $b['_city_match'] <=> $a['_city_match'];
+            $da = $a['_dist_km'] ?? 999999;
+            $db = $b['_dist_km'] ?? 999999;
+            if ($da !== $db) return $da <=> $db;
+            return ($b['avg_rating'] <=> $a['avg_rating']);
+        });
+        $homeProviders = array_slice($homeProviders, 0, 6);
+    }
+} catch (Throwable $e) {
+    $homeProviders = [];
+}
+$avPalette = ['#0F5E8C', '#157A54', '#B44B1E', '#C47A0A', '#3B4256', '#2B5B84'];
+?>
+    <div class="nu-v4-pro-head">
+      <div class="nu-v4-pro-head__l">
+        <span class="nu-pill nu-pill--muted">AVAILABLE PROVIDERS</span>
       </div>
-
-      <a class="nu-v4-bcard nu-v4-bcard--grad" href="<?= nu_e(nu_url('public/plans.php')) ?>">
-        <span style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center"><?= nu_lucide('calendar', 16) ?></span>
-        <div>
-          <div style="font-size:1.05rem;font-weight:700">Seasonal Plans</div>
-          <div style="font-size:12px;opacity:.82;margin-top:4px">Auto-dispatch on snowfall &gt; 5 cm.</div>
-        </div>
+      <a class="nu-v4-pro-all" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>">
+        <span>View all providers</span> <?= nu_lucide('arrow-right', 14) ?>
       </a>
     </div>
+<?php if ($homeProviders): ?>
+    <div class="nu-v4-pro-grid">
+<?php foreach ($homeProviders as $pi => $hpRow):
+    $pName = trim((string) ($hpRow['display_name'] ?? 'Provider'));
+    $pProf = trim((string) ($hpRow['profession'] ?? '')) ?: 'Seasonal Service Pro';
+    $pLoc  = trim((string) ($hpRow['location_label'] ?? '')) ?: 'Canada';
+    $pVer  = !empty($hpRow['identity_verified']) || ($hpRow['verification_status'] ?? '') === 'verified';
+    $pRate = (float) ($hpRow['avg_rating'] ?? 0);
+    $pRev  = (int) ($hpRow['review_count'] ?? 0);
+    $pHref = nu_url('public/provider_profile.php?id=' . (int) $hpRow['id']);
+    $pBg   = $avPalette[$pi % count($avPalette)];
+?>
+      <a class="nu-v4-pcard" href="<?= nu_e($pHref) ?>">
+        <div class="nu-v4-pcard__top">
+<?php if (!empty($hpRow['photo'])): ?>
+          <img class="nu-v4-pcard__av nu-v4-pcard__av--img" src="<?= nu_e(nu_url('uploads/' . ltrim((string) $hpRow['photo'], '/'))) ?>" alt="<?= nu_e($pName) ?>" loading="lazy">
+<?php else: ?>
+          <span class="nu-v4-pcard__av" style="background:<?= nu_e($pBg) ?>"><?= nu_e(nu_initials($pName)) ?></span>
+<?php endif; ?>
+          <div class="nu-v4-pcard__meta">
+            <div class="nu-v4-pcard__name">
+              <span><?= nu_e($pName) ?></span>
+<?php if ($pVer): ?>
+              <span class="nu-v4-pcard__ver" title="Verified provider"><?= nu_lucide('badge-check', 15) ?></span>
+<?php endif; ?>
+            </div>
+            <div class="nu-v4-pcard__prof"><?= nu_e($pProf) ?></div>
+          </div>
+          <span class="icon-btn nu-v4-pcard__go" aria-hidden="true"><?= nu_lucide('arrow-right', 14) ?></span>
+        </div>
+        <div class="nu-v4-pcard__foot">
+          <span class="nu-v4-pcard__loc">
+            <?= nu_lucide('map-pin', 12) ?>
+            <span><?= nu_e($hpRow['_dist_km'] !== null ? ($pLoc . ' · ' . $hpRow['_dist_km'] . ' km') : $pLoc) ?></span>
+          </span>
+          <span class="nu-v4-pcard__rate nu-tabnums">
+            <span style="color:var(--accent)"><?= nu_lucide('star', 13) ?></span>
+            <?= $pRev > 0 ? number_format($pRate, 1) . ' <small>(' . $pRev . ')</small>' : 'New' ?>
+          </span>
+        </div>
+      </a>
+<?php endforeach; ?>
+    </div>
+<?php else: ?>
+    <div class="nu-v4-pro-empty">
+      <span>No providers listed yet in this area.</span>
+      <a class="nu-v4-pro-all" href="<?= nu_e(nu_url('public/provider_onboarding.php')) ?>">Become a provider <?= nu_lucide('arrow-right', 14) ?></a>
+    </div>
+<?php endif; ?>
   </div>
 </div>
 
