@@ -145,11 +145,13 @@ $bodyClass = [
     </nav>
 
     <div class="topnav__actions">
+<?php if ($nuPage['rel'] !== 'public/index.php'): ?>
       <button type="button" class="season-btn" popovertarget="season-menu" aria-label="Switch seasonal theme" title="Seasonal theme">
         <span class="season-dot" data-season-dot style="background:<?= nu_e($nuSeasons[$nuSeason][1]) ?>"></span>
         <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
       </button>
       <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_lucide('calendar', 17) ?></a>
+<?php endif; ?>
 <?php if ($nuLogged): ?>
       <a class="icon-btn" href="<?= nu_e(nu_url('public/inbox.php')) ?>" aria-label="Inbox" title="Inbox"><?= nu_lucide('message-circle', 17) ?></a>
       <?php include __DIR__ . '/notifications_dropdown.php'; ?>

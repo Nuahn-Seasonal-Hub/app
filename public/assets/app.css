@@ -4532,7 +4532,7 @@ h4, h5, .h4, .h5 { font-weight: 600; }
 /* --- Landing Exact Frame (Header overlaid inside top of hero box) --- */
 .page-landing .topnav {
   position: absolute;
-  top: 28px;
+  top: 52px;
   left: 0;
   right: 0;
   z-index: 30;
@@ -4543,7 +4543,7 @@ h4, h5, .h4, .h5 { font-weight: 600; }
   box-shadow: none !important;
 }
 .page-landing .topnav__inner {
-  padding-inline: clamp(32px, 4.5vw, 64px);
+  padding-inline: clamp(36px, 5vw, 68px);
 }
 .page-landing .navlinks {
   background: rgba(255,255,255,.72);
@@ -4575,7 +4575,7 @@ h4, h5, .h4, .h5 { font-weight: 600; }
 .nu-v4-hero {
   position: relative;
   border-radius: 28px;
-  padding: clamp(92px, 9.5vw, 118px) clamp(22px, 4vw, 48px) clamp(76px, 7.5vw, 96px);
+  padding: clamp(114px, 11vw, 140px) clamp(22px, 4vw, 48px) clamp(76px, 7.5vw, 96px);
   background: var(--nu-hero-grad);
   overflow: hidden;
 }

@@ -113,18 +113,25 @@ $sm = $seasonMeta[$nuSeason ?? 'winter'] ?? $seasonMeta['winter'];
     </form>
 
     <div class="nu-v4-bento">
-      <a class="nu-v4-bcard" href="<?= nu_e(nu_book_url('snow-removal')) ?>">
-        <div style="display:flex;align-items:center;justify-content:space-between">
+      <div class="nu-v4-bcard">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <span class="nu-pill nu-pill--muted">FEATURED SERVICE</span>
-          <span class="icon-btn" style="width:32px;height:32px"><?= nu_lucide('arrow-right', 14) ?></span>
+          <a class="icon-btn" href="<?= nu_e(nu_book_url('snow-removal')) ?>" style="width:32px;height:32px" aria-label="Open featured service"><?= nu_lucide('arrow-right', 14) ?></a>
         </div>
-        <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="season-btn" popovertarget="season-menu" aria-label="Switch seasonal theme" title="Seasonal theme">
+            <span class="season-dot" data-season-dot style="background:<?= nu_e($nuSeasons[$nuSeason][1]) ?>"></span>
+            <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
+          </button>
+          <a class="icon-btn" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar" style="width:36px;height:36px"><?= nu_lucide('calendar', 16) ?></a>
+        </div>
+        <a href="<?= nu_e(nu_book_url('snow-removal')) ?>" style="text-decoration:none;color:inherit">
           <div style="font-size:1.05rem;font-weight:700"><?= nu_e($sm['feat']) ?></div>
           <div style="font-size:12px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:5px" class="nu-tabnums">
             <span style="color:var(--accent)"><?= nu_lucide('star', 13) ?></span> 4.9 &middot; Photo-verified completion
           </div>
-        </div>
-      </a>
+        </a>
+      </div>
 
       <div class="nu-v4-bcard nu-v4-bcard--soft">
         <div class="nu-v4-stats">
