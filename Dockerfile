@@ -31,9 +31,9 @@ RUN rm -f config/db.php
 # Ensure uploads dir is writable (on Fly the entrypoint moves it onto the /data volume)
 RUN mkdir -p uploads/jobs && chown -R www-data:www-data /var/www/html
 
-# Copy entrypoint
+# Copy entrypoint (strip any CRLF line endings so Linux exec always succeeds)
 COPY docker-entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 80
 
