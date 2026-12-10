@@ -82,22 +82,24 @@ include_once("../includes/header.php");
   </nav>
 
   <?php if (!$notifications): ?>
-    <div class="card shadow-sm">
-      <div class="card-body text-center py-5 text-muted">
-        <?= $filter === 'unread' ? 'No unread notifications.' : 'You have no notifications yet.' ?>
+    <div class="card">
+      <div class="nu-empty-box">
+        <div class="nu-empty-box__ic"><?= nu_lucide('bell', 24) ?></div>
+        <div class="fw-semibold mb-1"><?= $filter === 'unread' ? 'All caught up' : 'No notifications yet' ?></div>
+        <p class="small text-muted mb-0"><?= $filter === 'unread' ? 'You have no unread notifications.' : 'Job updates, messages, and weather alerts will appear here.' ?></p>
       </div>
     </div>
   <?php else: ?>
-    <div class="list-group shadow-sm">
+    <div class="list-group">
       <?php foreach ($notifications as $n): ?>
-        <div class="list-group-item d-flex justify-content-between align-items-start gap-3 <?= empty($n['is_read']) ? 'bg-light' : '' ?>">
+        <div class="list-group-item d-flex justify-content-between align-items-start gap-3 <?= empty($n['is_read']) ? 'nu-unread' : '' ?>">
           <div>
-            <div class="fw-semibold">
-              <?php if (empty($n['is_read'])): ?><span class="badge bg-primary me-1">New</span><?php endif; ?>
-              <?= nu_e($n['title']) ?>
+            <div class="fw-semibold d-flex align-items-center gap-2">
+              <?php if (empty($n['is_read'])): ?><span class="nu-pill">New</span><?php endif; ?>
+              <span><?= nu_e($n['title']) ?></span>
             </div>
             <div class="small text-muted mt-1"><?= nu_e($n['message']) ?></div>
-            <div class="small text-muted mt-1"><?= nu_e(date('M j, Y g:i A', strtotime($n['created_at']))) ?></div>
+            <div class="small text-muted mt-1 nu-tabnums"><?= nu_lucide('clock', 12) ?> <?= nu_e(date('M j, Y g:i A', strtotime($n['created_at']))) ?></div>
           </div>
           <div class="d-flex gap-1">
             <?php if (empty($n['is_read'])): ?>
@@ -105,14 +107,14 @@ include_once("../includes/header.php");
                 <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
                 <input type="hidden" name="action" value="read">
                 <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
-                <button type="submit" class="btn btn-sm btn-outline-secondary">Read</button>
+                <button type="submit" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" title="Mark as read"><?= nu_lucide('check', 14) ?> Read</button>
               </form>
             <?php endif; ?>
             <form method="post" action="notifications.php">
               <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
-              <button type="submit" class="btn btn-sm btn-outline-danger">&times;</button>
+              <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete notification" aria-label="Delete"><?= nu_lucide('trash-2', 14) ?></button>
             </form>
           </div>
         </div>

@@ -28,9 +28,9 @@ try {
 ?>
 <div class="nu-notif-wrap" style="position:relative;display:inline-flex;align-items:center">
   <a class="icon-btn" href="<?= nu_e(nu_url('public/notifications.php')) ?>" aria-label="Notifications" title="Notifications" style="position:relative">
-    <?= nu_icon('bell') ?>
+    <?= nu_lucide('bell', 18) ?>
     <?php if ($ndUnread > 0): ?>
-      <span class="badge rounded-pill bg-danger" style="position:absolute;top:2px;right:2px;font-size:10px;line-height:1;padding:2px 5px"><?= $ndUnread > 99 ? '99+' : $ndUnread ?></span>
+      <span class="nu-notif-badge"><?= $ndUnread > 99 ? '99+' : $ndUnread ?></span>
     <?php endif; ?>
   </a>
 </div>

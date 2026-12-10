@@ -75,31 +75,31 @@ include_once("../includes/header.php");
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="card shadow-sm h-100"><div class="card-body">
-        <div class="small text-muted">Total Users</div>
-        <div class="h3 mb-0"><?= $metrics['total_users'] ?></div>
-        <div class="small text-muted"><?= $metrics['clients'] ?> clients · <?= $metrics['providers'] ?> pros</div>
+      <div class="card nu-card-lift h-100"><div class="card-body">
+        <div class="nu-kpi__label"><span>Total Users</span><span class="nu-pill"><?= nu_lucide('users', 13) ?></span></div>
+        <div class="nu-kpi__val"><?= $metrics['total_users'] ?></div>
+        <div class="nu-kpi__sub"><?= $metrics['clients'] ?> clients · <?= $metrics['providers'] ?> pros</div>
       </div></div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="card shadow-sm h-100"><div class="card-body">
-        <div class="small text-muted">Marketplace + Jobs</div>
-        <div class="h3 mb-0"><?= $metrics['marketplace_tasks'] + $metrics['legacy_jobs'] ?></div>
-        <div class="small text-muted"><?= $metrics['completed_tasks'] + $metrics['completed_jobs'] ?> completed</div>
+      <div class="card nu-card-lift h-100"><div class="card-body">
+        <div class="nu-kpi__label"><span>Marketplace + Jobs</span><span class="nu-pill"><?= nu_lucide('briefcase', 13) ?></span></div>
+        <div class="nu-kpi__val"><?= $metrics['marketplace_tasks'] + $metrics['legacy_jobs'] ?></div>
+        <div class="nu-kpi__sub"><?= $metrics['completed_tasks'] + $metrics['completed_jobs'] ?> completed</div>
       </div></div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="card shadow-sm h-100"><div class="card-body">
-        <div class="small text-muted">Captured Revenue (CAD)</div>
-        <div class="h3 mb-0">$<?= number_format($metrics['escrow_revenue'] + $metrics['sub_revenue'], 2) ?></div>
-        <div class="small text-muted"><?= $metrics['active_subs'] ?> active subscriptions</div>
+      <div class="card nu-card-lift h-100"><div class="card-body">
+        <div class="nu-kpi__label"><span>Captured Revenue</span><span class="nu-pill nu-pill--ok"><?= nu_lucide('trending-up', 13) ?> CAD</span></div>
+        <div class="nu-kpi__val">$<?= number_format($metrics['escrow_revenue'] + $metrics['sub_revenue'], 2) ?></div>
+        <div class="nu-kpi__sub"><?= $metrics['active_subs'] ?> active subscriptions</div>
       </div></div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="card shadow-sm h-100"><div class="card-body">
-        <div class="small text-muted">Weather &amp; Schedule</div>
-        <div class="h3 mb-0"><?= $metrics['scheduled_events'] ?></div>
-        <div class="small text-muted"><?= $metrics['weather_alerts'] ?> active alerts · <?= $metrics['total_messages'] ?> msgs</div>
+      <div class="card nu-card-lift h-100"><div class="card-body">
+        <div class="nu-kpi__label"><span>Weather &amp; Schedule</span><span class="nu-pill"><?= nu_lucide('calendar', 13) ?></span></div>
+        <div class="nu-kpi__val"><?= $metrics['scheduled_events'] ?></div>
+        <div class="nu-kpi__sub"><?= $metrics['weather_alerts'] ?> alerts · <?= $metrics['total_messages'] ?> msgs</div>
       </div></div>
     </div>
   </div>

@@ -65,7 +65,7 @@
   --focus: 0 0 0 4px rgba(17,112,109,.22);
 
   /* Type */
-  --font: "Jakarta", "Jakarta Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Open Sans", "Jakarta", "Jakarta Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --fs-xs: .75rem;  --fs-sm: .875rem; --fs-md: 1rem; --fs-lg: 1.125rem;
   --fs-xl: 1.375rem; --fs-2xl: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
   --fs-3xl: clamp(1.9rem, 1.2rem + 2.6vw, 2.75rem);
@@ -3809,3 +3809,213 @@ body { transition: background-color .25s var(--ease), color .2s var(--ease); }
 .sheet--season .menu-item { width: 100%; text-align: left; background: none; border: 0; cursor: pointer; }
 .sheet--season .menu-item[aria-current="true"] { background: var(--blue-50); color: var(--primary); font-weight: 700; }
 @media (max-width: 520px) { .season-btn__lbl { display: none; } .season-btn { padding: 0 10px; } }
+
+/* ==========================================================================
+   Nuahn UI Polish Layer (Sleek Glass Header, Lucide Icons, Dark-Safe Surfaces,
+   Tabular KPIs, Shimmer States, FullCalendar & Leaflet Dark Mode)
+   ========================================================================== */
+.nu-lucide {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+/* Frosted glass header polish */
+.topnav {
+  background: var(--surface-glass);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.topnav__actions { gap: 6px; }
+.nu-notif-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* Editorial typography & tabular figures */
+.screen__head h1 { letter-spacing: -0.025em; }
+.nu-tabnums, .nu-kpi__val, table td, .badge { font-variant-numeric: tabular-nums; }
+
+/* Unified sleek cards, tables, lists & inputs (light + dark safe) */
+.screen .card {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-sm);
+  transition: transform var(--d2) var(--ease), box-shadow var(--d2) var(--ease), border-color var(--d2) var(--ease);
+}
+.screen .card.nu-card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-md);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+}
+.screen .card-body { padding: 20px; }
+
+.screen .list-group {
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.screen .list-group-item {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  transition: background var(--d1) var(--ease);
+}
+.screen .list-group-item-action:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.screen .list-group-item.nu-unread {
+  background: color-mix(in srgb, var(--blue-50) 75%, var(--surface));
+}
+[data-theme="dark"] .screen .bg-light,
+[data-theme="dark"] .screen .table-light {
+  background-color: var(--surface-2) !important;
+  color: var(--ink) !important;
+}
+[data-theme="dark"] .screen .text-dark {
+  color: var(--ink) !important;
+}
+
+.screen .table {
+  color: var(--ink);
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--ink);
+  --bs-table-border-color: var(--line);
+  --bs-table-hover-bg: var(--surface-2);
+  --bs-table-hover-color: var(--ink);
+}
+.screen .table thead th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.screen .table tbody td {
+  padding: 13px 16px;
+  border-color: var(--line);
+}
+
+/* Soft rounded form inputs */
+.screen .form-control,
+.screen .form-select {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  transition: border-color var(--d1) var(--ease), box-shadow var(--d1) var(--ease), background var(--d1) var(--ease);
+}
+.screen .form-control:focus,
+.screen .form-select:focus {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--primary);
+  box-shadow: var(--focus);
+}
+
+/* Soft semantic pills & KPI tiles */
+.nu-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--blue-50);
+  color: var(--primary);
+  line-height: 1.2;
+}
+.nu-pill--ok { background: var(--success-bg); color: var(--success); }
+.nu-pill--warn { background: var(--warning-bg); color: var(--warning); }
+.nu-pill--danger { background: var(--danger-bg); color: var(--danger); }
+.nu-pill--muted { background: var(--surface-2); color: var(--muted); }
+
+.nu-kpi__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.nu-kpi__val {
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  margin: 6px 0 2px;
+  line-height: 1.15;
+}
+.nu-kpi__sub { font-size: var(--fs-xs); color: var(--muted); }
+
+/* Shimmer loading skeleton for live chat */
+@keyframes nuShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.nu-shimmer {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: nuShimmer 1.5s infinite linear;
+  border-radius: 14px;
+}
+.nu-chat-skeleton { display: flex; flex-direction: column; gap: 12px; padding: 16px 8px; }
+.nu-chat-skeleton__row { display: flex; align-items: flex-end; gap: 8px; }
+.nu-chat-skeleton__row--me { justify-content: flex-end; }
+
+/* Icon-framed empty state */
+.nu-empty-box {
+  text-align: center;
+  padding: 44px 20px;
+}
+.nu-empty-box__ic {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  background: var(--blue-50);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* FullCalendar & Leaflet dark mode harmonization */
+[data-theme="dark"] .fc {
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--surface-2);
+  --fc-border-color: var(--line);
+  --fc-today-bg-color: rgba(63,169,162,.14);
+  color: var(--ink);
+}
+[data-theme="dark"] .fc .fc-col-header-cell-cushion,
+[data-theme="dark"] .fc .fc-daygrid-day-number { color: var(--ink); }
+[data-theme="dark"] .leaflet-popup-content-wrapper,
+[data-theme="dark"] .leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}

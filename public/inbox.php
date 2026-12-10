@@ -73,10 +73,12 @@ include_once("../includes/header.php");
   </form>
 
   <?php if (!$threads): ?>
-    <div class="card shadow-sm">
-      <div class="card-body text-center py-5">
-        <p class="text-muted mb-3">No conversations yet.</p>
-        <a class="btn btn-primary" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>">Browse Providers</a>
+    <div class="card">
+      <div class="nu-empty-box">
+        <div class="nu-empty-box__ic"><?= nu_lucide('inbox', 24) ?></div>
+        <div class="fw-semibold mb-1">No conversations yet</div>
+        <p class="small text-muted mb-3">Start a message with any local provider from the directory.</p>
+        <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>">Browse Providers <?= nu_lucide('arrow-right', 14) ?></a>
       </div>
     </div>
   <?php else: ?>

@@ -68,6 +68,9 @@ $bodyClass = [
   <link rel="icon" type="image/png" sizes="32x32" href="<?= nu_asset('public/assets/img/favicon-32.png') ?>">
   <link rel="icon" type="image/png" sizes="16x16" href="<?= nu_asset('public/assets/img/favicon-16.png') ?>">
   <link rel="apple-touch-icon" href="<?= nu_asset('public/assets/img/icon-180.png') ?>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="preload" href="<?= nu_url('public/assets/fonts/jakarta-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="<?= nu_url('public/assets/fonts/dmserif-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <?php if (!empty($GLOBALS['nuPreload'])): echo '  ' . $GLOBALS['nuPreload'] . "\n"; endif; ?>
@@ -145,13 +148,13 @@ $bodyClass = [
         <span class="season-dot" data-season-dot style="background:<?= nu_e($nuSeasons[$nuSeason][1]) ?>"></span>
         <span class="season-btn__lbl" data-season-label><?= nu_e($nuSeasons[$nuSeason][0]) ?></span>
       </button>
-      <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_icon('calendar3') ?></a>
+      <a class="icon-btn<?= $nuPage['tab'] === 'calendar' ? ' is-active' : '' ?>" href="<?= nu_e(nu_url('public/calendar.php')) ?>" aria-label="Weather &amp; Service Calendar" title="Weather &amp; Service Calendar"<?= $nuPage['tab'] === 'calendar' ? ' aria-current="page"' : '' ?>><?= nu_lucide('calendar', 18) ?></a>
 <?php if ($nuLogged): ?>
-      <a class="icon-btn" href="<?= nu_e(nu_url('public/inbox.php')) ?>" aria-label="Inbox" title="Inbox"><?= nu_icon('chat-dots') ?></a>
+      <a class="icon-btn" href="<?= nu_e(nu_url('public/inbox.php')) ?>" aria-label="Inbox" title="Inbox"><?= nu_lucide('message-circle', 18) ?></a>
       <?php include __DIR__ . '/notifications_dropdown.php'; ?>
 <?php endif; ?>
       <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle dark mode">
-        <span class="theme-ic-light"><?= nu_icon('moon-stars') ?></span><span class="theme-ic-dark"><?= nu_icon('sun') ?></span>
+        <span class="theme-ic-light"><?= nu_lucide('moon', 18) ?></span><span class="theme-ic-dark"><?= nu_lucide('sun', 18) ?></span>
       </button>
 <?php if ($nuLogged): ?>
       <button type="button" class="account-btn" popovertarget="user-menu"><span class="avatar"><?= nu_e(nu_initials($nuUser ?: 'U')) ?></span><span class="account-btn__label">Account</span></button>

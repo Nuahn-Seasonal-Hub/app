@@ -137,7 +137,19 @@ include_once("../includes/header.php");
     <?php endif; ?>
 
     <div class="chat__log" id="chatLog" aria-live="polite">
-      <p class="text-muted small text-center my-4">Loading messages…</p>
+      <div class="nu-chat-skeleton" aria-label="Loading messages">
+        <div class="nu-chat-skeleton__row">
+          <div class="nu-shimmer" style="width:28px;height:28px;border-radius:999px"></div>
+          <div class="nu-shimmer" style="width:190px;height:36px"></div>
+        </div>
+        <div class="nu-chat-skeleton__row nu-chat-skeleton__row--me">
+          <div class="nu-shimmer" style="width:150px;height:36px"></div>
+        </div>
+        <div class="nu-chat-skeleton__row">
+          <div class="nu-shimmer" style="width:28px;height:28px;border-radius:999px"></div>
+          <div class="nu-shimmer" style="width:220px;height:36px"></div>
+        </div>
+      </div>
     </div>
 
     <div class="quick" id="chatQuick">
@@ -154,7 +166,7 @@ include_once("../includes/header.php");
       <?php endif; ?>
       <label class="sr-only" for="chatInput">Message</label>
       <input id="chatInput" name="content" placeholder="Write a message…" autocomplete="off" required>
-      <button class="btn btn-primary btn-icon" type="submit" aria-label="Send"><?= nu_icon('send') ?></button>
+      <button class="btn btn-primary btn-icon" type="submit" aria-label="Send"><?= nu_lucide('send', 16) ?></button>
     </form>
   </div>
 </main>

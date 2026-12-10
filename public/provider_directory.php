@@ -86,8 +86,13 @@ include_once("../includes/header.php");
   </form>
 
   <?php if (!$providers): ?>
-    <div class="card shadow-sm">
-      <div class="card-body text-center py-5 text-muted">No providers matched your search criteria.</div>
+    <div class="card">
+      <div class="nu-empty-box">
+        <div class="nu-empty-box__ic"><?= nu_lucide('users', 24) ?></div>
+        <div class="fw-semibold mb-1">No providers matched your filters</div>
+        <p class="small text-muted mb-3">Try broadening your location or trade search.</p>
+        <a class="btn btn-outline-secondary btn-sm" href="provider_directory.php">Reset filters</a>
+      </div>
     </div>
   <?php else: ?>
     <div class="row g-3">
@@ -96,24 +101,34 @@ include_once("../includes/header.php");
         $rating   = number_format((float) $p['avg_rating'], 1);
       ?>
         <div class="col-md-6 col-lg-4">
-          <div class="card shadow-sm h-100">
+          <div class="card nu-card-lift h-100">
             <div class="card-body d-flex flex-column">
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <span class="avatar"><?= nu_e($initials) ?></span>
-                <div class="min-w-0">
-                  <div class="fw-semibold text-truncate"><?= nu_e($p['display_name']) ?></div>
-                  <div class="small text-muted text-truncate">
-                    <?= nu_e($p['profession'] ?: 'Seasonal Service Provider') ?>
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                  <span class="avatar"><?= nu_e($initials) ?></span>
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-truncate d-flex align-items-center gap-1">
+                      <span class="text-truncate"><?= nu_e($p['display_name']) ?></span>
+                      <?php if (!empty($p['identity_verified']) || ($p['verification_status'] ?? '') === 'approved'): ?>
+                        <span class="nu-pill nu-pill--ok"><?= nu_lucide('badge-check', 13) ?> Verified</span>
+                      <?php endif; ?>
+                    </div>
+                    <div class="small text-muted text-truncate">
+                      <?= nu_e($p['profession'] ?: 'Seasonal Service Provider') ?>
+                    </div>
                   </div>
                 </div>
+                <div class="text-end nu-tabnums shrink-0">
+                  <div class="small fw-bold" style="color:var(--primary)"><?= nu_lucide('star', 13) ?> <?= nu_e($rating) ?></div>
+                  <div class="small text-muted" style="font-size:11px"><?= (int) $p['review_count'] ?> reviews</div>
+                </div>
               </div>
-              <div class="small text-muted mb-2">
+              <div class="d-flex flex-wrap gap-2 mb-3">
                 <?php if ($p['location_label'] !== ''): ?>
-                  <?= nu_icon('geo-alt') ?> <?= nu_e($p['location_label']) ?> ·
+                  <span class="nu-pill nu-pill--muted"><?= nu_lucide('map-pin', 13) ?> <?= nu_e($p['location_label']) ?></span>
                 <?php endif; ?>
-                ★ <?= nu_e($rating) ?> (<?= (int) $p['review_count'] ?>)
-                <?php if (!empty($p['identity_verified']) || ($p['verification_status'] ?? '') === 'approved'): ?>
-                  <span class="badge bg-success ms-1">Verified</span>
+                <?php if (!empty($p['years_experience'])): ?>
+                  <span class="nu-pill nu-pill--muted"><?= nu_lucide('clock', 13) ?> <?= (int) $p['years_experience'] ?> yrs</span>
                 <?php endif; ?>
               </div>
               <?php if (!empty($p['professional_bio'])): ?>
@@ -123,7 +138,7 @@ include_once("../includes/header.php");
               <?php endif; ?>
               <div class="d-flex gap-2 mt-auto">
                 <a class="btn btn-sm btn-outline-primary flex-grow-1" href="provider_profile.php?id=<?= (int) $p['id'] ?>">View Profile</a>
-                <a class="btn btn-sm btn-primary" href="chat.php?user_id=<?= (int) $p['id'] ?>">Message</a>
+                <a class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" href="chat.php?user_id=<?= (int) $p['id'] ?>"><?= nu_lucide('message-circle', 14) ?> Message</a>
               </div>
             </div>
           </div>

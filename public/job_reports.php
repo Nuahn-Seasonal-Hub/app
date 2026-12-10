@@ -74,8 +74,8 @@ include_once("../includes/header.php");
       <p>Filter jobs, application volume, budgets, and ratings; export to CSV.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-outline-secondary btn-sm" href="analytics_dashboard.php">Analytics</a>
-      <a class="btn btn-primary btn-sm" href="?<?= nu_e(http_build_query(['status' => $statusFilter, 'city' => $cityFilter, 'export' => 'csv'])) ?>">Export CSV</a>
+      <a class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" href="analytics_dashboard.php"><?= nu_lucide('bar-chart-3', 14) ?> Analytics</a>
+      <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="?<?= nu_e(http_build_query(['status' => $statusFilter, 'city' => $cityFilter, 'export' => 'csv'])) ?>"><?= nu_lucide('download', 14) ?> Export CSV</a>
     </div>
   </div>
 
