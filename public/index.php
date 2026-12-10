@@ -35,27 +35,60 @@ $isClient = isRole('client');
 $postUrl = $isClient ? nu_url('public/jobs.php#post') : nu_url('public/register.php?next=' . rawurlencode('public/jobs.php#post'));
 ?>
 
-<section class="lhero">
-  <picture class="lhero__img">
-    <source media="(max-width: 640px)" type="image/avif" srcset="<?= nu_e($hp('hero-winter-house-m-480.avif') . ' 480w, ' . $hp('hero-winter-house-m-800.avif') . ' 800w') ?>" sizes="100vw">
-    <source media="(max-width: 640px)" type="image/webp" srcset="<?= nu_e($hp('hero-winter-house-m-480.webp') . ' 480w, ' . $hp('hero-winter-house-m-800.webp') . ' 800w') ?>" sizes="100vw">
-    <source type="image/avif" srcset="<?= nu_e($hp('hero-winter-house-768.avif') . ' 768w, ' . $hp('hero-winter-house-1280.avif') . ' 1280w, ' . $hp('hero-winter-house-1920.avif') . ' 1920w') ?>" sizes="100vw">
-    <source type="image/webp" srcset="<?= nu_e($hp('hero-winter-house-768.webp') . ' 768w, ' . $hp('hero-winter-house-1280.webp') . ' 1280w, ' . $hp('hero-winter-house-1920.webp') . ' 1920w') ?>" sizes="100vw">
-    <img src="<?= nu_e($hp('hero-winter-house-1920.jpg')) ?>" alt="Snowy suburban street with two-storey homes after a fresh snowfall" width="1920" height="800" fetchpriority="high" decoding="async">
-  </picture>
-  <div class="wrap lhero__in">
-    <h1 class="lhero__title enter">Every season.<br>Trusted local pros.<br><em>One hub.</em></h1>
-    <p class="lhero__lead enter" style="--i:1">A trusted marketplace connecting homeowners with vetted local independent pros.<br>Winter snow removal and mobile mechanics launch first, end of November 2026.</p>
-    <form class="addr enter" style="--i:2" action="#services" method="get" role="search">
-      <label class="addr__field">
-        <?= nu_icon('geo-alt-fill') ?>
-        <span class="sr-only">Service address</span>
-        <input type="text" name="address" value="<?= nu_e($addr) ?>" placeholder="Enter your service address" autocomplete="street-address">
-      </label>
-      <button class="btn btn-primary btn-lg" type="submit"><?= nu_icon('search') ?> Find services</button>
-    </form>
-  </div>
-</section>
+<div class="wrap lhero-shell">
+  <section class="lhero lhero--sculpted">
+    <picture class="lhero__img">
+      <source media="(max-width: 640px)" type="image/avif" srcset="<?= nu_e($hp('hero-winter-house-m-480.avif') . ' 480w, ' . $hp('hero-winter-house-m-800.avif') . ' 800w') ?>" sizes="100vw">
+      <source media="(max-width: 640px)" type="image/webp" srcset="<?= nu_e($hp('hero-winter-house-m-480.webp') . ' 480w, ' . $hp('hero-winter-house-m-800.webp') . ' 800w') ?>" sizes="100vw">
+      <source type="image/avif" srcset="<?= nu_e($hp('hero-winter-house-768.avif') . ' 768w, ' . $hp('hero-winter-house-1280.avif') . ' 1280w, ' . $hp('hero-winter-house-1920.avif') . ' 1920w') ?>" sizes="100vw">
+      <source type="image/webp" srcset="<?= nu_e($hp('hero-winter-house-768.webp') . ' 768w, ' . $hp('hero-winter-house-1280.webp') . ' 1280w, ' . $hp('hero-winter-house-1920.webp') . ' 1920w') ?>" sizes="100vw">
+      <img src="<?= nu_e($hp('hero-winter-house-1920.jpg')) ?>" alt="Snowy suburban street with two-storey homes after a fresh snowfall" width="1920" height="800" fetchpriority="high" decoding="async">
+    </picture>
+    <div class="lhero__grid">
+      <div class="lhero__copy">
+        <div class="lhero__eyebrow enter">EVERY SEASON &middot; ONE TRUSTED HUB</div>
+        <h1 class="lhero__title enter">Every season.<br>Trusted local pros.<br><em>One hub.</em></h1>
+        <p class="lhero__lead enter" style="--i:1">A trusted marketplace connecting homeowners with vetted local independent pros.<br>Winter snow removal and mobile mechanics launch first, end of November 2026.</p>
+        <div class="lhero__actions enter" style="--i:2">
+          <a class="nu-cta-pill" href="#services">
+            <span>Explore Services</span>
+            <span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span>
+          </a>
+          <a class="nu-glass-pill" href="<?= nu_e(nu_url('public/calendar.php')) ?>">
+            <span class="nu-glass-pill__dot"></span>
+            <span>Live Weather Sync</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="lhero__spot enter" style="--i:2">
+        <a class="nu-spot-card" href="<?= nu_e(nu_url('public/calendar.php')) ?>">
+          <div class="nu-spot-card__top">
+            <div>
+              <span class="nu-pill">Live Weather</span>
+              <div class="nu-spot-card__title"><?= nu_e($weather['city'] ?? 'Edmonton, AB') ?></div>
+              <div class="nu-spot-card__sub"><?= nu_lucide('cloud-sun', 14) ?> <?= isset($weather['temp']) ? nu_e($weather['temp'] . '°C · ' . ($weather['label'] ?? 'Forecast ready')) : 'Seasonal forecast ready' ?></div>
+            </div>
+            <span class="nu-spot-card__go" aria-hidden="true"><?= nu_lucide('arrow-right', 15) ?></span>
+          </div>
+          <div class="nu-spot-card__foot">
+            <span>Snow Removal &amp; Mechanics</span>
+            <span class="nu-spot-card__rate"><?= nu_lucide('badge-check', 14) ?> Vetted Pros</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <form class="addr addr--float enter" style="--i:3" action="#services" method="get" role="search">
+    <label class="addr__field">
+      <?= nu_lucide('map-pin', 17) ?>
+      <span class="sr-only">Service address</span>
+      <input type="text" name="address" value="<?= nu_e($addr) ?>" placeholder="Enter your service address (e.g. Edmonton, AB)" autocomplete="street-address">
+    </label>
+    <button class="btn btn-primary btn-lg" type="submit"><?= nu_lucide('search', 16) ?> Find services</button>
+  </form>
+</div>
 
 <main class="wrap lmain" id="services">
   <section aria-labelledby="svc-h">
