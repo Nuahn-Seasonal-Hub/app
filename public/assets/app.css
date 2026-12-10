@@ -5387,11 +5387,11 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
   margin: 0 !important;
   border-radius: 28px !important;
   overflow: hidden;
-  height: 330px !important;
-  min-height: 330px !important;
+  height: 360px !important;
+  min-height: 360px !important;
   display: flex;
-  align-items: flex-end;
-  padding-top: 96px;
+  align-items: flex-start;
+  padding-top: 108px;
 }
 .has-framed-hero .sv-hero__img,
 .has-framed-hero .sv-hero__img picture,
@@ -5410,24 +5410,65 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
   inset: 0;
   background:
     linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.18) 38%, rgba(255,255,255,0) 65%),
-    linear-gradient(90deg, rgba(248,250,252,.96) 0%, rgba(248,250,252,.88) 38%, rgba(248,250,252,.35) 62%, rgba(248,250,252,0) 82%) !important;
+    linear-gradient(90deg, rgba(248,250,252,.96) 0%, rgba(248,250,252,.88) 42%, rgba(248,250,252,.35) 68%, rgba(248,250,252,0) 85%) !important;
   pointer-events: none;
 }
 [data-theme="dark"] .has-framed-hero .sv-hero::after {
   background:
     linear-gradient(180deg, rgba(11,15,24,.78) 0%, rgba(11,15,24,.28) 40%, rgba(11,15,24,0) 68%),
-    linear-gradient(90deg, rgba(11,15,24,.94) 0%, rgba(11,15,24,.84) 40%, rgba(11,15,24,.36) 64%, rgba(11,15,24,0) 84%) !important;
+    linear-gradient(90deg, rgba(11,15,24,.94) 0%, rgba(11,15,24,.84) 44%, rgba(11,15,24,.36) 68%, rgba(11,15,24,0) 86%) !important;
 }
 .has-framed-hero .sv-hero__in {
   position: relative;
   z-index: 2;
-  padding: 10px clamp(24px, 3.8vw, 48px) clamp(24px, 3vw, 34px) !important;
+  padding: 6px clamp(24px, 3.8vw, 48px) 24px !important;
   margin-top: 0 !important;
-  max-width: 620px;
+  max-width: 820px;
+  width: 100%;
+}
+.has-framed-hero .sv-hero__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.has-framed-hero .sv-hero__meta .sv-eyebrow {
+  margin: 0;
 }
 .has-framed-hero .sv-hero h1 {
-  font-size: clamp(1.75rem, 2.8vw, 2.5rem) !important;
+  font-size: clamp(1.75rem, 2.7vw, 2.4rem) !important;
   margin-bottom: 6px;
+  max-width: 580px;
+}
+.has-framed-hero .sv-lead {
+  max-width: 560px;
+}
+.has-framed-hero .sv-perks {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 22px;
+  margin: 16px 0 0;
+}
+.has-framed-hero .sv-perks li {
+  max-width: none;
+  white-space: nowrap;
+  gap: 7px;
+  font-size: 0.82rem;
+}
+.has-framed-hero .sv-perks .ic {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 860px) {
+  .has-framed-hero .sv-perks {
+    flex-wrap: wrap;
+    gap: 10px 18px;
+  }
+  .has-framed-hero .sv-perks li {
+    white-space: normal;
+  }
 }
 .has-framed-hero .sv-hero__badge {
   top: auto !important;

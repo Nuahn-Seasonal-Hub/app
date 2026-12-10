@@ -54,11 +54,15 @@ include_once("../includes/header.php");
     <section class="sv-hero">
       <?= nu_photo($sv['hero'], $sv['alt'], ['widths' => [640, 1024, 1600], 'sizes' => '(max-width: 900px) 100vw, 1200px', 'ratio' => 16 / 6, 'eager' => true, 'class' => 'sv-hero__img']) ?>
       <div class="sv-hero__in">
+<?php if ($locked || !empty($sv['eyebrow'])): ?>
+        <div class="sv-hero__meta">
 <?php if ($locked): ?>
-        <p class="sv-soon"><?= nu_soon_chip() ?></p>
+          <?= nu_soon_chip() ?>
 <?php endif; ?>
 <?php if (!empty($sv['eyebrow'])): ?>
-        <p class="sv-eyebrow"><?= !empty($sv['eyebrow_icon']) ? nu_icon($sv['eyebrow_icon']) : '' ?><?= nu_e($sv['eyebrow']) ?></p>
+          <span class="sv-eyebrow"><?= !empty($sv['eyebrow_icon']) ? nu_icon($sv['eyebrow_icon']) : '' ?><?= nu_e($sv['eyebrow']) ?></span>
+<?php endif; ?>
+        </div>
 <?php endif; ?>
         <h1><?= nu_e($sv['headline']) ?></h1>
         <p class="sv-lead"><?= nu_e($sv['lead']) ?></p>
