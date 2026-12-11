@@ -6397,11 +6397,101 @@ body:has(.auth) .app-main {
   opacity: .85;
 }
 
+/* Breathable, Un-Compacted Rhythm for Login & Single-Step Auth Forms (still fits 1 viewport) */
+.auth:not(:has(.ob-stepper)) .auth-card__head {
+  margin-bottom: clamp(18px, 2.6vh, 26px) !important;
+}
+.auth:not(:has(.ob-stepper)) .auth-card__head h1 {
+  font-size: clamp(1.55rem, 2.3vw, 1.85rem) !important;
+  margin: 0 0 6px !important;
+}
+.auth:not(:has(.ob-stepper)) .auth-card__head p {
+  font-size: 14px !important;
+  line-height: 1.48 !important;
+}
+.auth:not(:has(.ob-stepper)) .ob-mode-tabs {
+  padding: 4px !important;
+  gap: 4px !important;
+  margin-bottom: clamp(18px, 2.5vh, 24px) !important;
+}
+.auth:not(:has(.ob-stepper)) .ob-mode-tab {
+  padding: 9px 10px !important;
+  font-size: 13px !important;
+  gap: 6px !important;
+}
+.auth:not(:has(.ob-stepper)) .field,
+.auth:not(:has(.ob-stepper)) .ob-fieldset {
+  margin-bottom: clamp(14px, 2.1vh, 20px) !important;
+}
+.auth:not(:has(.ob-stepper)) .label {
+  font-size: 13.5px !important;
+  margin-bottom: 7px !important;
+}
+.auth:not(:has(.ob-stepper)) .pw-head-row {
+  margin-bottom: 7px;
+}
+.auth:not(:has(.ob-stepper)) .pw-forgot-link {
+  font-size: 12.5px;
+}
+.auth:not(:has(.ob-stepper)) .roles {
+  gap: 10px !important;
+}
+.auth:not(:has(.ob-stepper)) .role-opt span {
+  min-height: clamp(44px, 5.8vh, 48px) !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
+  font-size: 13.5px !important;
+  gap: 8px !important;
+}
+.auth:not(:has(.ob-stepper)) .input,
+.auth:not(:has(.ob-stepper)) .input-icon .input {
+  height: clamp(44px, 6vh, 48px) !important;
+  min-height: 44px !important;
+  border-radius: 14px !important;
+  font-size: 14.5px !important;
+}
+.auth:not(:has(.ob-stepper)) .input-icon .input {
+  padding-left: 42px !important;
+}
+.auth:not(:has(.ob-stepper)) .input-icon > .nu-lucide,
+.auth:not(:has(.ob-stepper)) .input-icon > .ic {
+  left: 14px;
+}
+.auth:not(:has(.ob-stepper)) .input-icon.has-reveal .input {
+  padding-right: 44px !important;
+}
+.auth:not(:has(.ob-stepper)) .input-icon > .reveal-btn {
+  width: 38px;
+  height: 38px;
+  right: 5px;
+}
+.auth:not(:has(.ob-stepper)) .nu-auth-submit {
+  height: clamp(48px, 6.4vh, 54px) !important;
+  margin-top: clamp(8px, 1.4vh, 14px) !important;
+  padding: 0 8px 0 22px !important;
+  font-size: 15px !important;
+}
+.auth:not(:has(.ob-stepper)) .nu-auth-submit .nu-cta-pill__ic {
+  width: 34px !important;
+  height: 34px !important;
+}
+.auth:not(:has(.ob-stepper)) .nu-auth-foot {
+  margin-top: clamp(18px, 2.6vh, 26px) !important;
+  padding-top: clamp(14px, 2vh, 20px) !important;
+  gap: 8px !important;
+}
+.auth:not(:has(.ob-stepper)) .nu-auth-foot .auth-alt {
+  font-size: 13.5px !important;
+}
+.auth:not(:has(.ob-stepper)) .nu-rc-note {
+  font-size: 12px;
+}
+
 /* Mobile & Portrait Tablet Single-Viewport Auth Layout */
 @media (max-width: 860px) {
   .is-auth-screen .app-main,
   body:has(.auth) .app-main {
-    padding: 12px 14px !important;
+    padding: clamp(14px, 2.6vh, 24px) 18px !important;
   }
   .auth {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -6412,6 +6502,24 @@ body:has(.auth) .app-main {
     padding: 0 !important;
     gap: 12px !important;
     border-radius: 0 !important;
+  }
+  .auth:not(:has(.ob-stepper)) {
+    gap: clamp(18px, 3vh, 26px) !important;
+  }
+  .auth:not(:has(.ob-stepper)) .auth__aside {
+    padding: 0 6px 2px !important;
+  }
+  .auth:not(:has(.ob-stepper)) .auth-card {
+    padding: 0 6px !important;
+  }
+  .auth:not(:has(.ob-stepper)) .ob-mode-tab {
+    font-size: 12.5px !important;
+    padding: 8px 6px !important;
+    gap: 5px !important;
+  }
+  .auth:not(:has(.ob-stepper)) .ob-mode-tab .nu-lucide {
+    width: 14px;
+    height: 14px;
   }
   .auth__aside,
   .auth:has(.ob-stepper) .auth__aside,
