@@ -12,6 +12,7 @@ config/preview.local.php
 # Payment-provider keys (never commit; see docs/BOOKING-BACKEND.md). Env vars work too.
 config/payments.local.php
 config/marketplace.local.php
+config/recaptcha.local.php
 
 # SSL certificates
 ssl/

@@ -688,9 +688,18 @@ function nu_soon_chip($label = 'Coming soon') {
  * Sir Paul: POST /api/notify {email, postal_code, service} when the endpoint exists (docs/UI-DATA-HOOKUP.md).
  */
 function nu_soon_panel($slug, $sv) {
-    $done = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['notify_email'])
-        && filter_var(trim((string) $_POST['notify_email']), FILTER_VALIDATE_EMAIL);
-    $bad = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['notify_email']) && !$done;
+    $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['notify_email']);
+    $rcOk = true;
+    $rcErr = '';
+    if ($isPost && function_exists('nu_recaptcha_verify')) {
+        $rc = nu_recaptcha_verify('notify_launch');
+        $rcOk = !empty($rc['ok']);
+        $rcErr = (string) ($rc['error'] ?? '');
+    }
+    $validEmail = $isPost && filter_var(trim((string) $_POST['notify_email']), FILTER_VALIDATE_EMAIL);
+    $done = $isPost && $validEmail && $rcOk;
+    $bad = $isPost && !$done;
+    $errMsg = !$rcOk && $rcErr !== '' ? $rcErr : 'Please enter a valid email address.';
     $expect = [
         ['shield-check', 'Vetted local independent pros', 'Every pro on Nuahn is reviewed before they can take jobs in your area.'],
         ['cash-coin', 'Clear price before you confirm', 'See the price and the arrival window first. Nothing is charged until you confirm.'],
@@ -714,11 +723,12 @@ function nu_soon_panel($slug, $sv) {
       <h2 class="soonp__h">Notify me when it launches</h2>
       <p class="soonp__lead">Leave your email and we will tell you the day <?= nu_e($sv['name']) ?> opens in your area.</p>
       <form class="soonp-form" method="post" action="#notify" id="notify" novalidate data-notify<?= $done ? ' hidden' : '' ?>>
+        <?= function_exists('nu_recaptcha_field') ? nu_recaptcha_field('notify_launch') : '' ?>
         <label class="label" for="soonp-email">Email address</label>
         <input class="input" id="soonp-email" name="notify_email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
         <label class="label" for="soonp-zip">Postal code <span class="muted">(optional)</span></label>
         <input class="input" id="soonp-zip" name="notify_postal" type="text" autocomplete="postal-code" placeholder="T5J 0N3" maxlength="7">
-        <p class="soonp-err" role="alert" data-err<?= $bad ? '' : ' hidden' ?>>Please enter a valid email address.</p>
+        <p class="soonp-err" role="alert" data-err<?= $bad ? '' : ' hidden' ?>><?= nu_e($errMsg) ?></p>
         <button class="btn btn-primary btn-lg btn-block" type="submit"><?= nu_icon('bell') ?> Notify me when it launches</button>
         <p class="soonp__fine">We only use this to tell you about the launch. <?= nu_sample_tag('Preview only, nothing is stored') ?></p>
       </form>

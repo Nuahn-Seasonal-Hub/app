@@ -12,6 +12,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         header("Location: " . $errBase . "?error=invalid");
         exit;
     }
+    $rc = nu_recaptcha_verify('login');
+    if (empty($rc['ok'])) {
+        flashError($rc['error'] ?: 'Security verification failed. Please try again.');
+        header("Location: " . $errBase . "?error=invalid");
+        exit;
+    }
     $email    = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
     $password = (string) ($_POST['password'] ?? '');
     $role     = $_POST['role'] ?? null;

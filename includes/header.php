@@ -112,6 +112,10 @@ $bodyClass = [
   <script src="<?= nu_asset('public/assets/vendor/chart.umd.js') ?>" defer></script>
 <?php endif; ?>
   <script src="<?= nu_asset('public/assets/app.js') ?>" defer></script>
+<?php if (function_exists('nu_recaptcha_enabled') && nu_recaptcha_enabled()): ?>
+  <meta name="recaptcha-site-key" content="<?= nu_e(nu_recaptcha_site_key()) ?>">
+  <script src="https://www.google.com/recaptcha/api.js?render=<?= rawurlencode(nu_recaptcha_site_key()) ?>" async defer></script>
+<?php endif; ?>
   <script type="speculationrules">
   {"prefetch":[{"where":{"and":[{"href_matches":"<?= nu_base() ?>/*"},{"not":{"href_matches":"*logout*"}},{"not":{"href_matches":"<?= nu_base() ?>/actions/*"}},{"not":{"selector_matches":"[data-no-prefetch]"}}]},"eagerness":"moderate"}]}
   </script>

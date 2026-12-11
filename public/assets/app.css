@@ -5634,3 +5634,10 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
   height: 18px !important;
   flex-shrink: 0;
 }
+
+/* Keep Google reCAPTCHA v3 badge clear of the mobile bottom tab bar */
+@media (max-width: 860px) {
+  .grecaptcha-badge {
+    bottom: calc(var(--tab-h, 64px) + var(--safe-b, 0px) + 12px) !important;
+  }
+}

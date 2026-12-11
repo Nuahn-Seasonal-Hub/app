@@ -22,6 +22,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $submittedEmail = trim((string) ($_POST['email'] ?? ''));
         try {
             ob_bot_guard_verify(1);
+            nu_recaptcha_require('forgot_password');
             if (!ob_rate_limit_check('pwreset_ip_1h:' . ob_client_ip(), 5, 3600)) {
                 throw new MkError('Too many password reset requests from this network. Please try again later.');
             }
@@ -80,6 +81,7 @@ include_once __DIR__ . '/../includes/header.php';
         <form method="POST" action="forgot_password.php<?= $isStaffPortal ? '?portal=admin' : '' ?>" class="auth-form">
           <?= nu_csrf_field() ?>
           <?= ob_bot_guard_fields() ?>
+          <?= nu_recaptcha_field('forgot_password') ?>
           <?php if ($isStaffPortal): ?><input type="hidden" name="portal" value="admin"><?php endif; ?>
 
           <label class="field" for="fp-email">

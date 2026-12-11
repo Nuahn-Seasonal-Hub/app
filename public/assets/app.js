@@ -554,4 +554,46 @@
   });
   window.addEventListener('resize', positionNuMenu, { passive: true });
   window.addEventListener('scroll', positionNuMenu, { passive: true });
+
+  /* Google reCAPTCHA v3 auto-execution on protected forms */
+  var rcMeta = d.querySelector('meta[name="recaptcha-site-key"]');
+  var rcSiteKey = rcMeta ? (rcMeta.getAttribute('content') || '').trim() : '';
+  window.nuRecaptchaToken = function (action) {
+    return new Promise(function (resolve) {
+      if (!rcSiteKey || typeof window.grecaptcha === 'undefined') { resolve(''); return; }
+      try {
+        window.grecaptcha.ready(function () {
+          window.grecaptcha.execute(rcSiteKey, { action: action || 'submit' })
+            .then(function (tok) { resolve(tok || ''); })
+            .catch(function () { resolve(''); });
+        });
+      } catch (_) { resolve(''); }
+    });
+  };
+  if (rcSiteKey) {
+    d.addEventListener('submit', function (ev) {
+      if (ev.defaultPrevented) return;
+      var form = ev.target;
+      if (!form || form.tagName !== 'FORM') return;
+      var tokInput = form.querySelector('input[name="g-recaptcha-response"]');
+      if (!tokInput) return;
+      if (form.dataset.nuRcReady === '1') {
+        delete form.dataset.nuRcReady;
+        return;
+      }
+      ev.preventDefault();
+      var submitter = ev.submitter || null;
+      var actInput = form.querySelector('input[name="recaptcha_action"]');
+      var action = (actInput && actInput.value) ? actInput.value : 'submit';
+      window.nuRecaptchaToken(action).then(function (tok) {
+        tokInput.value = tok;
+        form.dataset.nuRcReady = '1';
+        if (submitter && form.requestSubmit) {
+          form.requestSubmit(submitter);
+        } else {
+          HTMLFormElement.prototype.submit.call(form);
+        }
+      });
+    });
+  }
 })();

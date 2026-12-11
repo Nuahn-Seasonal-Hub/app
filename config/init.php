@@ -17,6 +17,9 @@ require_once __DIR__ . "/../includes/auth.php";
 // Load flash message helpers (optional, if you created flash_helpers.php)
 require_once __DIR__ . "/../includes/flash_helpers.php";
 
+// Load Google reCAPTCHA v3 helpers
+require_once __DIR__ . "/../includes/recaptcha.php";
+
 
 // Set timeout duration (e.g., 30 minutes)
 define('SESSION_TIMEOUT', 1800); // 1800 seconds = 30 minutes

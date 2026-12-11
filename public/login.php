@@ -53,6 +53,7 @@ include_once("../includes/header.php");
       <!-- Passwordless Email Code Login -->
       <form method="POST" action="../actions/onboarding.php" class="auth-form" id="emailOtpLoginForm">
         <?= nu_csrf_field() ?>
+        <?= nu_recaptcha_field('login_otp') ?>
         <input type="hidden" name="do" value="email_otp_login">
         <input type="hidden" name="back" value="public/login.php?mode=otp<?= $next !== '' ? '&next=' . rawurlencode($next) : '' ?>">
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
@@ -77,6 +78,7 @@ include_once("../includes/header.php");
       <!-- Passwordless Text Code Login -->
       <form method="POST" action="../actions/onboarding.php" class="auth-form" id="otpLoginForm">
         <?= nu_csrf_field() ?>
+        <?= nu_recaptcha_field('login_otp') ?>
         <input type="hidden" name="do" value="otp_login">
         <input type="hidden" name="back" value="public/login.php?mode=sms_otp<?= $next !== '' ? '&next=' . rawurlencode($next) : '' ?>">
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
@@ -104,6 +106,7 @@ include_once("../includes/header.php");
       <!-- Email & Password Login Form (Client & Provider only; Staff uses /admin) -->
       <form method="POST" action="../actions/login_action.php" class="auth-form">
         <?= nu_csrf_field() ?>
+        <?= nu_recaptcha_field('login') ?>
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
         <fieldset class="field" style="border:0;padding:0;margin:0 0 var(--s5)">
           <legend class="label">I’m signing in as</legend>

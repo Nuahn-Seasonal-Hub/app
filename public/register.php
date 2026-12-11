@@ -82,6 +82,7 @@ include "../includes/header.php";
         <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="auth-form" id="clientRegisterForm" novalidate>
           <?= nu_csrf_field() ?>
           <?= ob_bot_guard_fields() ?>
+          <?= nu_recaptcha_field('register_client') ?>
           <input type="hidden" name="do" value="client_signup">
           <input type="hidden" name="signup_mode" id="c-signup-mode" value="<?= nu_e($mode) ?>">
           <input type="hidden" name="skip_phone" id="c-skip-phone" value="0">

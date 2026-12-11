@@ -51,6 +51,7 @@ try {
 
         // ---------- 2. Passwordless SMS OTP Login ----------
         case 'otp_login': {
+            nu_recaptcha_require('login_otp');
             $phone = ob_phone_normalize($_POST['phone_code'] ?? '+1', $_POST['phone'] ?? '');
             $code  = (string) ($_POST['otp'] ?? '');
             ob_otp_verify($phone, $code, 'login');
@@ -111,6 +112,7 @@ try {
 
         // ---------- 2c. Passwordless Email OTP Login ----------
         case 'email_otp_login': {
+            nu_recaptcha_require('login_otp');
             $email = strtolower(trim((string) filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL)));
             $code  = (string) ($_POST['otp'] ?? '');
             ob_email_otp_verify($email, $code, 'login');
@@ -157,6 +159,7 @@ try {
         // ---------- 3. Provider Onboarding Step 1 (Account + Trade + City + Phone OTP) ----------
         case 'provider_step1': {
             ob_bot_guard_verify(2);
+            nu_recaptcha_require('register_provider');
             if (!ob_rate_limit_check('signup_ip_1h:' . ob_client_ip(), 3, 3600)) {
                 throw new MkError('Too many signup attempts from this network. Please try again later.');
             }
@@ -343,6 +346,7 @@ try {
         // ---------- 7b. Client 3-Step Signup (Email + Password, Email OTP, OR SMS OTP) ----------
         case 'client_signup': {
             ob_bot_guard_verify(2);
+            nu_recaptcha_require('register_client');
             if (!ob_rate_limit_check('signup_ip_1h:' . ob_client_ip(), 3, 3600)) {
                 throw new MkError('Too many signup attempts from this network. Please try again later.');
             }

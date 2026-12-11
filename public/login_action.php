@@ -3,6 +3,12 @@
 require_once("../config/init.php");
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $rc = nu_recaptcha_verify('login');
+    if (empty($rc['ok'])) {
+        flashError($rc['error'] ?: 'Security verification failed. Please try again.');
+        header("Location: login.php?error=invalid");
+        exit;
+    }
     $email    = trim($_POST['email']);
     $password = $_POST['password'];
 
