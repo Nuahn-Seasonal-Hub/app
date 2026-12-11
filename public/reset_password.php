@@ -75,7 +75,7 @@ include_once __DIR__ . '/../includes/header.php';
 
           <div class="field">
             <?php nu_password_field('password', 'rp-password', 'New password', 'new-password', 'aria-describedby="rp-reqs" autofocus'); ?>
-            <div class="meter" aria-hidden="true" style="margin-top:-10px"><span id="rp-strength"></span></div>
+            <div class="meter" aria-hidden="true"><span id="rp-strength"></span></div>
             <ul class="reqs" id="rp-reqs">
               <li id="rp-len">8+ characters</li>
               <li id="rp-up">Uppercase</li>
@@ -86,7 +86,7 @@ include_once __DIR__ . '/../includes/header.php';
           </div>
 
           <?php nu_password_field('confirm_password', 'rp-confirm', 'Confirm new password', 'new-password'); ?>
-          <p id="rp-match" class="hint" style="margin-top:-12px;min-height:1.2em"></p>
+          <p id="rp-match" class="hint"></p>
 
           <button type="submit" class="btn btn-primary btn-lg btn-block">Save new password <?= nu_icon('arrow-right') ?></button>
         </form>

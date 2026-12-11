@@ -47,7 +47,7 @@ include "../includes/header.php";
       <?php endif; ?>
 
       <!-- Role switcher: 3-step Client Signup Wizard vs 3-step Provider Onboarding Wizard -->
-      <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
+      <fieldset class="field ob-fieldset">
         <legend class="label">I want to</legend>
         <div class="roles">
           <label class="role-opt"><input type="radio" name="reg_mode" value="client" checked><span><?= nu_lucide('briefcase', 15) ?> Hire help</span></label>
@@ -99,30 +99,41 @@ include "../includes/header.php";
               <button type="button" class="ob-mode-tab<?= $mode === 'otp' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'otp' ? 'true' : 'false' ?>" data-cmode="otp"><?= nu_lucide('smartphone', 14) ?> <span>Text code</span></button>
             </div>
 
-            <label class="field" for="c-name">
-              <span class="label">Full name *</span>
-              <span class="input-icon"><?= nu_lucide('user', 16) ?><input type="text" class="input" id="c-name" name="name" placeholder="Jane Doe" autocomplete="name" required></span>
-            </label>
-
-            <!-- Email OTP passwordless mode fields -->
-            <div id="cEmailOtpFields"<?= $mode === 'email_otp' ? '' : ' hidden' ?>>
-              <label class="field" for="c-email-otp-in">
-                <span class="label">Email address *</span>
-                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email-otp-in" placeholder="you@example.com" autocomplete="email"></span>
+            <div class="ob-grid-2">
+              <label class="field" for="c-name">
+                <span class="label">Full name *</span>
+                <span class="input-icon"><?= nu_lucide('user', 16) ?><input type="text" class="input" id="c-name" name="name" placeholder="Jane Doe" autocomplete="name" required></span>
               </label>
-              <p class="hint" style="margin-top:-8px;margin-bottom:var(--s3)">We’ll send a customized 6-digit email verification code on Step 3 — no password needed.</p>
-            </div>
 
-            <!-- Email mode fields -->
-            <div id="cEmailFields"<?= $mode === 'otp' ? ' hidden' : '' ?>>
-              <label class="field" for="c-email">
+              <label class="field" for="c-email" id="cEmailAddrWrap"<?= $mode === 'email' ? '' : ' hidden' ?>>
                 <span class="label">Email address *</span>
                 <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email" name="email" placeholder="you@example.com" autocomplete="email"></span>
               </label>
 
-              <div class="field">
+              <label class="field" for="c-email-otp-in" id="cEmailOtpAddrWrap"<?= $mode === 'email_otp' ? '' : ' hidden' ?>>
+                <span class="label">Email address *</span>
+                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email-otp-in" placeholder="you@example.com" autocomplete="email"></span>
+              </label>
+
+              <label class="field" for="c-email-opt" id="cEmailOptWrap"<?= $mode === 'otp' ? '' : ' hidden' ?>>
+                <span class="label">Email <small class="ob-sub-inline">(optional)</small></span>
+                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email-opt" placeholder="you@example.com" autocomplete="email"></span>
+              </label>
+            </div>
+
+            <!-- Email OTP passwordless mode hint -->
+            <div id="cEmailOtpFields"<?= $mode === 'email_otp' ? '' : ' hidden' ?>>
+              <p class="hint" style="margin-bottom:8px">We’ll send a 6-digit email verification code on Step 3 — no password needed.</p>
+            </div>
+
+            <!-- Email & Password mode fields -->
+            <div id="cEmailFields"<?= $mode === 'email' ? '' : ' hidden' ?>>
+              <div class="ob-grid-2">
                 <?php nu_password_field('password', 'password', 'Password *', 'new-password', 'aria-describedby="pw-reqs"'); ?>
-                <div class="meter" aria-hidden="true" style="margin-top:-10px"><span id="password-strength"></span></div>
+                <?php nu_password_field('confirm_password', 'confirm_password', 'Confirm password *', 'new-password'); ?>
+              </div>
+              <div class="field" style="margin-top:-2px">
+                <div class="meter" aria-hidden="true"><span id="password-strength"></span></div>
                 <ul class="reqs" id="pw-reqs">
                   <li id="req-length">8+ characters</li>
                   <li id="req-upper">Uppercase</li>
@@ -130,14 +141,12 @@ include "../includes/header.php";
                   <li id="req-number">Number</li>
                   <li id="req-symbol">Symbol</li>
                 </ul>
+                <p id="matchMessage" class="hint"></p>
               </div>
-
-              <?php nu_password_field('confirm_password', 'confirm_password', 'Confirm password *', 'new-password'); ?>
-              <p id="matchMessage" class="hint" style="margin-top:-12px;min-height:1.2em"></p>
             </div>
 
             <!-- SMS OTP mode fields -->
-            <div id="cOtpFields"<?= $mode === 'email' ? ' hidden' : '' ?>>
+            <div id="cOtpFields"<?= $mode === 'otp' ? '' : ' hidden' ?>>
               <div class="field">
                 <span class="label">Mobile phone number *</span>
                 <div class="ob-phone-row">
@@ -148,11 +157,6 @@ include "../includes/header.php";
                 </div>
                 <p class="hint">We’ll text you a 6-digit verification code on Step 3 — no password needed.</p>
               </div>
-
-              <label class="field" for="c-email-opt">
-                <span class="label">Email address <small class="ob-sub-inline">(optional — for receipts)</small></span>
-                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email-opt" placeholder="you@example.com" autocomplete="email"></span>
-              </label>
             </div>
 
             <label class="mk-check ob-terms">
@@ -286,10 +290,13 @@ include "../includes/header.php";
   var dots      = Array.from(document.querySelectorAll('#clientStepper li'));
   var modeTabs  = Array.from(form.querySelectorAll('[data-cmode]'));
 
-  var emailFields    = document.getElementById('cEmailFields');
-  var emailOtpFields = document.getElementById('cEmailOtpFields');
-  var otpFields      = document.getElementById('cOtpFields');
-  var optPhoneWrap   = document.getElementById('cOptPhoneWrap');
+  var emailFields       = document.getElementById('cEmailFields');
+  var emailOtpFields    = document.getElementById('cEmailOtpFields');
+  var otpFields         = document.getElementById('cOtpFields');
+  var emailAddrWrap     = document.getElementById('cEmailAddrWrap');
+  var emailOtpAddrWrap  = document.getElementById('cEmailOtpAddrWrap');
+  var emailOptWrap      = document.getElementById('cEmailOptWrap');
+  var optPhoneWrap      = document.getElementById('cOptPhoneWrap');
 
   var nameIn     = document.getElementById('c-name');
   var emailIn    = document.getElementById('c-email');
@@ -337,10 +344,13 @@ include "../includes/header.php";
     var isEmailPw  = m === 'email';
     var isEmailOtp = m === 'email_otp';
     var isSmsOtp   = m === 'otp';
-    emailFields.hidden    = !isEmailPw;
-    emailOtpFields.hidden = !isEmailOtp;
-    otpFields.hidden      = !isSmsOtp;
-    optPhoneWrap.hidden   = isSmsOtp;
+    emailFields.hidden       = !isEmailPw;
+    emailAddrWrap.hidden     = !isEmailPw;
+    emailOtpFields.hidden    = !isEmailOtp;
+    emailOtpAddrWrap.hidden  = !isEmailOtp;
+    otpFields.hidden         = !isSmsOtp;
+    emailOptWrap.hidden      = !isSmsOtp;
+    optPhoneWrap.hidden      = isSmsOtp;
     emailIn.name    = isEmailPw ? 'email' : '';
     emailOtpIn.name = isEmailOtp ? 'email' : '';
     emailOptIn.name = isSmsOtp ? 'email' : '';

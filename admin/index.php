@@ -45,7 +45,7 @@ include_once __DIR__ . '/../includes/header.php';
         <input type="hidden" name="portal" value="admin">
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
 
-        <fieldset class="field" style="border:0;padding:0;margin:0 0 var(--s5)">
+        <fieldset class="field ob-fieldset">
           <legend class="label">Staff role</legend>
           <div class="roles roles--3">
             <label class="role-opt"><input type="radio" name="role" value="manager"<?= $selectedRole === 'manager' ? ' checked' : '' ?> required><span>Manager</span></label>

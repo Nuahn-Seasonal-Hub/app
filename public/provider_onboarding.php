@@ -70,10 +70,22 @@ include_once __DIR__ . '/../includes/header.php';
 
         <!-- SUB-STEP 1: Name, Services & City -->
         <div class="ob-step-pane" data-pane="1">
-          <label class="field" for="p-name">
-            <span class="label">Full legal name *</span>
-            <span class="input-icon"><?= nu_icon('person') ?><input type="text" class="input" id="p-name" name="name" placeholder="Must match your Government ID" autocomplete="name" required></span>
-          </label>
+          <div class="ob-grid-2">
+            <label class="field" for="p-name">
+              <span class="label">Full legal name *</span>
+              <span class="input-icon"><?= nu_icon('person') ?><input type="text" class="input" id="p-name" name="name" placeholder="Matches Government ID" autocomplete="name" required></span>
+            </label>
+
+            <label class="field" for="p-city">
+              <span class="label">Primary city *</span>
+              <span class="input-icon"><?= nu_icon('geo-alt') ?><input type="text" class="input" id="p-city" name="primary_city" list="nu-ca-cities" placeholder="e.g. Edmonton, AB" required></span>
+              <datalist id="nu-ca-cities">
+<?php foreach ($cities as $c): ?>
+                <option value="<?= nu_e($c) ?>">
+<?php endforeach; ?>
+              </datalist>
+            </label>
+          </div>
 
           <fieldset class="field ob-fieldset">
             <legend class="label">Services you provide * <small class="ob-sub-inline">(pick at least one)</small></legend>
@@ -90,16 +102,6 @@ include_once __DIR__ . '/../includes/header.php';
 <?php endforeach; ?>
             </div>
           </fieldset>
-
-          <label class="field" for="p-city">
-            <span class="label">Primary city you operate in *</span>
-            <span class="input-icon"><?= nu_icon('geo-alt') ?><input type="text" class="input" id="p-city" name="primary_city" list="nu-ca-cities" placeholder="e.g. Edmonton, AB" required></span>
-            <datalist id="nu-ca-cities">
-<?php foreach ($cities as $c): ?>
-              <option value="<?= nu_e($c) ?>">
-<?php endforeach; ?>
-            </datalist>
-          </label>
 
           <label class="field" for="p-areas">
             <span class="label">Additional service areas <small class="ob-sub-inline">(optional)</small></span>
@@ -120,7 +122,7 @@ include_once __DIR__ . '/../includes/header.php';
 
           <div class="field">
             <?php nu_password_field('password', 'p-password', 'Password *', 'new-password', 'aria-describedby="pw-reqs"'); ?>
-            <div class="meter" aria-hidden="true" style="margin-top:-10px"><span id="password-strength"></span></div>
+            <div class="meter" aria-hidden="true"><span id="password-strength"></span></div>
             <ul class="reqs" id="pw-reqs">
               <li id="req-length">8+ characters</li>
               <li id="req-upper">Uppercase</li>
@@ -210,40 +212,42 @@ include_once __DIR__ . '/../includes/header.php';
           </label>
         </div>
 
-        <label class="field" for="p-bio">
-          <span class="label">About you &amp; your work</span>
-          <textarea class="input" id="p-bio" name="professional_bio" rows="3" maxlength="1500" placeholder="Tell homeowners about your background, reliability, and service standards."><?= nu_e($user['professional_bio'] ?? ($prof['about'] ?? '')) ?></textarea>
-        </label>
+        <div class="ob-grid-2">
+          <label class="field" for="p-bio">
+            <span class="label">About you &amp; your work</span>
+            <textarea class="input" id="p-bio" name="professional_bio" rows="2" maxlength="1500" placeholder="Background, reliability &amp; service standards."><?= nu_e($user['professional_bio'] ?? ($prof['about'] ?? '')) ?></textarea>
+          </label>
 
-        <label class="field" for="p-equip">
-          <span class="label">Equipment &amp; tools</span>
-          <input type="text" class="input" id="p-equip" name="equipment" maxlength="255" value="<?= nu_e($prof['equipment'] ?? '') ?>" placeholder="e.g. Plow truck, walk-behind blower, scan tool, jump pack">
-        </label>
+          <label class="field" for="p-equip">
+            <span class="label">Equipment &amp; tools</span>
+            <textarea class="input" id="p-equip" name="equipment" rows="2" maxlength="255" placeholder="Plow truck, walk-behind blower, scan tool, jump pack"><?= nu_e($prof['equipment'] ?? '') ?></textarea>
+          </label>
+        </div>
 
         <div class="ob-subhead">Social media &amp; business links <small>(optional)</small></div>
 
-        <label class="field" for="s-web">
-          <span class="label">Website URL</span>
-          <input type="url" class="input" id="s-web" name="website_url" value="<?= nu_e($pd['website_url'] ?? '') ?>" placeholder="https://yourbusiness.ca">
-        </label>
         <div class="ob-grid-2">
+          <label class="field" for="s-web">
+            <span class="label">Website URL</span>
+            <input type="url" class="input" id="s-web" name="website_url" value="<?= nu_e($pd['website_url'] ?? '') ?>" placeholder="https://yourbusiness.ca">
+          </label>
           <label class="field" for="s-ig">
             <span class="label">Instagram username</span>
             <input type="text" class="input" id="s-ig" name="instagram_url" value="<?= nu_e(preg_replace('#^https?://(www\.)?instagram\.com/#i', '', (string) ($pd['instagram_url'] ?? ''))) ?>" placeholder="yourhandle">
           </label>
+        </div>
+        <div class="ob-grid-3">
           <label class="field" for="s-fb">
             <span class="label">Facebook URL</span>
-            <input type="url" class="input" id="s-fb" name="facebook_url" value="<?= nu_e($pd['facebook_url'] ?? '') ?>" placeholder="https://facebook.com/yourpage">
+            <input type="url" class="input" id="s-fb" name="facebook_url" value="<?= nu_e($pd['facebook_url'] ?? '') ?>" placeholder="https://facebook.com/...">
           </label>
-        </div>
-        <div class="ob-grid-2">
           <label class="field" for="s-hs">
             <span class="label">HomeStars URL</span>
-            <input type="url" class="input" id="s-hs" name="homestars_url" value="<?= nu_e($pd['homestars_url'] ?? '') ?>" placeholder="https://homestars.com/companies/...">
+            <input type="url" class="input" id="s-hs" name="homestars_url" value="<?= nu_e($pd['homestars_url'] ?? '') ?>" placeholder="https://homestars.com/...">
           </label>
           <label class="field" for="s-tt">
             <span class="label">TikTok URL</span>
-            <input type="url" class="input" id="s-tt" name="tiktok_url" value="<?= nu_e($pd['tiktok_url'] ?? '') ?>" placeholder="https://tiktok.com/@yourhandle">
+            <input type="url" class="input" id="s-tt" name="tiktok_url" value="<?= nu_e($pd['tiktok_url'] ?? '') ?>" placeholder="https://tiktok.com/@...">
           </label>
         </div>
 

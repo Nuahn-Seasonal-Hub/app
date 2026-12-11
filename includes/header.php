@@ -39,10 +39,14 @@ $nuIsTab  = false;
 foreach ($nuNav as $item) { if ($item[0] === $nuPage['tab']) { $nuIsTab = true; } }
 
 $nuAuthRels = [
+    'admin/index.php',
     'public/login.php', 'public/register.php', 'public/provider_onboarding.php',
-    'public/forgot_password.php', 'public/reset_password.php', 'public/auth.php',
+    'public/forgot_password.php', 'public/reset_password.php', 'public/verify_email.php',
+    'public/auth.php',
     'public/register_client.php', 'public/register_provider.php',
+    'public/register_admin.php', 'public/register_manager.php', 'public/register_superadmin.php',
     'public/login_client.php', 'public/login_provider.php',
+    'public/login_admin.php', 'public/login_manager.php', 'public/login_superadmin.php',
 ];
 $bodyClass = [
     'page-' . $nuPage['slug'],

@@ -52,7 +52,7 @@ include_once("../includes/header.php");
         <?= nu_csrf_field() ?>
         <?= nu_recaptcha_field('login') ?>
         <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
-        <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
+        <fieldset class="field ob-fieldset">
           <legend class="label">I’m signing in as</legend>
           <div class="roles">
             <label class="role-opt"><input type="radio" name="role" value="client" checked required><span><?= nu_lucide('briefcase', 15) ?> Client</span></label>
