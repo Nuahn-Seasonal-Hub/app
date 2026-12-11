@@ -5641,3 +5641,465 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
     bottom: calc(var(--tab-h, 64px) + var(--safe-b, 0px) + 12px) !important;
   }
 }
+
+/* ==========================================================================
+   Approved Sculpted Split-Frame Auth & Registration UI (Login + Register)
+   ========================================================================== */
+.is-auth-screen .topnav {
+  display: none !important;
+}
+.is-auth-screen .app-main {
+  padding-top: 12px !important;
+  padding-bottom: 20px !important;
+}
+.auth {
+  max-width: min(1080px, calc(100% - 24px)) !important;
+  margin: 12px auto 8px !important;
+  padding: 18px !important;
+  border-radius: 32px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--sh-md) !important;
+  display: grid !important;
+  grid-template-columns: 1.04fr 1fr !important;
+  gap: 18px !important;
+  min-height: 620px !important;
+  align-items: stretch !important;
+}
+[data-theme="dark"] .auth {
+  background: #141720 !important;
+  border-color: rgba(255, 255, 255, .09) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55) !important;
+}
+@media (max-width: 860px) {
+  .auth {
+    grid-template-columns: 1fr !important;
+    min-height: 0 !important;
+    padding: 14px !important;
+    border-radius: 26px !important;
+  }
+}
+
+/* Left Seasonal Visual Panel */
+.auth__aside {
+  border-radius: 28px !important;
+  padding: clamp(24px, 3.2vw, 34px) !important;
+  background: var(--nu-hero-grad) !important;
+  color: var(--ink) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 24px;
+}
+.auth__aside::after {
+  display: none !important;
+}
+.nu-auth-vtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nu-auth-brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--ink) !important;
+}
+.nu-auth-brand .logo {
+  color: var(--ink) !important;
+}
+[data-theme="dark"] .nu-auth-brand .logo {
+  color: #FFFFFF !important;
+}
+.nu-auth-vacts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.nu-auth-theme {
+  width: 34px !important;
+  height: 34px !important;
+  background: rgba(255, 255, 255, .72) !important;
+  border: 1px solid rgba(255, 255, 255, .65) !important;
+  backdrop-filter: blur(12px);
+}
+[data-theme="dark"] .nu-auth-theme {
+  background: rgba(255, 255, 255, .08) !important;
+  border-color: rgba(255, 255, 255, .14) !important;
+}
+.nu-auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink) !important;
+  text-decoration: none;
+  background: rgba(255, 255, 255, .72);
+  border: 1px solid rgba(255, 255, 255, .65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform .15s var(--ease);
+}
+[data-theme="dark"] .nu-auth-back {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .14);
+  color: #F4F6FB !important;
+}
+.nu-auth-back:hover { transform: translateX(-2px); }
+
+.nu-auth-vcopy {
+  margin: auto 0;
+  padding: 12px 0;
+}
+.nu-auth-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.auth__aside h2 {
+  margin: 0 0 12px !important;
+  font-family: var(--font) !important;
+  font-size: clamp(1.75rem, 3vw, 2.35rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--ink) !important;
+  max-width: 16ch !important;
+}
+.auth__aside p {
+  margin: 0 !important;
+  font-size: 0.92rem !important;
+  line-height: 1.58 !important;
+  color: var(--ink-2) !important;
+  max-width: 38ch !important;
+}
+
+/* Frosted Glass Trust Card inside Left Panel */
+.nu-auth-trust {
+  border-radius: 22px;
+  padding: 18px 20px;
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, .07);
+}
+[data-theme="dark"] .nu-auth-trust {
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .35);
+}
+.nu-auth-trust__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding-bottom: 13px;
+  margin-bottom: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.nu-auth-trust__grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nu-auth-trust__grid strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.nu-auth-trust__grid span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.nu-auth-trust__quote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.nu-auth-trust__av {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Right Sculpted Auth Surface */
+.auth__main {
+  padding: 0 !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+}
+.auth:has(.ob-stepper) .auth__aside,
+.auth:has(.ob-stepper) .auth__main {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.auth:has(.ob-stepper) .auth__aside {
+  padding: clamp(24px, 3.2vw, 34px) !important;
+}
+.auth .auth-card,
+.auth .auth-card--wide {
+  width: 100% !important;
+  max-width: none !important;
+  border-radius: 26px !important;
+  padding: clamp(24px, 3.6vw, 40px) !important;
+  background: #FAF9F6 !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+[data-theme="dark"] .auth .auth-card,
+[data-theme="dark"] .auth .auth-card--wide {
+  background: #1B1E28 !important;
+  border-color: rgba(255, 255, 255, .07) !important;
+}
+.auth-card__head {
+  margin-bottom: 18px !important;
+  text-align: left !important;
+}
+.auth-card__head h1 {
+  margin: 0 0 6px !important;
+  font-size: 1.65rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--ink) !important;
+}
+.auth-card__head p {
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  color: var(--muted) !important;
+}
+
+/* Horizontal Sculpted Stepper inside Register / Provider Onboarding */
+.auth .ob-stepper {
+  position: static !important;
+  transform: none !important;
+  width: 100% !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  flex-direction: row !important;
+  gap: 8px !important;
+  padding: 5px !important;
+  margin: 0 0 18px !important;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  list-style: none;
+  pointer-events: auto !important;
+}
+[data-theme="dark"] .auth .ob-stepper {
+  background: #13161F;
+}
+.auth .ob-stepper li {
+  position: relative !important;
+  width: auto !important;
+  height: 34px !important;
+  padding: 0 10px !important;
+  border-radius: 999px;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+}
+.auth .ob-stepper li::after {
+  display: none !important;
+}
+.auth .ob-stepper li.is-active {
+  background: var(--tint);
+}
+.auth .ob-stepper__dot {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 999px;
+  font-size: 11px !important;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+.auth .ob-stepper__lbl {
+  position: static !important;
+  transform: none !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--muted) !important;
+  text-align: left !important;
+}
+.auth .ob-stepper li.is-active .ob-stepper__lbl,
+.auth .ob-stepper li.is-done .ob-stepper__lbl {
+  color: var(--ink) !important;
+}
+
+/* Segmented Pill Mode Tabs (Password | Email code | Text code) */
+.auth .ob-mode-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  border-radius: 999px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  margin-bottom: 18px !important;
+}
+[data-theme="dark"] .auth .ob-mode-tabs {
+  background: #13161F !important;
+}
+.auth .ob-mode-tab {
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 8px 10px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--muted) !important;
+  background: transparent !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  text-decoration: none !important;
+  transition: all .15s var(--ease);
+}
+.auth .ob-mode-tab.is-active {
+  background: #111318 !important;
+  color: #FFFFFF !important;
+  box-shadow: var(--sh-xs);
+}
+[data-theme="dark"] .auth .ob-mode-tab.is-active {
+  background: #FFFFFF !important;
+  color: #111318 !important;
+}
+
+/* Role Selector Pills */
+.auth .roles {
+  gap: 10px !important;
+}
+.auth .role-opt span {
+  min-height: 44px !important;
+  padding: 9px 14px !important;
+  border-radius: 14px !important;
+  justify-content: center;
+  background: var(--surface) !important;
+  border: 1.5px solid var(--line) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ink-2) !important;
+}
+[data-theme="dark"] .auth .role-opt span {
+  background: #141720 !important;
+}
+.auth .role-opt input:checked + span {
+  border-color: var(--primary) !important;
+  background: var(--tint) !important;
+  color: var(--primary) !important;
+}
+[data-theme="dark"] .auth .role-opt input:checked + span {
+  color: #FFFFFF !important;
+}
+
+/* Sculpted 14px Inputs inside Auth & Registration */
+.auth .input,
+.auth .input-icon .input {
+  height: 46px;
+  border-radius: 14px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--line-2) !important;
+  font-size: 14px !important;
+}
+[data-theme="dark"] .auth .input,
+[data-theme="dark"] .auth .input-icon .input {
+  background: #141720 !important;
+}
+.auth .input-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth .input-icon > .nu-lucide,
+.auth .input-icon > .ic {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 2;
+}
+.auth .input-icon .input {
+  padding-left: 40px !important;
+}
+.auth .input-icon.has-reveal .input {
+  padding-right: 42px !important;
+}
+.auth .pw-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.auth .pw-head-row .label { margin-bottom: 0; }
+.auth .pw-forgot-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.auth .pw-forgot-link:hover { text-decoration: underline; }
+
+/* Obsidian Full-Pill Submit CTA */
+.nu-auth-submit {
+  width: 100%;
+  height: 50px;
+  margin-top: 8px;
+  padding: 0 8px 0 22px !important;
+  justify-content: space-between !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+}
+.nu-auth-submit .nu-cta-pill__ic {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+/* Auth Card Footer + reCAPTCHA v3 Badge Note */
+.nu-auth-foot {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.nu-auth-foot .auth-alt {
+  margin: 0 !important;
+  font-size: 13px;
+}
+.nu-rc-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  opacity: .85;
+}

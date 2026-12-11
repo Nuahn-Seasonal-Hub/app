@@ -38,6 +38,12 @@ $nuUnread = nu_unread_count();
 $nuIsTab  = false;
 foreach ($nuNav as $item) { if ($item[0] === $nuPage['tab']) { $nuIsTab = true; } }
 
+$nuAuthRels = [
+    'public/login.php', 'public/register.php', 'public/provider_onboarding.php',
+    'public/forgot_password.php', 'public/reset_password.php', 'public/auth.php',
+    'public/register_client.php', 'public/register_provider.php',
+    'public/login_client.php', 'public/login_provider.php',
+];
 $bodyClass = [
     'page-' . $nuPage['slug'],
     'role-' . ($nuRole ?: 'guest'),
@@ -48,6 +54,7 @@ $bodyClass = [
     ($nuPage['sub'] || !$nuIsTab) ? 'is-subpage' : '',
     $nuPage['landing'] ? 'page-landing' : '',
     (!empty($GLOBALS['nuFramedHero']) || $nuPage['slug'] === 'service') ? 'has-framed-hero' : '',
+    in_array($nuPage['rel'], $nuAuthRels, true) ? 'is-auth-screen' : '',
     $nuPage['console'] ? 'is-console' : '',
 ];
 ?><!DOCTYPE html>

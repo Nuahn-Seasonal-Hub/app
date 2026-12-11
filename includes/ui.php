@@ -74,6 +74,14 @@ function nu_lucide($name, $size = 16, $class = '') {
         'alert-triangle'     => '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
         'refresh-cw'         => '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
         'chevron-down'       => '<path d="m6 9 6 6 6-6"/>',
+        'chevron-left'       => '<path d="m15 18-6-6 6-6"/>',
+        'lock'               => '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        'mail'               => '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+        'smartphone'         => '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+        'eye'                => '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+        'shield-check'       => '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+        'user'               => '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        'user-check'         => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
     ];
     $d = $paths[$name] ?? $paths['check'];
     $s = (int) $size;
@@ -301,19 +309,34 @@ function nu_nav_items() {
 /** Render a shared auth card header. */
 function nu_auth_head($title, $subtitle, $icon = 'person-circle', $navy = false) {
     echo '<div class="auth-card__head">';
-    echo '<div class="auth-card__mark' . ($navy ? ' auth-card__mark--navy' : '') . '">' . nu_icon($icon) . '</div>';
     echo '<h1>' . nu_e($title) . '</h1><p>' . nu_e($subtitle) . '</p></div>';
 }
 
-/** Left brand panel of the auth layout. */
-function nu_auth_aside($headline = 'Every season. Trusted local pros. One hub.', $copy = 'A trusted marketplace connecting homeowners with vetted local independent pros. Built for Canadian seasons.') {
-    echo '<aside class="auth__aside"><span class="auth__logo">' . nu_logo(40, 'dark') . '</span>';
+/** Left sculpted seasonal visual panel of the auth & registration layout. */
+function nu_auth_aside($headline = 'Welcome Back to Nuahn.', $copy = 'Sign in to manage seasonal bookings, compare quotes from vetted local pros, or accept jobs in your city.') {
+    $season = strtoupper((string) ($GLOBALS['nuSeason'] ?? 'winter'));
+    echo '<aside class="auth__aside">';
+    echo '<div class="nu-auth-vtop">';
+    echo '<a class="nu-auth-brand" href="' . nu_e(nu_url('public/index.php')) . '">' . nu_logo(34) . '</a>';
+    echo '<div class="nu-auth-vacts">';
+    echo '<button type="button" class="icon-btn nu-auth-theme" data-theme-toggle aria-label="Toggle dark mode"><span class="theme-ic-light">' . nu_lucide('moon', 15) . '</span><span class="theme-ic-dark">' . nu_lucide('sun', 15) . '</span></button>';
+    echo '<a class="nu-auth-back" href="' . nu_e(nu_url('public/index.php')) . '">' . nu_lucide('chevron-left', 14) . '<span>Home</span></a>';
+    echo '</div></div>';
+    echo '<div class="nu-auth-vcopy">';
+    echo '<div class="nu-auth-eyebrow">EVERY SEASON &middot; ONE TRUSTED HUB &middot; <span data-season-label>' . nu_e($season) . '</span></div>';
     echo '<h2>' . nu_e($headline) . '</h2><p>' . nu_e($copy) . '</p>';
-    echo '<ul class="auth__list">';
-    echo '<li>' . nu_icon('geo-alt') . 'Location-based job matching</li>';
-    echo '<li>' . nu_icon('shield-check') . 'Verified clients and providers</li>';
-    echo '<li>' . nu_icon('lightning-charge-fill') . 'Apply and hire in a few taps</li>';
-    echo '</ul></aside>';
+    echo '</div>';
+    echo '<div class="nu-auth-trust">';
+    echo '<div class="nu-auth-trust__grid">';
+    echo '<div><strong>100%</strong><span>Escrow Safe</span></div>';
+    echo '<div><strong>250+</strong><span>Vetted Pros</span></div>';
+    echo '<div><strong>4.9 &#9733;</strong><span>Avg Rating</span></div>';
+    echo '</div>';
+    echo '<div class="nu-auth-trust__quote">';
+    echo '<span class="nu-auth-trust__av">JM</span>';
+    echo '<span>&ldquo;Booked snow clearing in 60 seconds and got before &amp; after photos by 7 AM.&rdquo;</span>';
+    echo '</div></div>';
+    echo '</aside>';
 }
 
 /** Hidden CSRF token plus the validated post-login destination (?next=) for the sign-in and register forms. */
@@ -331,16 +354,16 @@ function nu_csrf_field($carryNext = true) {
 function nu_password_field($name, $id, $label, $autocomplete = 'current-password', $extra = '', $forgotHref = '') {
     if ($forgotHref !== '') {
         echo '<div class="field"><div class="pw-head-row"><label class="label" for="' . nu_e($id) . '">' . nu_e($label) . '</label><a class="pw-forgot-link" href="' . nu_e($forgotHref) . '">Forgot password?</a></div>';
-        echo '<span class="input-icon has-reveal">' . nu_icon('lock');
+        echo '<span class="input-icon has-reveal">' . nu_lucide('lock', 16);
         echo '<input type="password" class="input" name="' . nu_e($name) . '" id="' . nu_e($id) . '" autocomplete="' . nu_e($autocomplete) . '" required ' . $extra . '>';
-        echo '<button type="button" class="reveal-btn" data-reveal-for="' . nu_e($id) . '" aria-label="Show password">' . nu_icon('eye') . '</button>';
+        echo '<button type="button" class="reveal-btn" data-reveal-for="' . nu_e($id) . '" aria-label="Show password">' . nu_lucide('eye', 16) . '</button>';
         echo '</span></div>';
         return;
     }
     echo '<label class="field" for="' . nu_e($id) . '"><span class="label">' . nu_e($label) . '</span>';
-    echo '<span class="input-icon has-reveal">' . nu_icon('lock');
+    echo '<span class="input-icon has-reveal">' . nu_lucide('lock', 16);
     echo '<input type="password" class="input" name="' . nu_e($name) . '" id="' . nu_e($id) . '" autocomplete="' . nu_e($autocomplete) . '" required ' . $extra . '>';
-    echo '<button type="button" class="reveal-btn" data-reveal-for="' . nu_e($id) . '" aria-label="Show password">' . nu_icon('eye') . '</button>';
+    echo '<button type="button" class="reveal-btn" data-reveal-for="' . nu_e($id) . '" aria-label="Show password">' . nu_lucide('eye', 16) . '</button>';
     echo '</span></label>';
 }
 

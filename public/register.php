@@ -47,19 +47,19 @@ include "../includes/header.php";
       <?php endif; ?>
 
       <!-- Role switcher: 3-step Client Signup Wizard vs 3-step Provider Onboarding Wizard -->
-      <fieldset class="field" style="border:0;padding:0;margin:0 0 var(--s4)">
+      <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
         <legend class="label">I want to</legend>
         <div class="roles">
-          <label class="role-opt"><input type="radio" name="reg_mode" value="client" checked><span><?= nu_icon('briefcase-fill') ?> Hire help</span></label>
-          <label class="role-opt"><input type="radio" name="reg_mode" value="provider"><span><?= nu_icon('person-badge') ?> Work as a provider</span></label>
+          <label class="role-opt"><input type="radio" name="reg_mode" value="client" checked><span><?= nu_lucide('briefcase', 15) ?> Hire help</span></label>
+          <label class="role-opt"><input type="radio" name="reg_mode" value="provider"><span><?= nu_lucide('user-check', 15) ?> Work as a provider</span></label>
         </div>
       </fieldset>
 
       <!-- Provider onboarding callout (shown when "Work as a provider" is selected) -->
       <div id="providerCallout" class="sv-card" hidden style="margin-bottom:var(--s5)">
-        <h2 class="sv-card__h"><?= nu_icon('shield-check') ?> Provider 3-step onboarding</h2>
+        <h2 class="sv-card__h"><?= nu_lucide('shield-check', 18) ?> Provider 3-step onboarding</h2>
         <p class="mk-sub">Providers verify their phone, choose their trades &amp; service city, add a profile photo, optionally link Google reviews, and upload ID/insurance for approval.</p>
-        <a class="btn btn-primary btn-lg btn-block" href="<?= nu_e(nu_url('public/provider_onboarding.php')) ?>">Start provider onboarding <?= nu_icon('arrow-right') ?></a>
+        <a class="nu-cta-pill nu-auth-submit" href="<?= nu_e(nu_url('public/provider_onboarding.php')) ?>"><span>Start provider onboarding</span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span></a>
       </div>
 
       <!-- 3-Step Client Signup Wizard -->
@@ -94,21 +94,21 @@ include "../includes/header.php";
           <!-- STEP 1: Account Method -->
           <div class="ob-step-pane" data-pane="1">
             <div class="ob-mode-tabs" role="tablist" aria-label="Sign-up method">
-              <button type="button" class="ob-mode-tab<?= $mode === 'email' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'email' ? 'true' : 'false' ?>" data-cmode="email"><?= nu_icon('lock') ?> Password</button>
-              <button type="button" class="ob-mode-tab<?= $mode === 'email_otp' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'email_otp' ? 'true' : 'false' ?>" data-cmode="email_otp"><?= nu_icon('envelope') ?> Email code</button>
-              <button type="button" class="ob-mode-tab<?= $mode === 'otp' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'otp' ? 'true' : 'false' ?>" data-cmode="otp"><?= nu_icon('phone') ?> Text code</button>
+              <button type="button" class="ob-mode-tab<?= $mode === 'email' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'email' ? 'true' : 'false' ?>" data-cmode="email"><?= nu_lucide('lock', 14) ?> <span>Password</span></button>
+              <button type="button" class="ob-mode-tab<?= $mode === 'email_otp' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'email_otp' ? 'true' : 'false' ?>" data-cmode="email_otp"><?= nu_lucide('mail', 14) ?> <span>Email code</span></button>
+              <button type="button" class="ob-mode-tab<?= $mode === 'otp' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $mode === 'otp' ? 'true' : 'false' ?>" data-cmode="otp"><?= nu_lucide('smartphone', 14) ?> <span>Text code</span></button>
             </div>
 
             <label class="field" for="c-name">
               <span class="label">Full name *</span>
-              <span class="input-icon"><?= nu_icon('person') ?><input type="text" class="input" id="c-name" name="name" placeholder="Jane Doe" autocomplete="name" required></span>
+              <span class="input-icon"><?= nu_lucide('user', 16) ?><input type="text" class="input" id="c-name" name="name" placeholder="Jane Doe" autocomplete="name" required></span>
             </label>
 
             <!-- Email OTP passwordless mode fields -->
             <div id="cEmailOtpFields"<?= $mode === 'email_otp' ? '' : ' hidden' ?>>
               <label class="field" for="c-email-otp-in">
                 <span class="label">Email address *</span>
-                <span class="input-icon"><?= nu_icon('envelope') ?><input type="email" class="input" id="c-email-otp-in" placeholder="you@example.com" autocomplete="email"></span>
+                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email-otp-in" placeholder="you@example.com" autocomplete="email"></span>
               </label>
               <p class="hint" style="margin-top:-8px;margin-bottom:var(--s3)">We’ll send a customized 6-digit email verification code on Step 3 — no password needed.</p>
             </div>
@@ -117,7 +117,7 @@ include "../includes/header.php";
             <div id="cEmailFields"<?= $mode === 'otp' ? ' hidden' : '' ?>>
               <label class="field" for="c-email">
                 <span class="label">Email address *</span>
-                <span class="input-icon"><?= nu_icon('envelope') ?><input type="email" class="input" id="c-email" name="email" placeholder="you@example.com" autocomplete="email"></span>
+                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email" name="email" placeholder="you@example.com" autocomplete="email"></span>
               </label>
 
               <div class="field">
@@ -141,7 +141,7 @@ include "../includes/header.php";
               <div class="field">
                 <span class="label">Mobile phone number *</span>
                 <div class="ob-phone-row">
-                  <select class="input ob-cc" name="phone_code" id="c-cc-otp" aria-label="Country code">
+                  <select class="input ob-cc" name="phone_code" id="c-cc-otp" aria-label="Country code" data-native-select="1">
                     <option value="+1" selected>+1</option>
                   </select>
                   <input type="tel" class="input" id="c-phone-otp" placeholder="780 555 1234" maxlength="16" autocomplete="tel-national">
@@ -151,7 +151,7 @@ include "../includes/header.php";
 
               <label class="field" for="c-email-opt">
                 <span class="label">Email address <small class="ob-sub-inline">(optional — for receipts)</small></span>
-                <span class="input-icon"><?= nu_icon('envelope') ?><input type="email" class="input" id="c-email-opt" placeholder="you@example.com" autocomplete="email"></span>
+                <span class="input-icon"><?= nu_lucide('mail', 16) ?><input type="email" class="input" id="c-email-opt" placeholder="you@example.com" autocomplete="email"></span>
               </label>
             </div>
 
@@ -161,7 +161,7 @@ include "../includes/header.php";
             </label>
 
             <div class="ob-step-nav">
-              <button type="button" class="btn btn-primary btn-lg" data-next="2">Continue <?= nu_icon('arrow-right') ?></button>
+              <button type="button" class="nu-cta-pill nu-auth-submit" data-next="2"><span>Continue</span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span></button>
             </div>
           </div>
 
@@ -189,7 +189,7 @@ include "../includes/header.php";
             <div class="field" id="cOptPhoneWrap"<?= $mode === 'otp' ? ' hidden' : '' ?>>
               <span class="label">Mobile phone <small class="ob-sub-inline">(optional — for SMS offer alerts)</small></span>
               <div class="ob-phone-row">
-                <select class="input ob-cc" id="c-cc-email" aria-label="Country code">
+                <select class="input ob-cc" id="c-cc-email" aria-label="Country code" data-native-select="1">
                   <option value="+1" selected>+1</option>
                 </select>
                 <input type="tel" class="input" id="c-phone-email" placeholder="780 555 1234" maxlength="16" autocomplete="tel-national">
@@ -202,7 +202,7 @@ include "../includes/header.php";
 
             <div class="ob-step-nav">
               <button type="button" class="btn btn-outline btn-lg" data-prev="1">Back</button>
-              <button type="button" class="btn btn-primary btn-lg" data-next="3">Continue <?= nu_icon('arrow-right') ?></button>
+              <button type="button" class="nu-cta-pill nu-auth-submit" style="flex:1;margin-top:0" data-next="3"><span>Continue</span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span></button>
             </div>
           </div>
 
@@ -258,7 +258,7 @@ include "../includes/header.php";
 
             <div class="ob-step-nav">
               <button type="button" class="btn btn-outline btn-lg" data-prev="2">Back</button>
-              <button type="submit" class="btn btn-primary btn-lg" id="cSubmitBtn"><?= $hasDraft ? 'Create account & return to task ' : 'Create client account ' ?><?= nu_icon('arrow-right') ?></button>
+              <button type="submit" class="nu-cta-pill nu-auth-submit" style="flex:1;margin-top:0" id="cSubmitBtn"><span><?= $hasDraft ? 'Create account & return to task' : 'Create client account' ?></span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span></button>
             </div>
 
             <button type="button" class="btn btn-ghost btn-sm btn-block mt-2" id="cSkipPhoneBtn" hidden>Skip phone verification &amp; finish for now</button>
@@ -266,7 +266,10 @@ include "../includes/header.php";
         </form>
       </div>
 
-      <p class="auth-alt">Already have an account? <a href="login.php<?= $next !== '' ? '?next=' . rawurlencode($next) : '' ?>">Sign in</a> · <a href="provider_onboarding.php">Become a provider</a></p>
+      <div class="nu-auth-foot">
+        <p class="auth-alt">Already have an account? <a href="login.php<?= $next !== '' ? '?next=' . rawurlencode($next) : '' ?>">Sign in</a> &middot; <a href="provider_onboarding.php">Become a provider</a></p>
+        <div class="nu-rc-note"><?= nu_lucide('shield-check', 13) ?> <span>Protected by Google reCAPTCHA v3</span></div>
+      </div>
     </div>
   </section>
 </div>
@@ -445,7 +448,7 @@ include "../includes/header.php";
       noPhoneBox.hidden     = true;
       skipBtn.hidden        = true;
       verifyEmailSub.textContent = 'Tap Get Code to receive a customized 6-digit verification email at ' + emailOtpIn.value.trim() + '.';
-      submitBtn.innerHTML = 'Verify email &amp; create account <?= nu_icon('arrow-right') ?>';
+      submitBtn.innerHTML = '<span>Verify email &amp; create account</span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span>';
     } else if (isSmsOtp || ph !== '') {
       verifyEmailBox.hidden = true;
       verifyBox.hidden      = false;
@@ -455,14 +458,14 @@ include "../includes/header.php";
         ? 'Tap Get Code to receive a 6-digit SMS code at +1 ' + ph + '.'
         : 'Tap Get Code to confirm +1 ' + ph + ' now, or skip and verify later in Profile Settings.';
       skipBtn.hidden = isSmsOtp;
-      submitBtn.innerHTML = (isSmsOtp ? 'Verify &amp; create account ' : 'Verify &amp; finish ') + '<?= nu_icon('arrow-right') ?>';
+      submitBtn.innerHTML = '<span>' + (isSmsOtp ? 'Verify &amp; create account' : 'Verify &amp; finish') + '</span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span>';
     } else {
       verifyEmailBox.hidden = true;
       verifyBox.hidden      = true;
       noPhoneBox.hidden     = false;
       skipBtn.hidden        = true;
       sumEmail.textContent = emailIn.value.trim();
-      submitBtn.innerHTML = '<?= $hasDraft ? 'Create account &amp; return to task ' : 'Create client account ' ?><?= nu_icon('arrow-right') ?>';
+      submitBtn.innerHTML = '<span><?= $hasDraft ? 'Create account &amp; return to task' : 'Create client account' ?></span><span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 14) ?></span>';
     }
   }
 
