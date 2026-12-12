@@ -67,75 +67,73 @@ if ($exportCsv) {
 
 include_once("../includes/header.php");
 ?>
-<main class="screen">
-  <div class="screen__head">
-    <div>
-      <h1>Job Reports</h1>
-      <p>Filter jobs, application volume, budgets, and ratings; export to CSV.</p>
-    </div>
+<?php nu_workspace_open('admin', 'reports'); ?>
+  <header class="pd-head">
+    <div><h1>Job Reports</h1><p>Filter jobs, application volume, budgets, and ratings, or export directly to CSV.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" href="analytics_dashboard.php"><?= nu_lucide('bar-chart-3', 14) ?> Analytics</a>
-      <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="?<?= nu_e(http_build_query(['status' => $statusFilter, 'city' => $cityFilter, 'export' => 'csv'])) ?>"><?= nu_lucide('download', 14) ?> Export CSV</a>
+      <a class="btn btn-soft btn-sm" href="analytics_dashboard.php" data-spa-link><?= nu_lucide('bar-chart-3', 14) ?> Analytics</a>
+      <a class="btn btn-primary btn-sm" href="?<?= nu_e(http_build_query(['status' => $statusFilter, 'city' => $cityFilter, 'export' => 'csv'])) ?>"><?= nu_lucide('download', 14) ?> Export CSV</a>
     </div>
-  </div>
+  </header>
 
-  <form method="get" class="card shadow-sm mb-4">
-    <div class="card-body">
-      <div class="row g-2">
-        <div class="col-md-4">
-          <input type="text" name="city" class="form-control" value="<?= nu_e($cityFilter) ?>" placeholder="Filter by city…">
-        </div>
-        <div class="col-md-4">
-          <select name="status" class="form-select">
-            <option value="">All statuses</option>
-            <?php foreach (['open', 'assigned', 'in_progress', 'completed', 'cancelled'] as $st): ?>
-              <option value="<?= nu_e($st) ?>"<?= $statusFilter === $st ? ' selected' : '' ?>><?= nu_e(ucfirst($st)) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-        <div class="col-md-4 d-flex gap-2">
-          <button type="submit" class="btn btn-primary flex-grow-1">Apply</button>
-          <a href="job_reports.php" class="btn btn-outline-secondary">Reset</a>
-        </div>
-      </div>
+  <form method="get" class="nu-filter-pillbar">
+    <div class="nu-filter-pillbar__seg">
+      <?= nu_lucide('map-pin', 15) ?>
+      <input type="text" name="city" value="<?= nu_e($cityFilter) ?>" placeholder="Filter by city…">
     </div>
+    <div class="nu-filter-pillbar__div"></div>
+    <div class="nu-filter-pillbar__seg">
+      <?= nu_lucide('sliders', 15) ?>
+      <select name="status">
+        <option value="">All statuses</option>
+        <?php foreach (['open', 'assigned', 'in_progress', 'completed', 'cancelled'] as $st): ?>
+          <option value="<?= nu_e($st) ?>"<?= $statusFilter === $st ? ' selected' : '' ?>><?= nu_e(ucfirst(str_replace('_', ' ', $st))) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm" style="padding:10px 20px">Apply</button>
+    <?php if ($cityFilter !== '' || $statusFilter !== ''): ?>
+      <a href="job_reports.php" class="btn btn-soft btn-sm">Reset</a>
+    <?php endif; ?>
   </form>
 
-  <div class="card shadow-sm">
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>#</th>
-            <th>Title</th>
-            <th>Client</th>
-            <th>City</th>
-            <th>Budget</th>
-            <th>Apps</th>
-            <th>Rating</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php if (!$jobs): ?>
-            <tr><td colspan="8" class="text-center text-muted py-4">No jobs found.</td></tr>
-          <?php else: ?>
-            <?php foreach ($jobs as $j): ?>
-              <tr>
-                <td><?= (int) $j['id'] ?></td>
-                <td class="fw-semibold"><?= nu_e($j['title']) ?></td>
-                <td><?= nu_e($j['client_name']) ?></td>
-                <td><?= nu_e($j['city'] ?: '—') ?></td>
-                <td>$<?= number_format((float) ($j['payment_amount'] ?? 0), 2) ?></td>
-                <td><?= (int) $j['application_count'] ?></td>
-                <td><?= (float) $j['avg_rating'] > 0 ? '★ ' . number_format((float) $j['avg_rating'], 1) : '—' ?></td>
-                <td><span class="badge bg-secondary"><?= nu_e($j['status'] ?: 'open') ?></span></td>
-              </tr>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </tbody>
-      </table>
+  <div class="nu-table-card">
+    <div class="nu-bento__head">
+      <h2 class="nu-bento__title"><?= nu_lucide('file-text', 16) ?> Matching Jobs</h2>
+      <span class="nu-pill nu-pill--muted"><?= count($jobs) ?> records</span>
     </div>
+    <table class="nu-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Title</th>
+          <th>Client</th>
+          <th>City</th>
+          <th style="text-align:right">Budget</th>
+          <th style="text-align:right">Apps</th>
+          <th style="text-align:right">Rating</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!$jobs): ?>
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">No jobs found matching your filters.</td></tr>
+        <?php else: ?>
+          <?php foreach ($jobs as $j): ?>
+            <tr>
+              <td style="color:var(--muted)">#<?= (int) $j['id'] ?></td>
+              <td style="font-weight:600"><?= nu_e($j['title']) ?></td>
+              <td><?= nu_e($j['client_name']) ?></td>
+              <td style="color:var(--muted)"><?= nu_e($j['city'] ?: '—') ?></td>
+              <td style="text-align:right;font-weight:700">$<?= number_format((float) ($j['payment_amount'] ?? 0), 2) ?></td>
+              <td style="text-align:right"><?= (int) $j['application_count'] ?></td>
+              <td style="text-align:right;color:var(--accent);font-weight:600"><?= (float) $j['avg_rating'] > 0 ? '★ ' . number_format((float) $j['avg_rating'], 1) : '—' ?></td>
+              <td><span class="nu-pill"><?= nu_e(str_replace('_', ' ', (string) ($j['status'] ?: 'open'))) ?></span></td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 <?php include_once("../includes/footer.php"); ?>

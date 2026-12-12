@@ -99,96 +99,100 @@ try {
 
 include_once("../includes/header.php");
 ?>
-<main class="screen">
-  <div class="screen__head">
-    <div>
-      <h1>Provider Directory</h1>
-      <p>Browse local seasonal service pros, view ratings, and message providers directly.</p>
-    </div>
-    <a class="btn btn-outline-secondary btn-sm" href="<?= nu_e(nu_url('public/inbox.php')) ?>">Inbox</a>
-  </div>
+<?php $inWs = isset($_SESSION['user_id']); ?>
+<?php if ($inWs): nu_workspace_open(nu_workspace_role(), 'providers'); ?>
+  <header class="pd-head">
+    <div><h1>Provider Directory</h1><p>Browse vetted local seasonal service pros, compare ratings, and message providers directly.</p></div>
+    <span class="nu-pill"><?= nu_lucide('shield-check', 13) ?> <?= count($providers) ?> Vetted</span>
+  </header>
+<?php else: ?>
+<main class="nu-wrap">
+  <?php
+    $heroActs = '<a class="btn btn-primary btn-sm" href="' . nu_e(nu_url('public/post_task.php')) . '">' . nu_lucide('plus', 14) . ' Post a Task</a>'
+              . '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/inbox.php')) . '">' . nu_lucide('message-circle', 14) . ' Inbox</a>';
+    $asideHtml = '<div class="nu-glass-card">'
+               . '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><span class="nu-pill">' . nu_lucide('shield-check', 13) . ' Vetted Network</span><strong class="nu-tabnums" style="font-size:1.1rem">' . count($providers) . '</strong></div>'
+               . '<div style="font-size:12.5px;color:var(--muted)">Sorted nearest first with live ratings and direct messaging.</div>'
+               . '</div>';
+    nu_page_hero('Local Network', 'Provider <span>Directory</span>', 'Browse vetted local seasonal service pros, compare ratings, and message providers directly.', $heroActs, $asideHtml);
+  ?>
+<?php endif; ?>
 
-  <form method="get" class="card shadow-sm mb-4">
-    <div class="card-body">
-      <div class="row g-2">
-        <div class="col-md-4">
-          <input type="search" name="search" class="form-control" value="<?= nu_e($search) ?>" placeholder="Search name, skill, or bio…">
-        </div>
-        <div class="col-md-3">
-          <input type="text" name="location" class="form-control" value="<?= nu_e($location) ?>" placeholder="City or area…">
-        </div>
-        <div class="col-md-3">
-          <input type="text" name="profession" class="form-control" value="<?= nu_e($profession) ?>" placeholder="Trade / profession…">
-        </div>
-        <div class="col-md-2 d-grid">
-          <button type="submit" class="btn btn-primary">Filter</button>
-        </div>
-      </div>
+  <form method="get" class="nu-filter-pillbar<?= $inWs ? '' : ' nu-filter-pillbar--overlap' ?>">
+    <div class="nu-filter-pillbar__seg">
+      <?= nu_lucide('search', 15) ?>
+      <input type="search" name="search" value="<?= nu_e($search) ?>" placeholder="Search name, skill, or bio…">
     </div>
+    <div class="nu-filter-pillbar__div"></div>
+    <div class="nu-filter-pillbar__seg">
+      <?= nu_lucide('map-pin', 15) ?>
+      <input type="text" name="location" value="<?= nu_e($location) ?>" placeholder="City or area…">
+    </div>
+    <div class="nu-filter-pillbar__div"></div>
+    <div class="nu-filter-pillbar__seg">
+      <?= nu_lucide('wrench', 15) ?>
+      <input type="text" name="profession" value="<?= nu_e($profession) ?>" placeholder="Trade / profession…">
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm" style="padding:10px 20px;flex-shrink:0"><?= nu_lucide('search', 14) ?> Filter</button>
   </form>
 
   <?php if (!$providers): ?>
-    <div class="card">
-      <div class="nu-empty-box">
-        <div class="nu-empty-box__ic"><?= nu_lucide('users', 24) ?></div>
-        <div class="fw-semibold mb-1">No providers matched your filters</div>
-        <p class="small text-muted mb-3">Try broadening your location or trade search.</p>
-        <a class="btn btn-outline-secondary btn-sm" href="provider_directory.php">Reset filters</a>
-      </div>
+    <div class="nu-empty-card">
+      <div class="nu-empty-box__ic"><?= nu_lucide('users', 24) ?></div>
+      <div style="font-weight:700">No providers matched your filters</div>
+      <p style="font-size:13px;color:var(--muted);margin:0">Try broadening your location or trade search.</p>
+      <a class="btn btn-soft btn-sm" href="provider_directory.php">Reset filters</a>
     </div>
   <?php else: ?>
-    <div class="row g-3">
+    <div class="nu-dir-grid">
       <?php foreach ($providers as $p):
         $initials = strtoupper(mb_substr(trim((string) $p['display_name']), 0, 2));
         $rating   = number_format((float) $p['avg_rating'], 1);
       ?>
-        <div class="col-md-6 col-lg-4">
-          <div class="card nu-card-lift h-100">
-            <div class="card-body d-flex flex-column">
-              <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
-                <div class="d-flex align-items-center gap-3 min-w-0">
-                  <span class="avatar"><?= nu_e($initials) ?></span>
-                  <div class="min-w-0">
-                    <div class="fw-semibold text-truncate d-flex align-items-center gap-1">
-                      <span class="text-truncate"><?= nu_e($p['display_name']) ?></span>
-                      <?php if (!empty($p['identity_verified']) || ($p['verification_status'] ?? '') === 'approved'): ?>
-                        <span class="nu-pill nu-pill--ok"><?= nu_lucide('badge-check', 13) ?> Verified</span>
-                      <?php endif; ?>
-                    </div>
-                    <div class="small text-muted text-truncate">
-                      <?= nu_e($p['profession'] ?: 'Seasonal Service Provider') ?>
-                    </div>
-                  </div>
-                </div>
-                <div class="text-end nu-tabnums shrink-0">
-                  <div class="small fw-bold" style="color:var(--primary)"><?= nu_lucide('star', 13) ?> <?= nu_e($rating) ?></div>
-                  <div class="small text-muted" style="font-size:11px"><?= (int) $p['review_count'] ?> reviews</div>
-                </div>
-              </div>
-              <div class="d-flex flex-wrap gap-2 mb-3">
-                <?php if ($p['_dist_km'] !== null): ?>
-                  <span class="nu-pill"><?= nu_lucide('map-pin', 13) ?> <?= nu_e($p['_dist_km']) ?> km away</span>
-                <?php elseif ($p['location_label'] !== ''): ?>
-                  <span class="nu-pill nu-pill--muted"><?= nu_lucide('map-pin', 13) ?> <?= nu_e($p['location_label']) ?></span>
-                <?php endif; ?>
-                <?php if (!empty($p['years_experience'])): ?>
-                  <span class="nu-pill nu-pill--muted"><?= nu_lucide('clock', 13) ?> <?= (int) $p['years_experience'] ?> yrs</span>
-                <?php endif; ?>
-              </div>
-              <?php if (!empty($p['professional_bio'])): ?>
-                <p class="small text-muted flex-grow-1 mb-3"><?= nu_e(mb_substr((string) $p['professional_bio'], 0, 140)) ?></p>
+        <article class="nu-dir-card">
+          <div class="nu-dir-card__top">
+            <div class="nu-dir-card__id">
+              <?php if (nu_upload_exists($p['photo'] ?? '')): ?>
+                <img src="<?= nu_e(nu_upload_url($p['photo'])) ?>" alt="<?= nu_e($p['display_name']) ?>" class="nu-dir-card__av" loading="lazy">
               <?php else: ?>
-                <p class="small text-muted flex-grow-1 mb-3">Available for local seasonal bookings.</p>
+                <span class="nu-dir-card__av"><?= nu_e($initials) ?></span>
               <?php endif; ?>
-              <div class="d-flex gap-2 mt-auto">
-                <a class="btn btn-sm btn-outline-primary flex-grow-1" href="provider_profile.php?id=<?= (int) $p['id'] ?>">View Profile</a>
-                <a class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" href="chat.php?user_id=<?= (int) $p['id'] ?>"><?= nu_lucide('message-circle', 14) ?> Message</a>
+              <div style="min-width:0">
+                <div class="nu-dir-card__name">
+                  <span style="overflow:hidden;text-overflow:ellipsis"><?= nu_e($p['display_name']) ?></span>
+                  <?php if (!empty($p['identity_verified']) || ($p['verification_status'] ?? '') === 'approved'): ?>
+                    <span style="color:var(--accent);display:inline-flex" title="Verified"><?= nu_lucide('badge-check', 15) ?></span>
+                  <?php endif; ?>
+                </div>
+                <div class="nu-dir-card__role"><?= nu_e($p['profession'] ?: 'Seasonal Service Provider') ?></div>
               </div>
             </div>
+            <div style="text-align:right;flex-shrink:0" class="nu-tabnums">
+              <div style="font-size:12.5px;font-weight:700;color:var(--accent);display:inline-flex;align-items:center;gap:3px"><?= nu_lucide('star', 13) ?> <?= nu_e($rating) ?></div>
+              <div style="font-size:11px;color:var(--muted)"><?= (int) $p['review_count'] ?> reviews</div>
+            </div>
           </div>
-        </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <?php if ($p['_dist_km'] !== null): ?>
+              <span class="nu-pill"><?= nu_lucide('map-pin', 12) ?> <?= nu_e($p['_dist_km']) ?> km away</span>
+            <?php elseif ($p['location_label'] !== ''): ?>
+              <span class="nu-pill nu-pill--muted"><?= nu_lucide('map-pin', 12) ?> <?= nu_e($p['location_label']) ?></span>
+            <?php endif; ?>
+            <?php if (!empty($p['years_experience'])): ?>
+              <span class="nu-pill nu-pill--muted"><?= nu_lucide('clock', 12) ?> <?= (int) $p['years_experience'] ?> yrs</span>
+            <?php endif; ?>
+          </div>
+
+          <p class="nu-dir-card__bio"><?= !empty($p['professional_bio']) ? nu_e(mb_substr((string) $p['professional_bio'], 0, 140)) : 'Available for local seasonal bookings.' ?></p>
+
+          <div class="nu-dir-card__acts">
+            <a class="btn btn-soft btn-sm" style="flex:1;justify-content:center" href="provider_profile.php?id=<?= (int) $p['id'] ?>">View Profile</a>
+            <a class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:6px" href="chat.php?user_id=<?= (int) $p['id'] ?>"><?= nu_lucide('message-circle', 14) ?> Message</a>
+          </div>
+        </article>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
-</main>
+<?php if ($inWs) { nu_workspace_close(); } else { echo '</main>'; } ?>
 <?php include_once("../includes/footer.php"); ?>

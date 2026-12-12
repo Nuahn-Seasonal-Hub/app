@@ -49,13 +49,31 @@ $pill = ['confirmed' => ['calendar-check', 'Confirmed'], 'on_the_way' => ['truck
 $back = 'track.php?id=' . $id;
 $svcDate = $t['scheduled_for'] ?? $t['preferred_date'] ?? $t['created_at'] ?? null;
 $svcName = $t['service'] === 'snow-removal' ? nu_snow_schedule_label($svcDate) : 'Mobile Mechanics';
+$wsTab = $isCtr ? 'today' : ($isStaff ? 'operations' : 'bookings');
+$backHref = $isCtr ? nu_url('public/provider_dashboard.php') : ($isStaff ? nu_url('public/operations.php') : nu_url('public/bookings.php'));
+$statusMeta = [
+    'approved'         => ['Work approved', !empty($t['approved_at']) ? 'Completed on ' . mk_dt($t['approved_at'], 'M j, g:i A') : 'Completed and approved by client'],
+    'pending_approval' => ['Ready for review', 'Waiting on client to approve photos'],
+    'in_progress'      => ['Work underway', 'Contractor is currently on site'],
+    'arrived'          => ['Contractor arrived', 'On site — upload before photo to begin'],
+    'on_the_way'       => ['En route', $t['eta_minutes'] ? str_replace('Arrives in about ', 'ETA ~', mk_eta_text($t['eta_minutes'])) : 'Heading to job location'],
+    'confirmed'        => ['Booking confirmed', $t['eta_minutes'] ? str_replace('Arrives in about ', 'ETA ~', mk_eta_text($t['eta_minutes'])) : 'Escrow confirmed · awaiting departure'],
+    'paused'           => ['Quote revision pending', 'Paused until extra work is approved'],
+    'disputed'         => ['Dispute open', 'Funds stay held while Nuahn reviews'],
+    'cancelled'        => ['Job cancelled', 'Any held funds have been released'],
+    'searching'        => ['Finding a pro', 'Searching for ~' . max(0, (int) $t['search_left_min']) . ' more min'],
+    'no_provider'      => ['No technician yet', 'Your request is saved and active'],
+][$st] ?? [ucfirst(str_replace('_', ' ', $st)), 'Live job status'];
 include_once("../includes/header.php");
+nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st === 'approved' ? ' tk--done' : ''), 'content_id' => 'track']);
 ?>
-<main class="tk<?= $st === 'approved' ? ' tk--done' : '' ?>" id="track">
-  <div class="tk-head">
-    <h1><?= $isCtr ? 'Your job' : 'Your job, step by step' ?></h1>
-    <p><?= $isCtr ? 'Update the status, add photos and submit when the work is done.' : 'Live updates from your contractor.' ?> <?= mk_test_note() ?></p>
-  </div>
+  <header class="pd-head">
+    <div>
+      <h1><?= $isCtr ? 'Your job' : 'Your job, step by step' ?></h1>
+      <p><?= $isCtr ? 'Update the status, add photos and submit when the work is done.' : 'Live updates from your contractor.' ?> <?= mk_test_note() ?></p>
+    </div>
+    <a class="btn btn-soft btn-sm" href="<?= nu_e($backHref) ?>" data-spa-link><?= nu_lucide('chevron-left', 14) ?> Back</a>
+  </header>
   <section class="tk-bar">
     <div><b><?= nu_e(mk_ref($t)) ?> · <?= nu_e($svcName) ?></b><span><?= nu_icon('geo-alt-fill') ?> <?= nu_e($isStaff || $isClient || $isCtr ? $t['address'] : mk_area($t['address'])) ?></span></div>
     <div class="tk-bar__win"><?= nu_icon('calendar3') ?><span>When<b><?= nu_e($isPlan ? 'Seasonal plan' : mk_when($t)) ?></b></span></div>
@@ -81,15 +99,21 @@ include_once("../includes/header.php");
     <section class="sv-card tk-live">
       <div class="tk-live__top">
         <div class="tk-eta">
-          <span class="tk-pill<?= in_array($st, ['approved'], true) ? ' is-done' : '' ?>"><?= nu_icon($pill[0]) ?><span><?= nu_e($pill[1]) ?></span></span>
-<?php if (in_array($st, ['searching', 'no_provider'], true)): ?>
-          <span class="tk-eta__l"><?= $st === 'searching' ? 'Contacting technicians near you' : 'No technician accepted yet' ?></span>
-          <span class="tk-eta__u"><?= $st === 'searching' ? 'Searching for about ' . max(0, (int) $t['search_left_min']) . ' more min' : 'Your request is still saved. Please call roadside assistance if this is an emergency.' ?></span>
-<?php elseif ($t['eta_minutes'] && in_array($st, ['confirmed', 'on_the_way'], true)): ?>
-          <span class="tk-eta__l">Estimated arrival</span><span class="tk-eta__v"><?= nu_e(str_replace('Arrives in about ', '', mk_eta_text($t['eta_minutes']))) ?></span><span class="tk-eta__u">Estimate from the contractor, not live GPS</span>
-<?php elseif ($st === 'approved'): ?>
-          <span class="tk-eta__l">Approved</span><span class="tk-eta__v"><?= nu_e(mk_dt($t['approved_at'], 'M j')) ?></span>
-<?php endif; ?>
+          <div class="tk-eta__head">
+            <span class="tk-pill<?= in_array($st, ['approved'], true) ? ' is-done' : '' ?>"><?= nu_icon($pill[0]) ?><span><?= nu_e($pill[1]) ?></span></span>
+            <strong class="tk-eta__title"><?= nu_e($statusMeta[0]) ?></strong>
+            <span class="tk-eta__u"><?= nu_e($statusMeta[1]) ?></span>
+          </div>
+          <dl class="tk-eta__facts">
+            <div>
+              <dt><?= $isCtr ? 'Your payout' : 'Job total' ?></dt>
+              <dd class="nu-tabnums">$<?= number_format($isCtr ? $payout : ($sub > 0 ? $sub : (float) ($t['target_budget'] ?? 0)), 2) ?></dd>
+            </div>
+            <div>
+              <dt>Photos</dt>
+              <dd class="nu-tabnums"><?= (int) ($counts['before'] ?? 0) ?> before · <?= (int) ($counts['after'] ?? 0) ?> after</dd>
+            </div>
+          </dl>
         </div>
         <div class="tk-map">
 <?php if ($hasPin): ?>
@@ -128,7 +152,7 @@ include_once("../includes/header.php");
 <?php endforeach; ?>
         </ol>
 <?php if ($isClient || $isCtr || $isStaff): ?>
-        <?= mk_form('message_send', ['task_id' => $id], 'class="tk-send"', $back . '#messages') ?><label class="sr-only" for="tk-msg">Write a message</label><input class="input" id="tk-msg" name="body" placeholder="Write a message…" autocomplete="off" maxlength="1000" required><button class="btn btn-primary btn-sm" type="submit"><?= nu_icon('send-fill') ?> Send</button></form>
+        <?= mk_form('message_send', ['task_id' => $id], 'class="tk-send nu-input-group nu-input-group--sm"', $back . '#messages') ?><label class="sr-only" for="tk-msg">Write a message</label><input class="input input--sm" id="tk-msg" name="body" placeholder="Write a message…" autocomplete="off" maxlength="1000" required><button class="btn btn-primary btn-sm" type="submit"><?= nu_icon('send-fill') ?> Send</button></form>
 <?php endif; ?>
       </section>
     </div>
@@ -266,7 +290,7 @@ include_once("../includes/header.php");
     <section class="sv-card mk-sec"><p><?= $review ? 'You rated this job ' . (int) $review['rating'] . '/5.' : 'Job approved.' ?> <a href="<?= nu_e(nu_url('public/approve.php')) ?>?id=<?= $id ?>"><?= $review ? 'View receipt' : 'Leave a review' ?></a></p></section>
 <?php endif; ?>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 <?php if ($hasPin): ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {

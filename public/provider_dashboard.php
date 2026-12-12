@@ -24,9 +24,7 @@ $hour = (int) date('G'); $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'G
 $vet = $prof['vetting_status'] ?? 'draft';
 include_once("../includes/header.php");
 ?>
-<div class="console">
-  <?= nu_console_nav(nu_provider_nav(), 'today', 'Provider workspace', 'Seasonal care<br>for a brighter<br>tomorrow.') ?>
-  <main class="console__main pd" id="today">
+<?php nu_workspace_open('provider', 'today', ['content_class' => 'pd', 'content_id' => 'today']); ?>
     <header class="pd-head">
       <div><h1><?= $greet ?>, <?= nu_e($first) ?></h1><p>Open jobs near you, your accepted jobs and your earnings.</p>
         <div class="pd-me"><?= $ctr ? nu_badges($ctr) : '' ?><span><?= nu_icon('star-fill') ?> <?= $ctr && $ctr['reviews'] ? nu_e(number_format($ctr['rating'], 1)) : 'New' ?> · <?= (int) ($ctr['jobs'] ?? 0) ?> jobs</span></div></div>
@@ -112,6 +110,5 @@ include_once("../includes/header.php");
       <p class="pd-hint"><?= nu_icon('shield-check') ?> One visit per snow event; under <?= (int) MK_SEASONAL_TRIGGER_CM ?> cm the visit is skipped.</p>
     </section>
 <?php endif; ?>
-  </main>
-</div>
+<?php nu_workspace_close(); ?>
 <?php include_once("../includes/footer.php"); ?>

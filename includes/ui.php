@@ -82,6 +82,22 @@ function nu_lucide($name, $size = 16, $class = '') {
         'shield-check'       => '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
         'user'               => '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
         'user-check'         => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
+        'plus'               => '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        'arrow-up-right'     => '<path d="M7 17 17 7"/><path d="M7 7h10v10"/>',
+        'home'               => '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+        'wrench'             => '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+        'credit-card'        => '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+        'map'                => '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/>',
+        'snowflake'          => '<line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
+        'activity'           => '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+        'file-text'          => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        'award'              => '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+        'sparkles'           => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+        'layers'             => '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+        'settings'           => '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+        'check-circle'       => '<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>',
+        'wallet'             => '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+        'navigation'         => '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
     ];
     $d = $paths[$name] ?? $paths['check'];
     $s = (int) $size;
@@ -225,16 +241,30 @@ function nu_page_config() {
         'public/offers.php'            => ['title' => 'Review offers', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
         'public/contractor.php'        => ['title' => 'Contractor profile', 'tab' => '', 'lean' => true, 'sub' => true],
         'public/approve.php'           => ['title' => 'Review and approve', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
-        'public/open_jobs.php'         => ['title' => 'Open jobs near you', 'tab' => 'jobs', 'lean' => true, 'console' => true],
+        'public/open_jobs.php'         => ['title' => 'Open jobs near you', 'tab' => 'jobs', 'lean' => true],
         'public/quote.php'             => ['title' => 'Review quote', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
-        'public/provider_dashboard.php' => ['title' => 'Today', 'tab' => 'today', 'lean' => true, 'console' => true],
-        'public/operations.php'        => ['title' => 'Operations', 'tab' => 'ops', 'lean' => true, 'console' => true],
-        'public/service_settings.php'  => ['title' => 'Service settings', 'tab' => 'ops', 'lean' => true, 'console' => true, 'sub' => true],
+        'public/provider_dashboard.php' => ['title' => 'Today', 'tab' => 'today', 'lean' => true],
+        'public/operations.php'        => ['title' => 'Operations', 'tab' => 'ops', 'lean' => true],
+        'public/service_settings.php'  => ['title' => 'Service settings', 'tab' => 'ops', 'lean' => true, 'sub' => true],
         'actions/marketplace.php'      => ['title' => 'Nuahn', 'tab' => '', 'lean' => true, 'sub' => true],
         'public/pay.php'               => ['title' => 'Secure payment', 'tab' => 'bookings', 'lean' => true, 'sub' => true],
-        'public/contractor_setup.php'  => ['title' => 'Contractor profile', 'tab' => 'profile', 'lean' => true, 'console' => true, 'map' => 'defer'],
+        'public/contractor_setup.php'  => ['title' => 'Contractor profile', 'tab' => 'profile', 'lean' => true, 'map' => 'defer'],
         'public/updates.php'           => ['title' => 'Updates', 'tab' => 'messages', 'lean' => true],
         'public/status.php'            => ['title' => 'Job states', 'tab' => '', 'lean' => true, 'sub' => true],
+        'public/provider_directory.php' => ['title' => 'Provider Directory', 'tab' => 'providers', 'lean' => true],
+        'public/provider_profile.php'  => ['title' => 'Provider Profile', 'tab' => 'providers', 'lean' => true, 'sub' => true],
+        'public/inbox.php'             => ['title' => 'Inbox', 'tab' => 'messages', 'lean' => true],
+        'public/notifications.php'     => ['title' => 'Notifications', 'tab' => 'messages', 'lean' => true],
+        'public/schedule.php'          => ['title' => 'Schedule Manager', 'tab' => 'calendar', 'lean' => true],
+        'public/weather_map.php'       => ['title' => 'Weather Risk Map', 'tab' => 'calendar', 'lean' => true, 'sub' => true, 'map' => 'sync'],
+        'public/weather_jobs_report.php' => ['title' => 'Weather Jobs Report', 'tab' => 'ops', 'lean' => true, 'sub' => true],
+        'public/analytics_dashboard.php' => ['title' => 'Analytics Dashboard', 'tab' => 'dash', 'lean' => true, 'sub' => true],
+        'public/job_reports.php'       => ['title' => 'Job Reports', 'tab' => 'ops', 'lean' => true, 'sub' => true],
+        'public/edit_job.php'          => ['title' => 'Edit Job', 'tab' => 'myjobs', 'lean' => true, 'sub' => true, 'map' => 'sync'],
+        'public/products.php'          => ['title' => 'Seasonal Store', 'tab' => 'book', 'lean' => true, 'sub' => true],
+        'public/cart.php'              => ['title' => 'Your Cart', 'tab' => 'book', 'lean' => true, 'sub' => true],
+        'public/profile_notifications.php' => ['title' => 'Notification Preferences', 'tab' => 'profile', 'lean' => true, 'sub' => true],
+        'public/update_job_status.php' => ['title' => 'Update Job Status', 'tab' => 'myjobs', 'lean' => true, 'sub' => true],
         'public/admin/dashboard.php'   => ['title' => 'Admin overview', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/admin/manage_users.php' => ['title' => 'Manage users', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/admin/manage_admins.php' => ['title' => 'Manage staff', 'tab' => 'dash', 'lean' => true, 'sub' => true],
@@ -394,16 +424,17 @@ function nu_register_form($btnLabel = 'Create account') {
 
 /** Job card markup shared by listing pages. $opts: map(bool), footer(html), showStatus(bool) */
 function nu_job_card($job, $opts = []) {
+    if (!function_exists('nu_upload_exists')) require_once __DIR__ . '/cloudinary.php';
     $id = (int) ($job['id'] ?? 0);
     $uid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($opts['uid'] ?? $id));
     $client = $job['client_name'] ?? '';
     $hasCoords = isset($job['location_lat'], $job['location_lng']) && $job['location_lat'] !== null && $job['location_lat'] !== '';
     $i = $opts['i'] ?? 0;
     echo '<article class="card job-card" id="job' . $uid . '" data-reveal style="--i:' . ((int) $i % 6) . '">';
-    $hasImage = !empty($job['image']) && is_file(__DIR__ . '/../uploads/jobs/' . basename($job['image']));
+    $hasImage = nu_upload_exists($job['image'] ?? '', 'jobs');
     if ($hasImage) {
         echo '<div class="job-card__media">' . nu_icon('image');
-        echo '<img src="' . nu_e(nu_url('uploads/jobs/' . $job['image'])) . '" alt="" loading="lazy" decoding="async" width="640" height="280" data-fallback>';
+        echo '<img src="' . nu_e(nu_upload_url($job['image'], 'jobs')) . '" alt="" loading="lazy" decoding="async" width="640" height="280" data-fallback>';
         if (!empty($opts['showStatus'])) echo nu_status_chip($job['status'] ?? '');
         echo '</div>';
     }
@@ -450,9 +481,23 @@ function nu_band($icon, $eyebrow, $title, $lead = '', $actions = '') {
     echo '</div></section>';
 }
 
-/** Shared Chart.js look for the light/navy themes. Call inside DOMContentLoaded. */
+/** Shared Chart.js look harmonized with the seasonal sculpted palette & dark mode. Call inside DOMContentLoaded. */
 function nu_chart_defaults_js() {
-    return "var css=getComputedStyle(document.documentElement);function tone(){var d=document.documentElement.getAttribute('data-theme')==='dark';Chart.defaults.color=d?'#8FA5A0':'#5D6B67';Chart.defaults.borderColor=d?'rgba(255,255,255,.08)':'rgba(12,40,36,.07)';}tone();Chart.defaults.font.family=css.getPropertyValue('--font');Chart.defaults.font.weight=600;Chart.defaults.maintainAspectRatio=false;Chart.defaults.plugins.legend.labels.usePointStyle=true;Chart.defaults.plugins.tooltip.backgroundColor='#0A3D3B';Chart.defaults.plugins.tooltip.padding=10;Chart.defaults.plugins.tooltip.cornerRadius=10;var PALETTE=['#11706D','#0A3D3B','#3E9C97','#2A8C42','#C77700','#DC3248','#8CC7C2'];";
+    return "var css=getComputedStyle(document.documentElement);var acc=(css.getPropertyValue('--accent')||'#0F5E8C').trim();var ink=(css.getPropertyValue('--ink')||'#14171F').trim();function tone(){var d=document.documentElement.getAttribute('data-theme')==='dark';Chart.defaults.color=d?'#9CA3AF':'#64748B';Chart.defaults.borderColor=d?'rgba(255,255,255,.08)':'rgba(20,23,31,.07)';}tone();Chart.defaults.font.family=css.getPropertyValue('--font');Chart.defaults.font.weight=600;Chart.defaults.maintainAspectRatio=false;Chart.defaults.plugins.legend.labels.usePointStyle=true;Chart.defaults.plugins.tooltip.backgroundColor='#14171F';Chart.defaults.plugins.tooltip.padding=12;Chart.defaults.plugins.tooltip.cornerRadius=12;var PALETTE=[acc,'#38BDF8','#157A54','#F59E0B','#EA580C','#8B5CF6','#64748B'];";
+}
+
+/** Sculpted 28px seasonal-gradient inner-page hero header (matches nuahn_modern_concept_preview.html). */
+function nu_page_hero($eyebrow, $title, $lead = '', $actionsHtml = '', $asideHtml = '') {
+    $season = strtoupper((string) ($GLOBALS['nuSeason'] ?? 'winter'));
+    echo '<section class="nu-inner-hero' . ($asideHtml !== '' ? ' nu-inner-hero--split' : '') . '">';
+    echo '<div class="nu-inner-hero__copy">';
+    echo '<div class="nu-inner-hero__eyebrow">' . nu_e($eyebrow) . ' &middot; <span data-season-label>' . nu_e($season) . '</span></div>';
+    echo '<h1 class="nu-inner-hero__title">' . $title . '</h1>';
+    if ($lead !== '') echo '<p class="nu-inner-hero__lead">' . nu_e($lead) . '</p>';
+    if ($actionsHtml !== '') echo '<div class="nu-inner-hero__acts">' . $actionsHtml . '</div>';
+    echo '</div>';
+    if ($asideHtml !== '') echo '<div class="nu-inner-hero__aside">' . $asideHtml . '</div>';
+    echo '</section>';
 }
 
 /** Run a read-only COUNT query for display; returns 0 on any error. */
@@ -1128,6 +1173,170 @@ function nu_unread_count($force = false) {
         if (!function_exists('mk_unread_count')) require_once __DIR__ . '/marketplace/core.php';
         return mk_unread_count();
     } catch (Throwable $e) { return 0; }
+}
+
+/**
+ * Resolve the canonical workspace shell ('client' | 'provider' | 'admin')
+ * for the current signed-in user (or an explicit role string).
+ */
+function nu_workspace_role($role = null) {
+    $r = $role !== null ? (string) $role : (string) nu_role();
+    if ($r === 'provider') return 'provider';
+    if (in_array($r, ['admin', 'manager', 'superadmin'], true)) return 'admin';
+    return 'client';
+}
+
+/**
+ * Open the unified SPA-style backend shell (.nu-dash-shell) for a role workspace.
+ * Every Client, Provider, and Admin backend page shares its role's single frame:
+ *   - Dedicated persistent sidebar (.nu-ws__side) with labeled navigation + profile card
+ *   - Clean workspace top bar (.nu-dash-top) with active section label + search/CTA
+ *   - Swappable SPA content stage ([data-nu-spa-grid] / [data-nu-spa-body])
+ *   - Optional right spotlight column (.nu-dash-spot) when $opts['has_spot'] = true
+ */
+function nu_workspace_open($role, $active, $opts = []) {
+    $ws = nu_workspace_role($role);
+    $u  = function ($p) { return nu_url('public/' . $p); };
+    $hasSpot      = !empty($opts['has_spot']);
+    $contentClass = trim((string) ($opts['content_class'] ?? ''));
+    $contentId    = trim((string) ($opts['content_id'] ?? ''));
+    $showFlash    = array_key_exists('flash', $opts) ? (bool) $opts['flash'] : true;
+    $userName     = trim((string) ($_SESSION['user_name'] ?? ($ws === 'admin' ? 'Staff Member' : ($ws === 'provider' ? 'Provider' : 'Client'))));
+    $initials     = nu_initials($userName ?: ($ws === 'admin' ? 'A' : ($ws === 'provider' ? 'P' : 'C')));
+    $unread       = nu_unread_count();
+
+    if ($ws === 'provider') {
+        $aria    = 'Provider workspace';
+        $wsLabel = 'Provider Workspace';
+        $roleSub = 'Contractor Profile';
+        $openCnt = 0;
+        try {
+            if (function_exists('mk_board') || @include_once __DIR__ . '/marketplace/bootstrap.php') {
+                $openCnt = count(mk_board(mk_uid()));
+            }
+        } catch (Throwable $e) {}
+        $nav = [
+            ['home',    'Provider Hub',      $u('provider_home.php'),      'home',           0],
+            ['today',   'Today & Earnings',  $u('provider_dashboard.php'), 'calendar',       0],
+            ['open',    'Open Jobs',         $u('open_jobs.php'),          'briefcase',      $openCnt],
+            ['route',   'Today’s Route',     $u('provider_route.php'),     'map-pin',        0],
+            ['inbox',   'Inbox',             $u('inbox.php'),              'message-circle', 0],
+            ['updates', 'Updates',           $u('updates.php'),            'bell',           $unread],
+            ['profile', 'Profile & Vetting', $u('contractor_setup.php'),   'shield-check',   0],
+        ];
+        $profileHref  = $u('contractor_setup.php');
+        $toolsHtml = '<form action="' . nu_e($u('open_jobs.php')) . '" method="get" class="nu-dash-search">'
+            . nu_lucide('search', 14)
+            . '<input type="search" name="q" placeholder="Search open jobs…">'
+            . '</form>'
+            . '<a class="btn btn-primary btn-sm nu-ws__cta" href="' . nu_e($u('open_jobs.php')) . '" data-spa-link>'
+            . nu_lucide('briefcase', 14) . '<span>Browse Board</span></a>';
+    } elseif ($ws === 'admin') {
+        $aria    = 'Staff workspace';
+        $wsLabel = ucfirst((string) ($_SESSION['role'] ?? 'Admin')) . ' Console';
+        $roleSub = 'Staff Account';
+        $nav = [
+            ['home',          'Dashboard',        $u('dashboard.php'),             'home',           0],
+            ['operations',    'Operations',       $u('operations.php'),            'sliders',        0],
+            ['analytics',     'Analytics',        $u('analytics_dashboard.php'),   'bar-chart-3',    0],
+            ['apps',          'Applications',     $u('manage_applications.php'),   'user-check',     0],
+            ['reports',       'Job Reports',      $u('job_reports.php'),           'file-text',      0],
+            ['weather',       'Weather Report',   $u('weather_jobs_report.php'),   'cloud-rain',     0],
+            ['users',         'Manage Users',     $u('admin/manage_users.php'),    'users',          0],
+            ['subscriptions', 'Subscriptions',    $u('admin/subscriptions.php'),   'award',          0],
+            ['broadcasts',    'Broadcasts',       $u('admin/notifications.php'),   'bell',           0],
+            ['settings',      'Service Settings', $u('service_settings.php'),      'settings',       0],
+        ];
+        $profileHref  = $u('profile.php');
+        $toolsHtml = '<a class="btn btn-soft btn-sm nu-ws__cta" href="' . nu_e($u('manage_applications.php')) . '" data-spa-link>'
+            . nu_lucide('users', 14) . '<span>Applications</span></a>'
+            . '<a class="btn btn-primary btn-sm nu-ws__cta" href="' . nu_e($u('jobs.php')) . '">'
+            . nu_lucide('briefcase', 14) . '<span>Browse Jobs</span></a>';
+    } else {
+        $aria    = 'Client workspace';
+        $wsLabel = 'Client Workspace';
+        $roleSub = 'Client Account';
+        $nav = [
+            ['home',      'Overview',      $u('client_home.php'),        'home',           0],
+            ['bookings',  'My Bookings',   $u('bookings.php'),           'briefcase',      0],
+            ['calendar',  'Schedule',      $u('schedule.php'),           'calendar',       0],
+            ['providers', 'Providers',     $u('provider_directory.php'), 'users',          0],
+            ['plans',     'Care Plans',    $u('care_plans.php'),         'layers',         0],
+            ['inbox',     'Inbox',         $u('inbox.php'),              'message-circle', 0],
+            ['updates',   'Notifications', $u('notifications.php'),      'bell',           $unread],
+        ];
+        $profileHref  = $u('profile.php');
+        $toolsHtml = '<form action="' . nu_e($u('provider_directory.php')) . '" method="get" class="nu-dash-search">'
+            . nu_lucide('search', 14)
+            . '<input type="search" name="search" placeholder="Search jobs, providers…">'
+            . '</form>'
+            . '<a class="btn btn-primary btn-sm nu-ws__cta" href="' . nu_e($u('post_task.php')) . '">'
+            . nu_lucide('plus', 14) . '<span>Post Task</span></a>';
+    }
+
+    $activeLabel = $wsLabel;
+    foreach ($nav as $item) {
+        if ($item[0] === $active) { $activeLabel = $item[1]; break; }
+    }
+    if ($active === 'profile' && $ws !== 'provider') { $activeLabel = 'Profile Settings'; }
+
+    echo '<div class="wrap nu-ws-wrap"><section class="nu-dash-shell nu-ws nu-ws--' . nu_e($ws) . '" data-nu-workspace="' . nu_e($ws) . '" data-nu-active="' . nu_e($active) . '">';
+    echo '<div class="nu-ws__frame">';
+
+    /* Dedicated persistent sidebar (extendable / retractable into minimal icon rail) */
+    echo '<aside class="nu-ws__side" aria-label="' . nu_e($aria) . '">';
+    echo '<div class="nu-ws__side-head">'
+        . '<span class="nu-ws__side-kicker">' . nu_e($wsLabel) . '</span>'
+        . '<button type="button" class="nu-ws__toggle" data-ws-toggle aria-expanded="true" title="Collapse sidebar" aria-label="Toggle sidebar">'
+        . nu_lucide('chevron-left', 15)
+        . '</button>'
+        . '</div>';
+    echo '<nav class="nu-ws__side-nav">';
+    foreach ($nav as $item) {
+        $on = $item[0] === $active ? ' class="is-on" aria-current="page"' : '';
+        $hasBadge = !empty($item[4]);
+        $badge = $hasBadge ? '<b class="nu-ws__side-badge">' . (int) $item[4] . '</b>' : '';
+        echo '<a href="' . nu_e($item[2]) . '" data-ws-tab="' . nu_e($item[0]) . '" data-ws-label="' . nu_e($item[1]) . '"' . ($hasBadge ? ' data-has-badge="1"' : '') . ' title="' . nu_e($item[1]) . '" data-spa-link' . $on . '>'
+            . nu_lucide($item[3], 16)
+            . '<span>' . nu_e($item[1]) . '</span>'
+            . $badge
+            . '</a>';
+    }
+    echo '</nav>';
+    $profOn = $active === 'profile' ? ' is-on' : '';
+    echo '<a href="' . nu_e($profileHref) . '" data-ws-tab="profile" data-ws-label="' . nu_e($userName . ' · ' . $roleSub) . '" title="' . nu_e($userName . ' · ' . $roleSub) . '" data-spa-link class="nu-ws__side-user' . $profOn . '">'
+        . '<span class="nu-ws__side-av">' . nu_e($initials) . '</span>'
+        . '<span class="nu-ws__side-umeta"><strong>' . nu_e($userName) . '</strong><small>' . nu_e($roleSub) . '</small></span>'
+        . '</a>';
+    echo '</aside>';
+
+    /* Right workspace stage */
+    echo '<div class="nu-ws__stage">';
+    echo '<div class="nu-dash-top">';
+    echo '<div class="nu-ws__crumb"><span class="nu-ws__crumb-role">' . nu_e($wsLabel) . '</span><span class="nu-ws__crumb-sep">/</span><strong data-nu-ws-title>' . nu_e($activeLabel) . '</strong></div>';
+    echo '<div class="nu-ws__tools">' . $toolsHtml . '</div>';
+    echo '</div>';
+
+    if ($showFlash && file_exists(__DIR__ . '/flash.php')) {
+        include_once __DIR__ . '/flash.php';
+    }
+
+    echo '<div class="nu-dash-grid' . ($hasSpot ? '' : ' nu-dash-grid--full') . '" data-nu-spa-grid>';
+    $bodyCls = trim('nu-ws__body ' . $contentClass);
+    $idAttr  = $contentId !== '' ? ' id="' . nu_e($contentId) . '"' : '';
+    echo '<div class="' . nu_e($bodyCls) . '" data-nu-spa-body' . $idAttr . '>';
+}
+
+/**
+ * Close the unified SPA-style backend shell opened by nu_workspace_open().
+ * Pass optional $spotHtml to render the right-hand seasonal spotlight panel.
+ */
+function nu_workspace_close($spotHtml = '') {
+    echo '</div>';
+    if ($spotHtml !== '') {
+        echo '<aside class="nu-dash-spot">' . $spotHtml . '</aside>';
+    }
+    echo '</div></div></div></section></div>';
 }
 
 } // end guard

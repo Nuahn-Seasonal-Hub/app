@@ -25,11 +25,12 @@ if (!$job) {
 
 // Handle update
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_job'])) {
-    $title       = trim($_POST['title']);
-    $description = trim($_POST['description']);
-    $lat         = $_POST['location_lat'] ?? null;
-    $lng         = $_POST['location_lng'] ?? null;
-    $address     = $_POST['location_address'] ?? null;
+    $title          = trim($_POST['title']);
+    $description    = trim($_POST['description']);
+    $payment_amount = isset($_POST['payment_amount']) ? (float) $_POST['payment_amount'] : (float) ($job['payment_amount'] ?? 0);
+    $lat            = $_POST['location_lat'] ?? null;
+    $lng            = $_POST['location_lng'] ?? null;
+    $address        = $_POST['location_address'] ?? null;
 
     // Validate coordinates
     if (empty($lat) || empty($lng) || !is_numeric($lat) || !is_numeric($lng)) {
@@ -92,72 +93,78 @@ $update->execute([$title, $description, $lat, $lng, $address, $imagePath, $payme
 }
 ?>
 
-<main class="container py-5">
-    <h2 class="text-center mb-4">Edit Job</h2>
-    <div class="card shadow">
-        <div class="card-body">
-            <form method="POST" action="edit_job.php?id=<?= htmlspecialchars($job_id) ?>" enctype="multipart/form-data">
-                <div class="mb-3">
-                    <label class="form-label">Job Title</label>
-                    <input type="text" name="title" class="form-control" value="<?= htmlspecialchars($job['title']) ?>" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Description</label>
-                    <textarea name="description" class="form-control" rows="3" required><?= htmlspecialchars($job['description']) ?></textarea>
-                </div>
-<div class="mb-3">
-    <label class="form-label">Payment Amount (USD)</label>
-    <input type="number" step="0.01" name="payment_amount" class="form-control" 
-           value="<?= htmlspecialchars($job['payment_amount']) ?>" required>
-</div>
+<main class="nu-wrap">
+  <?php
+    $heroActs = '<a class="btn btn-soft btn-sm" href="my_jobs.php">' . nu_lucide('chevron-left', 14) . ' Back to My Jobs</a>';
+    nu_page_hero('Manage Listing', 'Edit <span>Job</span>', 'Update details, payout budget, location pin, or job photo.', $heroActs);
+  ?>
 
-                <!-- Map Selection -->
-                <div class="mb-3">
-                    <label class="form-label">Select Location</label>
-                    <div id="editJobMap" style="height: 300px;"></div>
-                    <input type="hidden" name="location_lat" id="location_lat" value="<?= htmlspecialchars($job['location_lat']) ?>" required>
-                    <input type="hidden" name="location_lng" id="location_lng" value="<?= htmlspecialchars($job['location_lng']) ?>" required>
-                    <input type="text" name="location_address" id="location_address" class="form-control mt-2" 
-                           value="<?= htmlspecialchars($job['location_address']) ?>" placeholder="Nearest address" readonly>
-                </div>
+  <div class="nu-bento">
+    <form method="POST" action="edit_job.php?id=<?= htmlspecialchars($job_id) ?>" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:16px">
+      <div class="nu-grid-2">
+        <label class="field">
+          <span class="label">Job Title</span>
+          <input type="text" name="title" class="input" value="<?= htmlspecialchars($job['title']) ?>" required>
+        </label>
+        <label class="field">
+          <span class="label">Payment Amount (CAD)</span>
+          <input type="number" step="0.01" name="payment_amount" class="input" value="<?= htmlspecialchars($job['payment_amount']) ?>" required>
+        </label>
+      </div>
 
-                <!-- Image Upload -->
-                <div class="mb-3">
-                    <label class="form-label">Job Image</label>
-                    <input type="file" name="job_image" id="job_image" class="form-control" accept="image/*">
-                    <?php if (!empty($job['image'])): ?>
-                        <div class="mt-3">
-                            <img src="../uploads/jobs/<?= htmlspecialchars($job['image']) ?>" 
-                                 alt="Current Job Image" class="img-fluid" style="max-height:200px;">
-                        </div>
-                    <?php endif; ?>
-                    <div class="mt-3">
-                        <img id="preview" src="#" alt="Image Preview" class="img-fluid d-none" style="max-height:200px;">
-                    </div>
-                </div>
+      <label class="field">
+        <span class="label">Description</span>
+        <textarea name="description" class="input" rows="3" required><?= htmlspecialchars($job['description']) ?></textarea>
+      </label>
 
-                <button type="submit" name="update_job" class="btn btn-success">Update Job</button>
-                <a href="my_jobs.php" class="btn btn-secondary">Cancel</a>
-            </form>
+      <div class="field">
+        <span class="label">Select Location</span>
+        <div id="editJobMap" style="height:300px;border-radius:20px;overflow:hidden;border:1px solid var(--line)"></div>
+        <input type="hidden" name="location_lat" id="location_lat" value="<?= htmlspecialchars($job['location_lat']) ?>" required>
+        <input type="hidden" name="location_lng" id="location_lng" value="<?= htmlspecialchars($job['location_lng']) ?>" required>
+        <input type="text" name="location_address" id="location_address" class="input" style="margin-top:8px" value="<?= htmlspecialchars($job['location_address']) ?>" placeholder="Nearest address" readonly>
+      </div>
+
+      <div class="field">
+        <span class="label">Job Photo</span>
+        <input type="file" name="job_image" id="job_image" class="input" accept="image/*">
+        <?php if (!empty($job['image'])): ?>
+          <div style="margin-top:10px">
+            <img src="../uploads/jobs/<?= htmlspecialchars($job['image']) ?>" alt="Current Job Image" style="max-height:180px;border-radius:16px">
+          </div>
+        <?php endif; ?>
+        <div style="margin-top:10px">
+          <img id="preview" src="#" alt="Image Preview" style="max-height:180px;border-radius:16px;display:none">
         </div>
-    </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:6px">
+        <button type="submit" name="update_job" class="btn btn-primary btn-lg">Update Job <?= nu_lucide('arrow-right', 14) ?></button>
+        <a href="my_jobs.php" class="btn btn-soft btn-lg">Cancel</a>
+      </div>
+    </form>
+  </div>
 </main>
 
 <script>
   // Initialize map with existing coordinates
-  initMap('editJobMap', {
-      lat: <?= $job['location_lat'] ?>,
-      lng: <?= $job['location_lng'] ?>,
-      zoom: 13,
-      selectable: true,
-      onSelect: function(lat, lng) {
-          document.getElementById('location_lat').value = lat;
-          document.getElementById('location_lng').value = lng;
-          reverseGeocode(lat, lng, function(address) {
-              document.getElementById('location_address').value = address;
-          });
-      }
-  });
+  if (typeof initMap === 'function') {
+    initMap('editJobMap', {
+        lat: <?= (float) ($job['location_lat'] ?: 53.5461) ?>,
+        lng: <?= (float) ($job['location_lng'] ?: -113.4938) ?>,
+        zoom: 13,
+        selectable: true,
+        onSelect: function(lat, lng) {
+            document.getElementById('location_lat').value = lat;
+            document.getElementById('location_lng').value = lng;
+            if (typeof reverseGeocode === 'function') {
+              reverseGeocode(lat, lng, function(address) {
+                  document.getElementById('location_address').value = address;
+              });
+            }
+        }
+    });
+  }
 
   // Image preview
   document.getElementById('job_image').addEventListener('change', function(event) {
@@ -167,12 +174,12 @@ $update->execute([$title, $description, $lat, $lng, $address, $imagePath, $payme
           const reader = new FileReader();
           reader.onload = function(e) {
               preview.src = e.target.result;
-              preview.classList.remove('d-none');
+              preview.style.display = 'block';
           };
           reader.readAsDataURL(file);
       } else {
           preview.src = "#";
-          preview.classList.add('d-none');
+          preview.style.display = 'none';
       }
   });
 </script>

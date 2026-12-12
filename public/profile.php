@@ -21,19 +21,17 @@ $phoneDigits = preg_replace('/^\+?1/', '', preg_replace('/[^\d+]/', '', (string)
 include "../includes/header.php";
 ?>
 
-<section class="band band--sm">
-  <div class="wrap band__row">
-    <div class="welcome">
+<?php nu_workspace_open(nu_workspace_role(), 'profile'); ?>
+  <header class="pd-head">
+    <div style="display:flex;align-items:center;gap:14px">
       <span class="avatar"><?= nu_e(nu_initials($user['name'] ?? ($_SESSION['user_name'] ?? 'U'))) ?></span>
       <div>
-        <p class="welcome__hi"><?= nu_e(ucfirst($user['role'] ?? '')) ?> account</p>
-        <h1 style="margin:0">Profile Settings</h1>
+        <h1>Profile Settings</h1>
+        <p><?= nu_e(ucfirst($user['role'] ?? '')) ?> account · Contact verification, personal details, and password</p>
       </div>
     </div>
-  </div>
-</section>
-
-<main class="wrap wrap-sm page-body">
+    <a class="btn btn-soft btn-sm" href="profile_notifications.php" data-spa-link><?= nu_lucide('bell', 14) ?> Alert Preferences</a>
+  </header>
 <?php if (isset($_GET['success'])): ?>
   <div class="alert alert-success"><?= nu_icon('check-circle-fill') ?> Changes saved.</div>
 <?php endif; ?>
@@ -61,22 +59,24 @@ include "../includes/header.php";
       <span class="chip <?= $ver['email_ok'] ? 'chip--success' : 'chip--warning' ?>"><?= $ver['email_ok'] ? 'Verified' : ($ver['has_real_email'] ? 'Pending' : 'Not set') ?></span>
     </div>
 <?php if (!$ver['has_real_email']): ?>
-    <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="ob-otp-row mt-2">
+    <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="nu-input-group mt-2">
       <?= nu_csrf_field() ?>
       <input type="hidden" name="do" value="update_client_email">
       <input type="hidden" name="back" value="public/profile.php#verification">
       <input type="email" class="input" name="email" placeholder="you@example.com" required>
-      <button type="submit" class="btn btn-primary">Save &amp; verify email</button>
+      <button type="submit" class="btn btn-primary">Save &amp; verify</button>
     </form>
 <?php elseif (!$ver['email_ok']): ?>
     <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mt-2" id="profEmailOtpForm">
       <?= nu_csrf_field() ?>
       <input type="hidden" name="do" value="verify_email_otp">
       <input type="hidden" name="back" value="public/profile.php#verification">
-      <div class="ob-otp-row">
-        <input type="text" class="input" id="pr-eotp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit email code" value="<?= nu_e($_SESSION['ob_last_email_otp'] ?? '') ?>" required>
-        <button type="button" class="btn btn-outline" id="pr-get-ecode" data-email="<?= nu_e($displayEmail) ?>">Send code</button>
-        <button type="submit" class="btn btn-primary">Verify email</button>
+      <div class="nu-verify-stack">
+        <button type="button" class="btn btn-outline btn-sm" id="pr-get-ecode" data-email="<?= nu_e($displayEmail) ?>">Send email code</button>
+        <div class="nu-input-group">
+          <input type="text" class="input" id="pr-eotp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit email code" value="<?= nu_e($_SESSION['ob_last_email_otp'] ?? '') ?>" required>
+          <button type="submit" class="btn btn-primary">Verify email</button>
+        </div>
       </div>
       <p class="hint" id="pr-eotp-status" aria-live="polite" style="min-height:1.2em;margin-top:6px"></p>
     </form>
@@ -103,10 +103,12 @@ include "../includes/header.php";
         </select>
         <input type="tel" class="input" id="pr-phone" name="phone" value="<?= nu_e($phoneDigits) ?>" placeholder="780 555 1234" maxlength="16" autocomplete="tel-national" required>
       </div>
-      <div class="ob-otp-row">
-        <input type="text" class="input" id="pr-otp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code" required>
-        <button type="button" class="btn btn-outline" id="pr-get-code">Send code</button>
-        <button type="submit" class="btn btn-primary">Verify phone</button>
+      <div class="nu-verify-stack">
+        <button type="button" class="btn btn-outline btn-sm" id="pr-get-code">Send SMS code</button>
+        <div class="nu-input-group">
+          <input type="text" class="input" id="pr-otp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code" required>
+          <button type="submit" class="btn btn-primary">Verify phone</button>
+        </div>
       </div>
       <p class="hint" id="pr-otp-status" aria-live="polite" style="min-height:1.2em;margin-top:6px"></p>
     </form>
@@ -142,8 +144,8 @@ include "../includes/header.php";
       </label>
       <label class="field" for="photo"><span class="label">Profile Photo</span>
         <input type="file" class="input" id="photo" name="photo">
-        <?php if (!empty($user['photo']) && is_file(__DIR__ . '/../uploads/' . basename($user['photo']))): ?>
-          <img src="../uploads/<?= nu_e($user['photo']) ?>" alt="Profile photo" class="preview-img" style="max-width:150px;" loading="lazy">
+        <?php if (nu_upload_exists($user['photo'] ?? '')): ?>
+          <img src="<?= nu_e(nu_upload_url($user['photo'])) ?>" alt="Profile photo" class="preview-img" style="max-width:150px;" loading="lazy">
         <?php endif; ?>
       </label>
       <label class="field" for="theme_preference"><span class="label">Theme Preference</span>
@@ -172,7 +174,7 @@ include "../includes/header.php";
 </div>
 
 <a class="btn btn-danger-soft btn-lg btn-block mt-6" href="logout.php" data-no-prefetch><?= nu_icon('box-arrow-right') ?> Sign out</a>
-</main>
+<?php nu_workspace_close(); ?>
 
 <script>
 (function () {

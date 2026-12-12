@@ -715,15 +715,25 @@ function ob_email_verify_token($token) {
     return $u;
 }
 
-/** Store a provider profile picture into uploads/ using GD re-encoding (strips EXIF). */
+/** Store a provider/client profile picture (Cloudinary when configured, otherwise local uploads/) using GD re-encoding (strips EXIF). */
 function ob_avatar_store($uid, $field = 'avatar') {
     $files = mk_files($field);
     if (!$files) return null;
     $dir = __DIR__ . '/../uploads';
     if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-        throw new MkError('Profile photo uploads are unavailable right now.');
+        $dir = sys_get_temp_dir();
     }
     $r = mk_image_reencode($files[0], $dir);
+    if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
+        nu_cloudinary_ensure_schema();
+        $up = nu_cloudinary_upload($r['path'], 'avatars', 'image');
+        if (!empty($up['ok']) && $up['url'] !== '') {
+            @unlink($r['path']);
+            ob_user_update($uid, ['photo' => $up['url']]);
+            mk_audit('profile.photo', 'user', (int) $uid, 'cloudinary:' . $up['public_id'], (int) $uid, 'provider');
+            return $up['url'];
+        }
+    }
     $fname = 'profile_' . $r['name'];
     $dest = $dir . '/' . $fname;
     if (!@rename($r['path'], $dest)) {
@@ -734,19 +744,27 @@ function ob_avatar_store($uid, $field = 'avatar') {
     return $fname;
 }
 
-/** Store a private verification selfie under uploads/jobs/_docs/{uid}/ and update users.selfie_photo. */
+/** Store a private verification selfie (Cloudinary when configured, otherwise uploads/jobs/_docs/{uid}/) and update users.selfie_photo. */
 function ob_selfie_store($uid, $field = 'selfie') {
     $files = mk_files($field);
     if (!$files) throw new MkError('Choose a clear selfie photo to upload.');
     $dir = mk_upload_dir('_docs/' . (int) $uid);
     $r = mk_image_reencode($files[0], $dir);
-    $rel = '_docs/' . (int) $uid . '/' . $r['name'];
+    $storedPath = '_docs/' . (int) $uid . '/' . $r['name'];
+    if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
+        nu_cloudinary_ensure_schema();
+        $up = nu_cloudinary_upload($r['path'], 'selfies/' . (int) $uid, 'image');
+        if (!empty($up['ok']) && $up['url'] !== '') {
+            @unlink($r['path']);
+            $storedPath = $up['url'];
+        }
+    }
     ob_user_update($uid, [
-        'selfie_photo'  => $rel,
+        'selfie_photo'  => $storedPath,
         'face_verified' => 'pending',
     ]);
-    mk_audit('selfie.uploaded', 'user', (int) $uid, $rel, (int) $uid, 'provider');
-    return $rel;
+    mk_audit('selfie.uploaded', 'user', (int) $uid, $storedPath, (int) $uid, 'provider');
+    return $storedPath;
 }
 
 /** Validate social & website URLs (matching UrbanTasker domain rules). */

@@ -34,11 +34,12 @@ $logs = $stmt->fetchAll();
 
 include "../../includes/header.php";
 $export = "../../actions/export_notifications.php?group=" . urlencode($group) . "&keyword=" . urlencode($keyword) . "&start=" . urlencode($start) . "&end=" . urlencode($end);
-nu_band('clock', 'Messaging', 'Notification History', 'The last 50 notices sent, newest first.',
-    '<a class="btn btn-light" href="' . nu_e($export) . '">' . nu_icon('file-earmark-text') . ' Export to CSV</a>');
+nu_workspace_open('admin', 'reports');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Notification History</h1><p>The last 50 notices sent, newest first.</p></div>
+    <a class="btn btn-primary btn-sm" href="<?= nu_e($export) ?>"><?= nu_icon('file-earmark-text') ?> Export to CSV</a>
+  </header>
   <form method="GET" class="card card-pad" data-reveal>
     <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end">
       <label class="field"><span class="label">Group</span>
@@ -78,6 +79,6 @@ nu_band('clock', 'Messaging', 'Notification History', 'The last 50 notices sent,
     </table>
   </div>
 <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php include "../../includes/footer.php"; ?>

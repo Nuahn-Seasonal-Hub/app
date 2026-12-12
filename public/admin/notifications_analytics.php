@@ -26,11 +26,12 @@ $counts = array_map('intval', array_column($trendData, 'count'));
 $total = array_sum($groupCounts);
 
 include "../../includes/header.php";
-nu_band('bar-chart-line', 'Messaging', 'Notification Analytics', 'Who receives notices, how often, and how many override preferences.',
-    '<a class="btn btn-light" href="notifications_history.php">' . nu_icon('clock') . ' History</a>');
+nu_workspace_open('admin', 'analytics');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Notification Analytics</h1><p>Who receives notices, how often, and how many override preferences.</p></div>
+    <a class="btn btn-soft btn-sm" href="notifications_history.php" data-spa-link><?= nu_icon('clock') ?> History</a>
+  </header>
 <?php if ($total === 0): ?>
   <?php nu_empty('bar-chart-line', 'No notifications sent yet.', 'Charts appear once notices have been sent from the control panel.', '<a class="btn btn-primary" href="notifications.php">' . nu_icon('send') . ' Send a notification</a>'); ?>
 <?php else: ?>
@@ -40,7 +41,7 @@ nu_band('bar-chart-line', 'Messaging', 'Notification Analytics', 'Who receives n
   </div>
   <div class="card chart-card mt-6" data-reveal><h3><?= nu_icon('graph-up-arrow') ?> Notifications per day (30 days)</h3><div class="chart-box"><canvas id="trendChart"></canvas></div></div>
 <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php if ($total > 0): ?>
 <script>

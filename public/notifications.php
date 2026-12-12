@@ -61,65 +61,67 @@ try {
 $csrf = csrf_token();
 include_once("../includes/header.php");
 ?>
-<main class="screen">
-  <div class="screen__head">
-    <div>
-      <h1>Notifications</h1>
-      <p>Job updates, messages, weather alerts, and account notices.</p>
+<?php nu_workspace_open(nu_workspace_role(), 'updates'); ?>
+  <header class="pd-head">
+    <div><h1>Your Notifications</h1><p>Job updates, direct messages, weather alerts, and account notices.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <?php if ($unreadCount > 0): ?>
+        <form method="post" action="notifications.php" style="display:inline">
+          <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
+          <input type="hidden" name="action" value="read_all">
+          <button type="submit" class="btn btn-primary btn-sm"><?= nu_lucide('check', 14) ?> Mark all read (<?= (int) $unreadCount ?>)</button>
+        </form>
+      <?php endif; ?>
+      <a class="btn btn-soft btn-sm" href="profile_notifications.php" data-spa-link><?= nu_lucide('settings', 14) ?> Preferences</a>
     </div>
-    <?php if ($unreadCount > 0): ?>
-      <form method="post" action="notifications.php">
-        <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
-        <input type="hidden" name="action" value="read_all">
-        <button type="submit" class="btn btn-outline-primary btn-sm">Mark all read (<?= $unreadCount ?>)</button>
-      </form>
-    <?php endif; ?>
+  </header>
+
+  <div style="margin-bottom:18px">
+    <nav class="filters" aria-label="Filter notifications">
+      <a href="?filter=all"<?= $filter === 'all' ? ' aria-current="true"' : '' ?>>All</a>
+      <a href="?filter=unread"<?= $filter === 'unread' ? ' aria-current="true"' : '' ?>>Unread (<?= (int) $unreadCount ?>)</a>
+    </nav>
   </div>
 
-  <nav class="filters mb-3" aria-label="Filter notifications">
-    <a href="?filter=all"<?= $filter === 'all' ? ' aria-current="true"' : '' ?>>All</a>
-    <a href="?filter=unread"<?= $filter === 'unread' ? ' aria-current="true"' : '' ?>>Unread (<?= $unreadCount ?>)</a>
-  </nav>
-
   <?php if (!$notifications): ?>
-    <div class="card">
-      <div class="nu-empty-box">
-        <div class="nu-empty-box__ic"><?= nu_lucide('bell', 24) ?></div>
-        <div class="fw-semibold mb-1"><?= $filter === 'unread' ? 'All caught up' : 'No notifications yet' ?></div>
-        <p class="small text-muted mb-0"><?= $filter === 'unread' ? 'You have no unread notifications.' : 'Job updates, messages, and weather alerts will appear here.' ?></p>
-      </div>
+    <div class="nu-empty-card">
+      <div class="nu-empty-box__ic"><?= nu_lucide('bell', 24) ?></div>
+      <div style="font-weight:700"><?= $filter === 'unread' ? 'All caught up' : 'No notifications yet' ?></div>
+      <p style="font-size:13px;color:var(--muted);margin:0"><?= $filter === 'unread' ? 'You have no unread notifications.' : 'Job updates, messages, and weather alerts will appear here.' ?></p>
     </div>
   <?php else: ?>
-    <div class="list-group">
-      <?php foreach ($notifications as $n): ?>
-        <div class="list-group-item d-flex justify-content-between align-items-start gap-3 <?= empty($n['is_read']) ? 'nu-unread' : '' ?>">
-          <div>
-            <div class="fw-semibold d-flex align-items-center gap-2">
-              <?php if (empty($n['is_read'])): ?><span class="nu-pill">New</span><?php endif; ?>
-              <span><?= nu_e($n['title']) ?></span>
+    <div class="nu-thread-list">
+      <?php foreach ($notifications as $n):
+        $isUnread = empty($n['is_read']);
+      ?>
+        <div class="nu-thread-row<?= $isUnread ? ' nu-thread-row--unread' : '' ?>" style="align-items:flex-start;justify-content:space-between">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <?php if ($isUnread): ?><span class="nu-pill">New</span><?php endif; ?>
+              <strong style="font-size:14px"><?= nu_e($n['title']) ?></strong>
             </div>
-            <div class="small text-muted mt-1"><?= nu_e($n['message']) ?></div>
-            <div class="small text-muted mt-1 nu-tabnums"><?= nu_lucide('clock', 12) ?> <?= nu_e(date('M j, Y g:i A', strtotime($n['created_at']))) ?></div>
+            <div style="font-size:13px;color:var(--muted);margin-top:4px"><?= nu_e($n['message']) ?></div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:6px;display:inline-flex;align-items:center;gap:5px" class="nu-tabnums"><?= nu_lucide('clock', 12) ?> <?= nu_e(date('M j, Y g:i A', strtotime($n['created_at']))) ?></div>
           </div>
-          <div class="d-flex gap-1">
-            <?php if (empty($n['is_read'])): ?>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <?php if ($isUnread): ?>
               <form method="post" action="notifications.php">
                 <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
                 <input type="hidden" name="action" value="read">
                 <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
-                <button type="submit" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" title="Mark as read"><?= nu_lucide('check', 14) ?> Read</button>
+                <button type="submit" class="btn btn-soft btn-sm" title="Mark as read"><?= nu_lucide('check', 14) ?> Read</button>
               </form>
             <?php endif; ?>
             <form method="post" action="notifications.php">
               <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
-              <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete notification" aria-label="Delete"><?= nu_lucide('trash-2', 14) ?></button>
+              <button type="submit" class="btn btn-danger-soft btn-sm" title="Delete notification" aria-label="Delete"><?= nu_lucide('trash-2', 14) ?></button>
             </form>
           </div>
         </div>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 <?php include_once("../includes/footer.php"); ?>

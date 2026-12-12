@@ -21,12 +21,15 @@ $recent = $pdo->query("
 ")->fetchAll();
 
 include "../../includes/header.php";
-
-nu_band('speedometer2', ucfirst($_SESSION['role']) . ' tools', 'Admin overview', 'Accounts, jobs and the latest activity across the platform.',
-    '<a class="btn btn-glass" href="manage_users.php">' . nu_icon('people') . ' Users</a><a class="btn btn-light" href="../dashboard.php">' . nu_icon('bar-chart-line') . ' Dashboard</a>');
+nu_workspace_open('admin', 'home');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Admin overview</h1><p>Accounts, jobs and the latest activity across the platform.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-soft btn-sm" href="manage_users.php" data-spa-link><?= nu_icon('people') ?> Users</a>
+      <a class="btn btn-primary btn-sm" href="../dashboard.php"><?= nu_icon('bar-chart-line') ?> Dashboard</a>
+    </div>
+  </header>
   <div class="grid grid-stats">
     <div class="stat" data-reveal style="--i:0"><span class="stat__icon stat__icon--navy"><?= nu_icon('people-fill') ?></span><div><div class="stat__label">Users</div><div class="stat__value" data-count="<?= (int) $totalUsers ?>"><?= (int) $totalUsers ?></div></div></div>
     <div class="stat" data-reveal style="--i:1"><span class="stat__icon stat__icon--success"><?= nu_icon('person-badge') ?></span><div><div class="stat__label">Providers</div><div class="stat__value" data-count="<?= (int) $totalProviders ?>"><?= (int) $totalProviders ?></div></div></div>
@@ -89,6 +92,6 @@ nu_band('speedometer2', ucfirst($_SESSION['role']) . ' tools', 'Admin overview',
     </table>
   </div>
 <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php include "../../includes/footer.php"; ?>

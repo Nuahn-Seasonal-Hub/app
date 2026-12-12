@@ -4,11 +4,15 @@ require_once "../../config/init.php";
 requireLogin(STAFF_ROLES);
 
 include "../../includes/header.php";
-nu_band('bell', 'Messaging', 'Admin Notification Control Panel', 'Send a notice to everyone or to one group of users.',
-    '<a class="btn btn-glass" href="notifications_history.php">' . nu_icon('clock') . ' History</a><a class="btn btn-light" href="notifications_analytics.php">' . nu_icon('bar-chart-line') . ' Analytics</a>');
+nu_workspace_open('admin', 'broadcasts');
 ?>
-
-<main class="wrap-sm page-body">
+  <header class="pd-head">
+    <div><h1>Admin Notification Control Panel</h1><p>Send a notice to everyone or to one group of users.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-soft btn-sm" href="notifications_history.php" data-spa-link><?= nu_icon('clock') ?> History</a>
+      <a class="btn btn-primary btn-sm" href="notifications_analytics.php"><?= nu_icon('bar-chart-line') ?> Analytics</a>
+    </div>
+  </header>
   <div class="card card-pad" data-reveal>
     <form action="../../actions/send_notification.php" method="POST">
       <div class="form-grid">
@@ -31,6 +35,6 @@ nu_band('bell', 'Messaging', 'Admin Notification Control Panel', 'Send a notice 
       <button type="submit" class="btn btn-danger mt-6"><?= nu_icon('send') ?> Send Notification</button>
     </form>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php include "../../includes/footer.php"; ?>

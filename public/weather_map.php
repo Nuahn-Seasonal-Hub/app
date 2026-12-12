@@ -68,26 +68,26 @@ foreach ($jobs as $j) {
 
 include_once("../includes/header.php");
 ?>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<main class="screen">
-  <div class="screen__head">
-    <div>
-      <h1>Weather Risk Map</h1>
-      <p>Active jobs overlaid with synced weather forecasts and risk severity.</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-outline-secondary btn-sm" href="<?= nu_e(nu_url('public/weather_jobs_report.php')) ?>">Weather Jobs Report</a>
-      <a class="btn btn-outline-secondary btn-sm" href="<?= nu_e(nu_url('public/calendar.php')) ?>">Weather Calendar</a>
-      <?php if ($isStaff): ?>
-        <button type="button" class="btn btn-primary btn-sm" id="syncWxBtn">Sync Forecasts Now</button>
-      <?php endif; ?>
-    </div>
-  </div>
+<main class="nu-wrap">
+  <?php
+    $heroActs = '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/weather_jobs_report.php')) . '">' . nu_lucide('cloud-rain', 14) . ' Weather Report</a>'
+              . '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/calendar.php')) . '">' . nu_lucide('calendar', 14) . ' Weather Calendar</a>';
+    if ($isStaff) {
+        $heroActs .= '<button type="button" class="btn btn-primary btn-sm" id="syncWxBtn">' . nu_lucide('refresh-cw', 14) . ' Sync Forecasts</button>';
+    }
+    $asideHtml = '<div class="nu-glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px">'
+               . '<div><div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">Active Pins</div><div style="font-size:1.35rem;font-weight:800" class="nu-tabnums">' . count($markers) . '</div></div>'
+               . '<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="nu-pill nu-pill--danger">High</span><span class="nu-pill nu-pill--warn">Mod</span><span class="nu-pill nu-pill--ok">Low</span></div>'
+               . '</div>';
+    nu_page_hero('Live Weather Sync', 'Weather <span>Risk Map</span>', 'Active jobs overlaid with synced weather forecasts and risk severity across Canadian cities.', $heroActs, $asideHtml);
+  ?>
 
   <?php if ($alerts): ?>
-    <div class="alert alert-warning mb-4">
-      <strong>Active Weather Alerts (<?= count($alerts) ?>)</strong>
-      <ul class="mb-0 mt-2 small">
+    <div class="nu-alert-strip">
+      <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;margin-bottom:8px">
+        <?= nu_lucide('alert-triangle', 16) ?> Active Weather Alerts (<?= count($alerts) ?>)
+      </div>
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;display:flex;flex-direction:column;gap:4px">
         <?php foreach (array_slice($alerts, 0, 5) as $al): ?>
           <li>
             <strong><?= nu_e($al['city']) ?> (<?= nu_e($al['forecast_date']) ?>)</strong> —
@@ -98,14 +98,11 @@ include_once("../includes/header.php");
     </div>
   <?php endif; ?>
 
-  <div class="card shadow-sm">
-    <div class="card-body p-0">
-      <div id="nuWeatherMap" style="height:520px;width:100%;border-radius:var(--bs-border-radius,8px)"></div>
-    </div>
+  <div class="nu-map-frame">
+    <div id="nuWeatherMap" style="height:540px;width:100%"></div>
   </div>
 </main>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function () {
   var markers = <?= json_encode($markers, JSON_UNESCAPED_SLASHES) ?>;

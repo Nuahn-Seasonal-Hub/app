@@ -59,9 +59,7 @@ $trades = $prof ? mk_trades($prof) : [];
 $tradeNames = array_map(function ($t) { return $t === 'snow-removal' ? 'snow removal' : 'mobile mechanics'; }, $trades);
 include_once("../includes/header.php");
 ?>
-<div class="console">
-  <?= nu_console_nav(nu_provider_nav(), 'open', 'Contractor workspace', 'Choose the jobs<br>that suit<br>your day.') ?>
-  <main class="console__main oj-page" id="open-jobs">
+<?php nu_workspace_open('provider', 'open', ['content_class' => 'oj-page', 'content_id' => 'open-jobs']); ?>
     <header class="pd-head">
       <div><h1>Open jobs near you</h1><p>Accept at the client’s price or send your own. Verified clients, funds held before you start.</p></div>
       <?= mk_test_note() ?>
@@ -77,11 +75,13 @@ include_once("../includes/header.php");
 <?php else: ?>
     <div class="oj-bar">
       <nav class="oj-filters" aria-label="Filter jobs"><?php foreach ($filters as $k => $l): ?><a href="?f=<?= nu_e($k) ?><?= $manualCity !== '' ? '&city=' . rawurlencode($manualCity) : '' ?>"<?= $k === $f ? ' aria-current="true"' : '' ?>><?= nu_e($l) ?></a><?php endforeach; ?></nav>
-      <form method="get" style="display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line)">
+      <form method="get" class="nu-input-group nu-input-group--sm oj-city-group">
         <input type="hidden" name="f" value="<?= nu_e($f) ?>">
-        <?= nu_lucide('map-pin', 14) ?>
-        <input type="text" name="city" value="<?= nu_e($manualCity) ?>" placeholder="Switch city (e.g. Edmonton)" style="border:0;background:transparent;color:var(--ink);font-size:12px;outline:none;width:155px">
-        <button type="submit" class="btn btn-primary btn-sm" style="padding:4px 12px;font-size:12px">Go</button>
+        <span class="nu-input-group__field">
+          <?= nu_lucide('map-pin', 14) ?>
+          <input type="text" class="input input--sm" name="city" value="<?= nu_e($manualCity) ?>" placeholder="Switch city (e.g. Edmonton)">
+        </span>
+        <button type="submit" class="btn btn-primary btn-sm">Go</button>
       </form>
       <?= mk_form('online_toggle', ['online' => $prof['is_online'] ? '0' : '1'], 'class="oj-on"', 'provider_home.php') ?>
         <button type="submit" class="btn btn-ghost btn-sm"><?= $prof['is_online'] ? nu_icon('check-circle-fill') . ' Online · go offline' : nu_icon('pause-circle') . ' Offline · go online' ?></button></form>
@@ -97,8 +97,7 @@ include_once("../includes/header.php");
     </div>
 <?php endif; ?>
     <p class="oj-foot"><a href="<?= nu_e(nu_url('public/provider_dashboard.php')) ?>#earnings"><?= nu_icon('wallet2') ?> See what you have earned</a></p>
-  </main>
-</div>
+<?php nu_workspace_close(); ?>
 <script src="<?= nu_e(nu_asset('public/assets/jobs.js')) ?>" defer></script>
 <script>
 document.addEventListener('oj:skip', function () { var l = document.getElementById('oj-list'); if (l && !l.querySelector('[data-oj]:not([hidden])')) document.getElementById('oj-empty').hidden = false; });

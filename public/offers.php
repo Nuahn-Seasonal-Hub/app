@@ -27,13 +27,21 @@ $alerted = count(mk_nearby_contractors($task, 50));
 $d = mk_details($task);
 $boostMax = (int) MK_BOOST_MAX;
 include_once("../includes/header.php");
+nu_workspace_open(nu_workspace_role(), 'bookings', ['content_class' => 'of']);
 ?>
-<main class="screen of">
-  <p class="crumbs"><a href="<?= nu_e(nu_url('public/bookings.php')) ?>">My bookings</a> / Offers</p>
+  <header class="pd-head">
+    <div>
+      <h1>Review offers</h1>
+      <p><?= nu_e(mk_ref($task)) ?> · posted <?= nu_e(mk_ago((int) (time() - strtotime($task['created_at'])))) ?></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <?= mk_test_note() ?>
+      <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/bookings.php')) ?>" data-spa-link><?= nu_lucide('chevron-left', 14) ?> Back</a>
+    </div>
+  </header>
 <?php if ($posted): ?>
   <p class="of-posted" role="status"><?= nu_icon('check-circle-fill') ?> <span><b>Task posted.</b> Verified contractors nearby have been alerted. Nothing is charged yet.</span></p>
 <?php endif; ?>
-  <div class="screen__head"><div><h1>Review offers</h1><p><?= nu_e(mk_ref($task)) ?> · posted <?= nu_e(mk_ago((int) (time() - strtotime($task['created_at'])))) ?></p></div><?= mk_test_note() ?></div>
 
   <section class="sv-card of-task">
     <div class="of-task__top"><span class="of-task__ic"><?= nu_icon('snow') ?></span><div><h2><?= nu_e($task['title']) ?></h2><p><?= nu_icon('geo-alt') ?> <?= nu_e($task['address']) ?></p></div></div>
@@ -127,7 +135,7 @@ include_once("../includes/header.php");
       </form>
     </details>
   </section>
-</main>
+<?php nu_workspace_close(); ?>
 <?php if ($cards): ?>
 <script>
 (function () {

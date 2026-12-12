@@ -95,6 +95,7 @@ $bodyClass = [
         var sm = localStorage.getItem('nuahn-season-mode');
         var s = localStorage.getItem('nuahn-season');
         if ((sm === 'manual' || (!sm && s)) && (s === 'winter' || s === 'spring' || s === 'summer' || s === 'fall')) { e.setAttribute('data-season', s); }
+        if (localStorage.getItem('nuahn-ws-collapsed') === '1') { e.setAttribute('data-ws-collapsed', '1'); }
       } catch (_) {}
     })(document);
     window.NUAHN_MAP_CFG = <?= json_encode(nu_map_config(), JSON_UNESCAPED_SLASHES) ?>;

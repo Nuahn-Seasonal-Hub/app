@@ -17,70 +17,141 @@ $earn = mk_contractor_earnings($uid);
 $hour = (int) date('G');
 $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
 include_once("../includes/header.php");
+$comingToYou = (float) ($earn['sum']['held'] ?? 0) + (float) ($earn['sum']['pending'] ?? 0);
+$spotJob = $mine[0] ?? null;
 ?>
 
-<section class="band">
-  <div class="wrap band__row">
-    <div class="welcome enter">
-      <span class="avatar"><?= nu_e(nu_initials($ctr['name'] ?? $first)) ?></span>
-      <div>
-        <p class="welcome__hi"><?= $greet ?>,</p>
-        <h1 style="margin:0">Welcome, <?= nu_e($first) ?>!</h1>
+<?php nu_workspace_open('provider', 'home', ['has_spot' => true]); ?>
+    <?php if (!$approved): ?>
+      <div class="nu-alert-strip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <?= nu_lucide('alert-triangle', 17) ?>
+          <span>Your application is <strong><?= nu_e(str_replace('_', ' ', $prof['vetting_status'] ?? 'draft')) ?></strong>. You can see and send offers on open jobs once Nuahn approves you.</span>
+        </div>
+        <a class="btn btn-primary btn-sm" href="contractor_setup.php" data-spa-link>Open application <?= nu_lucide('arrow-right', 13) ?></a>
       </div>
-    </div>
-    <a class="btn btn-light enter" style="--i:1" href="open_jobs.php"><?= nu_icon('megaphone') ?> Open jobs</a>
-  </div>
-</section>
+    <?php endif; ?>
 
-<main class="wrap page-body">
-    <?php include_once("../includes/flash.php"); ?>
-<?php if (!$approved): ?>
-    <p class="mk-note mk-note--warn"><?= nu_icon('exclamation-circle') ?> <span>Your application is <b><?= nu_e(str_replace('_', ' ', $prof['vetting_status'] ?? 'draft')) ?></b>. You can see and send offers on open jobs once Nuahn approves you. <a href="contractor_setup.php">Open your application</a>.</span></p>
-<?php endif; ?>
-    <div class="grid grid-stats">
-        <a class="stat" href="open_jobs.php" data-reveal style="--i:0;color:inherit"><span class="stat__icon"><?= nu_icon('megaphone') ?></span><span><b class="stat__n"><?= count($board) ?></b><span class="stat__l">Open jobs near you</span></span></a>
-        <a class="stat" href="provider_dashboard.php#today-list" data-reveal style="--i:1;color:inherit"><span class="stat__icon stat__icon--success"><?= nu_icon('clipboard-check-fill') ?></span><span><b class="stat__n"><?= count($mine) ?></b><span class="stat__l">Your active jobs</span></span></a>
-        <a class="stat" href="provider_dashboard.php#earnings" data-reveal style="--i:2;color:inherit"><span class="stat__icon stat__icon--navy"><?= nu_icon('wallet2') ?></span><span><b class="stat__n">$<?= number_format((float) $earn['sum']['held'] + (float) $earn['sum']['pending'], 0) ?></b><span class="stat__l">Coming to you</span></span></a>
-    </div>
+          <div class="nu-dash-kpi-row">
+            <a class="nu-dash-kpi" href="open_jobs.php">
+              <div class="nu-dash-kpi__lbl"><span>Open Near You</span><span class="nu-pill"><?= nu_lucide('briefcase', 12) ?></span></div>
+              <div class="nu-dash-kpi__val"><?= count($board) ?></div>
+              <div class="nu-dash-kpi__sub">Available to bid</div>
+            </a>
+            <a class="nu-dash-kpi" href="provider_dashboard.php#today-list">
+              <div class="nu-dash-kpi__lbl"><span>Active Jobs</span><span class="nu-pill nu-pill--ok"><?= nu_lucide('check-circle', 12) ?></span></div>
+              <div class="nu-dash-kpi__val"><?= count($mine) ?></div>
+              <div class="nu-dash-kpi__sub">Escrow confirmed</div>
+            </a>
+            <a class="nu-dash-kpi" href="provider_dashboard.php#earnings">
+              <div class="nu-dash-kpi__lbl"><span>Coming to You</span><span class="nu-pill"><?= nu_lucide('wallet', 12) ?></span></div>
+              <div class="nu-dash-kpi__val">$<?= number_format($comingToYou, 0) ?></div>
+              <div class="nu-dash-kpi__sub">Held &amp; pending</div>
+            </a>
+          </div>
 
-    <div class="section-title"><h2>Quick actions</h2></div>
-    <div class="grid grid-2">
-        <a class="tile" href="open_jobs.php" data-reveal style="--i:0">
-            <span class="tile__icon"><?= nu_icon('megaphone') ?></span>
-            <span><span class="tile__title" style="display:block">Open jobs near you</span><span class="tile__text">Accept at the client’s price or send a counter-bid.</span></span>
-            <span class="tile__chev"><?= nu_icon('chevron-right') ?></span>
-        </a>
-        <a class="tile" href="provider_dashboard.php#today-list" data-reveal style="--i:1">
-            <span class="tile__icon"><?= nu_icon('camera') ?></span>
-            <span><span class="tile__title" style="display:block">Submit a completion report</span><span class="tile__text">Add before and after photos so the client can approve and release payment.</span></span>
-            <span class="tile__chev"><?= nu_icon('chevron-right') ?></span>
-        </a>
-        <a class="tile" href="provider_dashboard.php#earnings" data-reveal style="--i:2">
-            <span class="tile__icon tile__icon--navy"><?= nu_icon('wallet2') ?></span>
-            <span><span class="tile__title" style="display:block">Earnings and payouts</span><span class="tile__text">See your payout after Nuahn’s commission on each job.</span></span>
-            <span class="tile__chev"><?= nu_icon('chevron-right') ?></span>
-        </a>
-        <a class="tile" href="contractor.php?id=<?= (int) $uid ?>" data-reveal style="--i:3">
-            <span class="tile__icon tile__icon--soft"><?= nu_icon('person-vcard') ?></span>
-            <span><span class="tile__title" style="display:block">Your public profile</span><span class="tile__text">See what clients see: badges, rating and reviews.</span></span>
-            <span class="tile__chev"><?= nu_icon('chevron-right') ?></span>
-        </a>
-    </div>
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h2 style="font-size:1rem;margin:0">Quick Actions</h2>
+              <a href="provider_dashboard.php" style="font-size:12px;font-weight:600;color:var(--accent);text-decoration:none">Open Full Console &rarr;</a>
+            </div>
+            <div class="nu-dash-progrid">
+              <a class="nu-dash-card" href="open_jobs.php" style="text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span style="width:38px;height:38px;border-radius:14px;background:var(--accent-bg);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0"><?= nu_lucide('briefcase', 17) ?></span>
+                  <div>
+                    <div style="font-size:13px;font-weight:700">Open jobs near you</div>
+                    <div style="font-size:11.5px;color:var(--muted)">Accept at target price or counter-bid</div>
+                  </div>
+                </div>
+                <?= nu_lucide('arrow-up-right', 15) ?>
+              </a>
+              <a class="nu-dash-card" href="provider_dashboard.php#today-list" style="text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span style="width:38px;height:38px;border-radius:14px;background:var(--accent-bg);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0"><?= nu_lucide('check-circle', 17) ?></span>
+                  <div>
+                    <div style="font-size:13px;font-weight:700">Completion reports</div>
+                    <div style="font-size:11.5px;color:var(--muted)">Upload before &amp; after photo proof</div>
+                  </div>
+                </div>
+                <?= nu_lucide('arrow-up-right', 15) ?>
+              </a>
+              <a class="nu-dash-card" href="provider_dashboard.php#earnings" style="text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span style="width:38px;height:38px;border-radius:14px;background:var(--accent-bg);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0"><?= nu_lucide('wallet', 17) ?></span>
+                  <div>
+                    <div style="font-size:13px;font-weight:700">Earnings &amp; payouts</div>
+                    <div style="font-size:11.5px;color:var(--muted)">Commission &amp; escrow breakdown</div>
+                  </div>
+                </div>
+                <?= nu_lucide('arrow-up-right', 15) ?>
+              </a>
+              <a class="nu-dash-card" href="contractor.php?id=<?= (int) $uid ?>" style="text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span style="width:38px;height:38px;border-radius:14px;background:var(--accent-bg);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0"><?= nu_lucide('shield-check', 17) ?></span>
+                  <div>
+                    <div style="font-size:13px;font-weight:700">Public profile</div>
+                    <div style="font-size:11.5px;color:var(--muted)">Badges, ratings &amp; client reviews</div>
+                  </div>
+                </div>
+                <?= nu_lucide('arrow-up-right', 15) ?>
+              </a>
+            </div>
+          </div>
 
-    <div class="section-title"><h2>Open jobs near you</h2><a class="btn btn-ghost btn-sm" href="open_jobs.php">See all <?= nu_icon('arrow-right') ?></a></div>
-    <div class="list">
-        <?php foreach (array_slice($board, 0, 3) as $n => $job): ?>
-        <a class="list-row" href="open_jobs.php" data-reveal style="--i:<?= $n ?>">
-            <span class="list-row__icon"><?= nu_icon($job['service'] === 'snow-removal' ? 'snow' : 'wrench-adjustable') ?></span>
-            <span class="list-row__main">
-                <span class="list-row__title" style="display:block;color:var(--ink)"><?= nu_e($job['title']) ?></span>
-                <span class="list-row__sub" style="display:block"><?= nu_e($job['area']) ?> · <?= $job['km'] !== null ? nu_e(number_format((float) $job['km'], 1)) . ' km' : 'distance n/a' ?> · <?= nu_e(mk_when($job)) ?></span>
-            </span>
-            <span class="list-row__side"><strong style="color:var(--ink)"><?= $job['price'] > 0 ? '$' . (int) $job['price'] : 'Quote' ?></strong><?= nu_icon('chevron-right', 'muted') ?></span>
-        </a>
-        <?php endforeach; ?>
-        <?php if (!$board): nu_empty('megaphone', 'No open jobs right now', 'New tasks appear here as clients post them.'); endif; ?>
-    </div>
-</main>
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h2 style="font-size:1rem;margin:0">Open Jobs Near You</h2>
+              <a href="open_jobs.php" style="font-size:12px;font-weight:600;color:var(--accent);text-decoration:none">See all &rarr;</a>
+            </div>
+            <div class="nu-dash-table">
+              <div class="nu-dash-thead">
+                <span>Job</span><span>Area</span><span style="text-align:right">Target</span><span style="text-align:right">Distance</span>
+              </div>
+              <?php if (!$board): ?>
+                <div style="text-align:center;padding:24px;color:var(--muted);font-size:12.5px">No open jobs right now. New tasks appear here as clients post them.</div>
+              <?php else: ?>
+                <?php foreach (array_slice($board, 0, 5) as $job): ?>
+                  <a class="nu-dash-trow" href="open_jobs.php">
+                    <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($job['title']) ?></span>
+                    <span style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($job['area']) ?></span>
+                    <span style="text-align:right;font-weight:700" class="nu-tabnums"><?= $job['price'] > 0 ? '$' . (int) $job['price'] : 'Quote' ?></span>
+                    <span style="text-align:right;color:var(--muted)" class="nu-tabnums"><?= $job['km'] !== null ? nu_e(number_format((float) $job['km'], 1)) . ' km' : '—' ?></span>
+                  </a>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </div>
+          </div>
+<?php ob_start(); ?>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="width:42px;height:42px;border-radius:999px;background:rgba(255,255,255,.2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700"><?= nu_e(nu_initials($ctr['name'] ?? $first)) ?></span>
+            <div>
+              <div style="font-size:13.5px;font-weight:700"><?= nu_e($greet . ', ' . $first) ?></div>
+              <div style="font-size:11.5px;opacity:.82"><?= $approved ? (!empty($prof['is_online']) ? 'Online · receiving alerts' : 'Approved Pro') : 'Vetting in progress' ?></div>
+            </div>
+          </div>
+          <a href="contractor_setup.php" data-spa-link style="width:36px;height:36px;border-radius:999px;background:#fff;color:#14171F;display:inline-flex;align-items:center;justify-content:center" title="Settings"><?= nu_lucide('settings', 15) ?></a>
+        </div>
+
+        <div class="nu-dash-spot__box">
+          <?php if ($spotJob): ?>
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.78;font-weight:600">Next Active Job #<?= (int) $spotJob['id'] ?></div>
+            <div style="font-size:1.15rem;font-weight:800;margin-top:4px"><?= nu_e($spotJob['title']) ?></div>
+            <div style="font-size:12px;opacity:.84;margin-top:4px"><?= nu_e(mk_area($spotJob['address'])) ?> · <?= nu_e(mk_when($spotJob)) ?></div>
+          <?php else: ?>
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.78;font-weight:600">Provider Status</div>
+            <div style="font-size:1.2rem;font-weight:800;margin-top:4px"><?= $ctr && $ctr['reviews'] ? number_format((float) $ctr['rating'], 1) . ' ★ Rating' : 'Ready for Dispatch' ?></div>
+            <div style="font-size:12px;opacity:.84;margin-top:4px"><?= (int) ($ctr['jobs'] ?? 0) ?> completed jobs · $<?= number_format((float) ($earn['sum']['paid'] ?? 0), 2) ?> paid out</div>
+          <?php endif; ?>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="padding:10px 14px;border-radius:999px;background:rgba(0,0,0,.25);font-size:12px;font-weight:600" class="nu-tabnums">$<?= number_format($comingToYou, 0) ?> CAD</span>
+          <a href="<?= $spotJob ? 'track.php?id=' . (int) $spotJob['id'] : 'provider_dashboard.php' ?>" style="flex:1;padding:10px 16px;border-radius:999px;background:#fff;color:#14171F;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px">
+            <span><?= $spotJob ? 'Open Job' : 'Today Board' ?></span> <?= nu_lucide('arrow-right', 14) ?>
+          </a>
+        </div>
+<?php nu_workspace_close(ob_get_clean()); ?>
 
 <?php include "../includes/footer.php"; ?>

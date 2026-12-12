@@ -30,9 +30,8 @@ $ver = [
 include_once("../includes/header.php");
 ?>
 <main class="screen">
-  <p class="crumbs"><a href="<?= nu_e(nu_url('public/index.php')) ?>">Home</a> / Contractor</p>
-
   <section class="sv-card ctr-hero">
+    <p class="crumbs" style="margin:0 0 12px"><a href="<?= nu_e(nu_url('public/index.php')) ?>">Home</a> / Contractor</p>
     <div class="ctr-hero__top">
       <?= nu_avatar($c, 'xl') ?>
       <div class="ctr-hero__id">

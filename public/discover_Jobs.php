@@ -18,16 +18,16 @@ $stmt->execute();
 $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
-<main class="wrap page-body" style="padding-top:var(--s6)">
-    <div class="band__row mb-4">
-        <div>
-            <h1 style="font-size:var(--fs-2xl);margin:0">Discover seasonal jobs</h1>
-            <p class="muted mb-0"><?= count($jobs) ?> open <?= count($jobs) === 1 ? 'job' : 'jobs' ?> on the map. Tap a pin for details.</p>
-        </div>
-        <a class="btn btn-outline" href="jobs.php"><?= nu_icon('list-check') ?> List view</a>
-    </div>
+<main class="nu-wrap">
+  <?php
+    $heroActs = '<a class="btn btn-primary btn-sm" href="jobs.php">' . nu_lucide('layers', 14) . ' List View</a>';
+    $cnt = count($jobs);
+    nu_page_hero('Marketplace Map', 'Discover <span>Seasonal Jobs</span>', $cnt . ' open ' . ($cnt === 1 ? 'job' : 'jobs') . ' on the map. Tap a pin for details.', $heroActs);
+  ?>
 
-    <div id="discoverMap" class="card" style="height: min(68vh, 640px); overflow:hidden"></div>
+  <div class="nu-map-frame">
+    <div id="discoverMap" style="height:min(68vh, 620px);width:100%"></div>
+  </div>
 
     <script>
       document.addEventListener('DOMContentLoaded', function () {

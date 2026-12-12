@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // UI design & front-end development: Christo Innocent
 //   Email: xristoinno@gmail.com | Phone: +256783335335
 // (Server-side comment only; never output to the browser.)
@@ -49,9 +49,7 @@ if ($view === 'overview') {
 }
 include_once("../includes/header.php");
 ?>
-<div class="console">
-  <?= nu_console_nav($nav, $view === 'payouts' ? 'payments' : $view, 'Operations') ?>
-  <main class="console__main op" id="ops">
+<?php nu_workspace_open('admin', 'operations', ['content_class' => 'op', 'content_id' => 'ops']); ?>
     <header class="op-head">
       <div><h1><?= nu_e($titles[$view]) ?></h1><?php if ($view === 'overview'): ?><p class="op-sub">Contractors pick their own jobs. Operations keeps the marketplace safe: who may offer, and what happens when work is contested.</p><?php endif; ?></div>
     </header>
@@ -71,15 +69,15 @@ include_once("../includes/header.php");
     <div class="op-row">
       <section class="op-card">
         <h2 class="op-h2">Open jobs <a class="op-more" href="?view=open">View all</a></h2>
-        <ul class="op-mini-list"><?php foreach ($ov as $j): ?><li><span><b><?= nu_e($j['title']) ?></b><small><?= nu_e(mk_area($j['address'])) ?> Â· <?= (int) $j['offers'] ?> offer<?= (int) $j['offers'] === 1 ? '' : 's' ?> Â· <?= nu_e(mk_ago($j['age_min'] * 60)) ?></small></span><?= nu_booking_chip($j['status']) ?></li><?php endforeach; ?><?php if (!$ov): ?><li><span>Nothing open right now.</span></li><?php endif; ?></ul>
+        <ul class="op-mini-list"><?php foreach ($ov as $j): ?><li><span><b><?= nu_e($j['title']) ?></b><small><?= nu_e(mk_area($j['address'])) ?> · <?= (int) $j['offers'] ?> offer<?= (int) $j['offers'] === 1 ? '' : 's' ?> · <?= nu_e(mk_ago($j['age_min'] * 60)) ?></small></span><?= nu_booking_chip($j['status']) ?></li><?php endforeach; ?><?php if (!$ov): ?><li><span>Nothing open right now.</span></li><?php endif; ?></ul>
       </section>
       <section class="op-card">
         <h2 class="op-h2">Vetting queue <a class="op-more" href="?view=vetting">Review</a></h2>
-        <ul class="op-mini-list"><?php foreach ($ovq as $a): ?><li><span><b><?= nu_e($a['name']) ?></b><small><?= nu_e($a['trades']) ?> Â· <?= $a['waiting_h'] !== null ? (int) $a['waiting_h'] . ' h waiting' : 'draft' ?></small></span><span class="chip chip--warning"><?= nu_e(str_replace('_', ' ', $a['vetting_status'])) ?></span></li><?php endforeach; ?><?php if (!$ovq): ?><li><span>Queue is empty.</span></li><?php endif; ?></ul>
+        <ul class="op-mini-list"><?php foreach ($ovq as $a): ?><li><span><b><?= nu_e($a['name']) ?></b><small><?= nu_e($a['trades']) ?> · <?= $a['waiting_h'] !== null ? (int) $a['waiting_h'] . ' h waiting' : 'draft' ?></small></span><span class="chip chip--warning"><?= nu_e(str_replace('_', ' ', $a['vetting_status'])) ?></span></li><?php endforeach; ?><?php if (!$ovq): ?><li><span>Queue is empty.</span></li><?php endif; ?></ul>
       </section>
       <section class="op-card">
         <h2 class="op-h2">Disputes <a class="op-more" href="?view=disputes">Open</a></h2>
-        <ul class="op-mini-list"><?php foreach ($ovd as $d): ?><li><span><b>DSP-<?= 1000 + (int) $d['id'] ?> Â· <?= nu_e($d['reason']) ?></b><small>$<?= number_format((float) $d['pay_total'], 2) ?> held Â· <?= nu_e(mk_ago($d['age_h'] * 3600)) ?></small></span><?= nu_payment_chip('disputed') ?></li><?php endforeach; ?><?php if (!$ovd): ?><li><span>No open disputes.</span></li><?php endif; ?></ul>
+        <ul class="op-mini-list"><?php foreach ($ovd as $d): ?><li><span><b>DSP-<?= 1000 + (int) $d['id'] ?> · <?= nu_e($d['reason']) ?></b><small>$<?= number_format((float) $d['pay_total'], 2) ?> held · <?= nu_e(mk_ago($d['age_h'] * 3600)) ?></small></span><?= nu_payment_chip('disputed') ?></li><?php endforeach; ?><?php if (!$ovd): ?><li><span>No open disputes.</span></li><?php endif; ?></ul>
       </section>
     </div>
     <div class="op-row">
@@ -99,7 +97,7 @@ include_once("../includes/header.php");
     <section class="op-card op-pay" id="payments">
       <h2 class="op-h2">Payments <small>Separate from job status</small></h2>
       <div class="op-paylist"><?php foreach ($payStates as $st => $n): ?><span><?= nu_payment_chip($st) ?><b><?= (int) $n ?></b></span><?php endforeach; ?></div>
-      <p class="op-mini"><?= nu_icon('shield-lock') ?> Card entry is handled by the payment processorâ€™s hosted fields: Nuahn only stores a token. Commission: <?= (int) MK_COMMISSION_PCT ?>% of the pre-tax job amount, set in includes/marketplace/config.php.</p>
+      <p class="op-mini"><?= nu_icon('shield-lock') ?> Card entry is handled by the payment processor’s hosted fields: Nuahn only stores a token. Commission: <?= (int) MK_COMMISSION_PCT ?>% of the pre-tax job amount, set in includes/marketplace/config.php.</p>
     </section>
 
 <?php elseif ($view === 'open'): ?>
@@ -110,7 +108,7 @@ include_once("../includes/header.php");
         <thead><tr><th>Task</th><th>Service</th><th>Area</th><th>Budget</th><th>Offers</th><th>Posted</th><th>Action</th></tr></thead>
         <tbody>
 <?php foreach ($openJobs as $j): ?>
-          <tr><td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $j['id'] ?>"><b><?= nu_e(mk_ref($j)) ?></b></a><small class="op-sm"><?= nu_e($j['title']) ?> Â· <?= nu_e($j['client_name']) ?></small></td><td><?= nu_e($svcName[$j['service']] ?? $j['service']) ?></td><td><?= nu_e(mk_area($j['address'])) ?></td><td><?= $j['target_budget'] ? '$' . (int) $j['target_budget'] : 'Quote' ?><?= (int) $j['boost'] ? ' <span class="chip chip--blue">+' . (int) $j['boost'] . '% boost</span>' : '' ?></td><td><?= (int) $j['offers'] ?> Â· <?= nu_booking_chip($j['status'], false) ?></td><td><?= nu_e(mk_ago($j['age_min'] * 60)) ?></td>
+          <tr><td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $j['id'] ?>"><b><?= nu_e(mk_ref($j)) ?></b></a><small class="op-sm"><?= nu_e($j['title']) ?> · <?= nu_e($j['client_name']) ?></small></td><td><?= nu_e($svcName[$j['service']] ?? $j['service']) ?></td><td><?= nu_e(mk_area($j['address'])) ?></td><td><?= $j['target_budget'] ? '$' . (int) $j['target_budget'] : 'Quote' ?><?= (int) $j['boost'] ? ' <span class="chip chip--blue">+' . (int) $j['boost'] . '% boost</span>' : '' ?></td><td><?= (int) $j['offers'] ?> · <?= nu_booking_chip($j['status'], false) ?></td><td><?= nu_e(mk_ago($j['age_min'] * 60)) ?></td>
             <td><?= mk_form('nudge', ['task_id' => $j['id']], 'class="mk-inline"', 'operations.php?view=open') ?><button class="btn btn-outline btn-sm" type="submit">Nudge</button></form></td></tr>
 <?php endforeach; ?>
         </tbody>
@@ -125,7 +123,7 @@ include_once("../includes/header.php");
       <div class="vet-list">
 <?php require_once("../includes/onboarding.php"); foreach ($queue as $a): $docs = mk_documents($a['user_id']); $isMech = strpos((string) $a['trades'], 'mobile-mechanics') !== false; $uRow = ob_user_get($a['user_id']); $uPd = ob_prof_data($uRow); ?>
         <article class="vet">
-          <header><div><b><?= nu_e($a['name']) ?></b><span>ID <?= (int) $a['user_id'] ?> Â· <?= nu_e($a['trades']) ?> Â· <?= $a['waiting_h'] !== null ? (int) $a['waiting_h'] . ' h waiting' : 'draft' ?></span></div><span class="chip chip--warning"><?= nu_e(str_replace('_', ' ', $a['vetting_status'])) ?></span></header>
+          <header><div><b><?= nu_e($a['name']) ?></b><span>ID <?= (int) $a['user_id'] ?> · <?= nu_e($a['trades']) ?> · <?= $a['waiting_h'] !== null ? (int) $a['waiting_h'] . ' h waiting' : 'draft' ?></span></div><span class="chip chip--warning"><?= nu_e(str_replace('_', ' ', $a['vetting_status'])) ?></span></header>
           <div class="ob-vet-meta">
             <span class="chip <?= !empty($uRow['email_verified']) ? 'chip--success' : 'chip--plain' ?>">Email: <?= !empty($uRow['email_verified']) ? 'Verified' : 'Unverified' ?></span>
             <span class="chip <?= !empty($uRow['phone_verified']) ? 'chip--success' : 'chip--plain' ?>">Phone: <?= !empty($uRow['phone_verified']) ? nu_e($uRow['phone'] ?? 'Verified') : 'Unverified' ?></span>
@@ -137,7 +135,7 @@ include_once("../includes/header.php");
           <?php if ($docs): ?><ul class="mk-docs"><?php foreach ($docs as $dc): ?><li><?= nu_icon('file-earmark-text') ?> <a href="<?= nu_e(nu_url('public/media.php')) ?>?d=<?= (int) $dc['id'] ?>" target="_blank" rel="noopener"><?= nu_e(ucfirst($dc['kind'])) ?></a><small><?= $dc['expires_on'] ? 'expires ' . nu_e($dc['expires_on']) : '' ?></small></li><?php endforeach; ?></ul><?php else: ?><p class="vet__note"><?= nu_icon('exclamation-circle') ?>No documents uploaded yet.</p><?php endif; ?>
           <?php if (!empty($uPd['google_business_name'])): $grs = (string) ($uPd['google_reviews_status'] ?? 'pending'); ?>
             <div class="ob-vet-gr">
-              <div><b>Google Business:</b> <?= nu_e($uPd['google_business_name']) ?><?php if (!empty($uPd['google_maps_url'])): ?> Â· <a href="<?= nu_e($uPd['google_maps_url']) ?>" target="_blank" rel="noopener">Open Maps</a><?php endif; ?> <span class="chip <?= $grs === 'approved' ? 'chip--success' : ($grs === 'rejected' ? 'chip--danger' : 'chip--warning') ?>"><?= nu_e(str_replace('_', ' ', $grs)) ?></span></div>
+              <div><b>Google Business:</b> <?= nu_e($uPd['google_business_name']) ?><?php if (!empty($uPd['google_maps_url'])): ?> · <a href="<?= nu_e($uPd['google_maps_url']) ?>" target="_blank" rel="noopener">Open Maps</a><?php endif; ?> <span class="chip <?= $grs === 'approved' ? 'chip--success' : ($grs === 'rejected' ? 'chip--danger' : 'chip--warning') ?>"><?= nu_e(str_replace('_', ' ', $grs)) ?></span></div>
               <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mk-inline">
                 <?= nu_csrf_field() ?>
                 <input type="hidden" name="do" value="google_reviews_decide">
@@ -176,7 +174,7 @@ include_once("../includes/header.php");
       <div class="vet-list">
 <?php foreach ($dOpen as $d): $wl = ['redo' => 'Redo the work', 'partial' => 'Partial refund', 'refund' => 'Full refund'][$d['wanted']] ?? $d['wanted']; ?>
         <article class="vet">
-          <header><div><b>DSP-<?= 1000 + (int) $d['id'] ?> Â· <?= nu_e($d['reason']) ?></b><span><?= nu_e($svcName[$d['service']] ?? '') ?> Â· <a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $d['task_id'] ?>"><?= nu_e(mk_ref(['service' => $d['service'], 'mode' => $d['mode'], 'id' => $d['task_id']])) ?></a> Â· opened <?= nu_e(mk_ago($d['age_h'] * 3600)) ?></span></div><?= nu_payment_chip('disputed') ?></header>
+          <header><div><b>DSP-<?= 1000 + (int) $d['id'] ?> · <?= nu_e($d['reason']) ?></b><span><?= nu_e($svcName[$d['service']] ?? '') ?> · <a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $d['task_id'] ?>"><?= nu_e(mk_ref(['service' => $d['service'], 'mode' => $d['mode'], 'id' => $d['task_id']])) ?></a> · opened <?= nu_e(mk_ago($d['age_h'] * 3600)) ?></span></div><?= nu_payment_chip('disputed') ?></header>
           <dl class="vet__dl">
             <div><dt>Client</dt><dd><?= nu_e($d['client_name']) ?></dd></div>
             <div><dt>Contractor</dt><dd><?php if ($d['contractor_id']): ?><a href="<?= nu_e(nu_url('public/contractor.php')) ?>?id=<?= (int) $d['contractor_id'] ?>"><?= nu_e($d['contractor_name']) ?></a><?php endif; ?></dd></div>
@@ -202,7 +200,7 @@ include_once("../includes/header.php");
 <?php if (!$dOpen): nu_empty('flag', 'No open disputes', 'Disputes opened by clients show here with their evidence.'); endif; ?>
 <?php if ($dDone): ?>
       <h3 class="pd-h3">Recently resolved</h3>
-      <ul class="op-mini-list"><?php foreach ($dDone as $d): ?><li><span><b>DSP-<?= 1000 + (int) $d['id'] ?> Â· <?= nu_e($d['reason']) ?></b><small><?= nu_e(ucfirst((string) $d['resolution'])) ?><?= $d['contractor_share'] !== null ? ' Â· contractor share $' . number_format((float) $d['contractor_share'], 2) : '' ?> Â· <?= nu_e((string) $d['resolution_note']) ?></small></span><span class="chip chip--success">Resolved</span></li><?php endforeach; ?></ul>
+      <ul class="op-mini-list"><?php foreach ($dDone as $d): ?><li><span><b>DSP-<?= 1000 + (int) $d['id'] ?> · <?= nu_e($d['reason']) ?></b><small><?= nu_e(ucfirst((string) $d['resolution'])) ?><?= $d['contractor_share'] !== null ? ' · contractor share $' . number_format((float) $d['contractor_share'], 2) : '' ?> · <?= nu_e((string) $d['resolution_note']) ?></small></span><span class="chip chip--success">Resolved</span></li><?php endforeach; ?></ul>
 <?php endif; ?>
       <p class="op-mini"><?= nu_icon('lock-fill') ?> Release = captured and paid out. Refund = hold voided, client pays nothing. Split = contractor receives the share (commission applies to it), the rest returns to the client.</p>
     </section>
@@ -216,7 +214,7 @@ include_once("../includes/header.php");
         <tbody>
 <?php foreach ($payouts as $p): ?>
           <tr><td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $p['task_id'] ?>"><?= nu_e($p['title']) ?></a></td><td><?= nu_e($p['contractor_name']) ?></td><td>$<?= number_format((float) $p['captured_amount'], 2) ?></td><td>$<?= number_format((float) $p['commission'], 2) ?></td><td><b>$<?= number_format((float) $p['payout_amount'], 2) ?></b></td>
-            <td><?= mk_form('payout_paid', ['task_id' => $p['task_id']], 'class="mk-inline"', 'operations.php?view=payouts') ?><input class="input" name="ref" maxlength="100" placeholder="Reference" aria-label="Payout reference"><button class="btn btn-outline btn-sm" type="submit">Paid</button></form></td></tr>
+            <td><?= mk_form('payout_paid', ['task_id' => $p['task_id']], 'class="mk-inline nu-input-group nu-input-group--sm"', 'operations.php?view=payouts') ?><input class="input input--sm" name="ref" maxlength="100" placeholder="Reference" aria-label="Payout reference"><button class="btn btn-outline btn-sm" type="submit">Paid</button></form></td></tr>
 <?php endforeach; ?>
         </tbody>
       </table>
@@ -445,6 +443,5 @@ include_once("../includes/header.php");
 <?php if (!$audit): nu_empty('journal-text', 'No entries', 'Actions on jobs, payments, vetting and disputes are recorded here.'); endif; ?>
     </section>
 <?php endif; ?>
-  </main>
-</div>
+<?php nu_workspace_close(); ?>
 <?php include_once("../includes/footer.php"); ?>

@@ -23,18 +23,24 @@ $veh = $det['vehicle'] ?? [];
 $vehTxt = trim(($veh['year'] ?? '') . ' ' . ($veh['make'] ?? '') . ' ' . ($veh['model'] ?? '') . ' ' . ($veh['trim'] ?? '') . ' ' . ($veh['engine'] ?? ''));
 $gst = (float) MK_GST_PCT; $pst = (float) MK_PST_PCT;
 $back = 'quote.php?task=' . $taskId;
+$wsTab = $rel === 'client' ? 'bookings' : 'open';
+$backHref = nu_url($rel === 'client' ? 'public/bookings.php' : 'public/open_jobs.php');
 include_once("../includes/header.php");
+nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'qt', 'content_id' => 'quote']);
 ?>
-<main class="qt" id="quote">
-  <div class="ac-wrap qt-wrap">
-    <div class="ac-head">
-      <div>
-        <h1><?= $rel === 'client' ? 'Review mechanic quotes' : 'Send a quote' ?></h1>
-        <p class="crumbs"><a href="<?= nu_e(nu_url($rel === 'client' ? 'public/bookings.php' : 'public/open_jobs.php')) ?>"><?= $rel === 'client' ? 'My Bookings' : 'Open jobs' ?></a> / <?= nu_e(mk_ref($task)) ?></p>
-      </div>
-      <span class="qt-ver"><?= nu_icon('file-earmark-text') ?> <?= nu_e($task['title']) ?> <?= nu_booking_chip($task['status']) ?></span>
+  <header class="pd-head">
+    <div>
+      <h1><?= $rel === 'client' ? 'Review mechanic quotes' : 'Send a quote' ?></h1>
+      <p><?= nu_e(mk_ref($task)) ?> · <?= nu_e($task['title']) ?></p>
     </div>
-    <?= mk_test_note() ?>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <?= nu_booking_chip($task['status']) ?>
+      <a class="btn btn-soft btn-sm" href="<?= nu_e($backHref) ?>" data-spa-link><?= nu_lucide('chevron-left', 14) ?> Back</a>
+    </div>
+  </header>
+  <?= mk_test_note() ?>
+  <div class="qt-layout">
+    <div class="ac-wrap qt-wrap">
 
 <?php if ($rel !== 'client'):
     $mine = null;
@@ -144,7 +150,8 @@ include_once("../includes/header.php");
     <h3>Extra work needs your OK</h3><p>If the mechanic finds more work on site they pause and send a revised quote. Nothing extra happens until you approve it.</p>
     <h3>Funds held securely</h3><p>Funds are held until you approve the finished work. Card details never touch Nuahn.</p>
   </aside>
-</main>
+  </div>
+<?php nu_workspace_close(); ?>
 <script>
 (function () {
   var d = document.querySelector('[data-draft]');

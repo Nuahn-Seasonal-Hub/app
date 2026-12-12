@@ -8,7 +8,7 @@ $q = nu_fixture('queue');
 $done = count(array_filter($q['stops'], function ($s) { return $s['status'] === 'completed'; }));
 include_once("../includes/header.php");
 ?>
-<main class="screen">
+<?php nu_workspace_open('provider', 'route', ['content_class' => 'nu-ws__route']); ?>
   <div class="screen__head">
     <div><h1>Today’s route</h1><p><?= nu_e($q['contractor']) ?> · <?= nu_e($q['date']) ?> · <?= nu_icon('snow') ?> <?= nu_e($q['snow']) ?></p></div>
     <?= nu_sample_tag() ?>
@@ -51,7 +51,7 @@ include_once("../includes/header.php");
     </li>
 <?php endforeach; ?>
   </ol>
-</main>
+<?php nu_workspace_close(); ?>
 <script>
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b) return;

@@ -10,12 +10,12 @@ $users = $stmt->fetchAll();
 $byRole = array_count_values(array_column($users, 'role'));
 
 include "../../includes/header.php";
-
-nu_band('people', 'People', 'Manage users', 'Everyone on Nuahn Seasonal Hub, newest first.',
-    isRole('superadmin') ? '<a class="btn btn-light" href="manage_admins.php">' . nu_icon('shield-check') . ' Manage staff</a>' : '');
+nu_workspace_open('admin', 'users');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Manage users</h1><p>Everyone on Nuahn Seasonal Hub, newest first.</p></div>
+    <?php if (isRole('superadmin')): ?><a class="btn btn-primary btn-sm" href="manage_admins.php" data-spa-link><?= nu_icon('shield-check') ?> Manage staff</a><?php endif; ?>
+  </header>
   <div class="grid grid-stats">
     <div class="stat" data-reveal style="--i:0"><span class="stat__icon stat__icon--navy"><?= nu_icon('people-fill') ?></span><div><div class="stat__label">All users</div><div class="stat__value"><?= count($users) ?></div></div></div>
     <div class="stat" data-reveal style="--i:1"><span class="stat__icon"><?= nu_icon('briefcase') ?></span><div><div class="stat__label">Clients</div><div class="stat__value"><?= (int) ($byRole['client'] ?? 0) ?></div></div></div>
@@ -48,7 +48,7 @@ nu_band('people', 'People', 'Manage users', 'Everyone on Nuahn Seasonal Hub, new
     </table>
   </div>
   <p class="muted mt-4" id="noMatch" hidden>No users match that search.</p>
-</main>
+<?php nu_workspace_close(); ?>
 
 <!-- Client-side search -->
 <script>

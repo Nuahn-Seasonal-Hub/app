@@ -596,4 +596,156 @@
       });
     });
   }
+
+  /* ========================================================================
+     SEAMLESS ROLE SPA ROUTER (Client / Provider / Admin Workspaces)
+     Swaps [data-nu-spa-grid] in place when navigating between pages inside
+     the same role shell, keeping topbar, segmented tabs & icon rail intact.
+     Automatically falls back to full navigation if the target page requires
+     new external libraries or inline page scripts (e.g. Chart.js / Leaflet).
+     ======================================================================== */
+  (function initWorkspaceSPA() {
+    var shell = d.querySelector('section.nu-dash-shell[data-nu-workspace]');
+    if (!shell) return;
+
+    /* Dedicated sidebar extend / retract (minimal icon-rail mode) */
+    var toggleBtn = shell.querySelector('[data-ws-toggle]');
+    function syncToggleA11y() {
+      if (!toggleBtn) return;
+      var collapsed = d.documentElement.getAttribute('data-ws-collapsed') === '1';
+      toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      toggleBtn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      toggleBtn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    }
+    syncToggleA11y();
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        var next = d.documentElement.getAttribute('data-ws-collapsed') === '1' ? '0' : '1';
+        if (next === '1') d.documentElement.setAttribute('data-ws-collapsed', '1');
+        else d.documentElement.removeAttribute('data-ws-collapsed');
+        try { localStorage.setItem('nuahn-ws-collapsed', next); } catch (_) {}
+        syncToggleA11y();
+      });
+    }
+
+    if (!window.fetch || !window.DOMParser || !window.history || !history.pushState) return;
+    var activeRole = shell.getAttribute('data-nu-workspace');
+    var busy = false;
+
+    function loadedSrcSet(doc) {
+      var s = new Set();
+      doc.querySelectorAll('script[src]').forEach(function (el) {
+        var src = el.getAttribute('src') || '';
+        if (src) s.add(src.split('?')[0]);
+      });
+      return s;
+    }
+
+    function hasPageInlineScripts(doc) {
+      var found = false;
+      doc.querySelectorAll('body script:not([src])').forEach(function (el) {
+        var txt = (el.textContent || '').trim();
+        if (!txt) return;
+        // Ignore harmless preview-switcher helper if injected
+        if (txt.indexOf('nuPreviewBar') !== -1 || txt.indexOf('preview_role') !== -1) return;
+        found = true;
+      });
+      return found;
+    }
+
+    function syncActiveChrome(newActive, newDoc) {
+      shell.setAttribute('data-nu-active', newActive);
+      var activeLabel = '';
+      shell.querySelectorAll('.nu-ws__side a[data-ws-tab], .nu-dash-seg a[data-ws-tab], .nu-dash-rail a[data-ws-tab]').forEach(function (a) {
+        var on = a.getAttribute('data-ws-tab') === newActive;
+        a.classList.toggle('is-on', on);
+        if (on) {
+          a.setAttribute('aria-current', 'page');
+          if (!activeLabel && a.getAttribute('data-ws-label')) activeLabel = a.getAttribute('data-ws-label');
+        } else {
+          a.removeAttribute('aria-current');
+        }
+      });
+      var crumbEl = shell.querySelector('[data-nu-ws-title]');
+      var nextCrumb = newDoc.querySelector('[data-nu-ws-title]');
+      if (crumbEl) {
+        crumbEl.textContent = (nextCrumb && nextCrumb.textContent) ? nextCrumb.textContent : (activeLabel || crumbEl.textContent);
+      }
+      // Sync topnav & mobile tabbar active states from fetched HTML
+      var curTop = d.querySelector('.topnav .navlinks');
+      var nextTop = newDoc.querySelector('.topnav .navlinks');
+      if (curTop && nextTop) curTop.innerHTML = nextTop.innerHTML;
+      var curTab = d.querySelector('.tabbar');
+      var nextTab = newDoc.querySelector('.tabbar');
+      if (curTab && nextTab) curTab.innerHTML = nextTab.innerHTML;
+    }
+
+    function navigate(url, push) {
+      if (busy) return;
+      var curGrid = shell.querySelector('[data-nu-spa-grid]');
+      var curBody = shell.querySelector('[data-nu-spa-body]');
+      if (!curGrid || !curBody) { window.location.href = url; return; }
+      busy = true;
+      curBody.classList.add('is-swapping');
+
+      fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'NuahnSPA' } })
+        .then(function (res) {
+          if (!res.ok || (res.headers.get('content-type') || '').indexOf('text/html') === -1) {
+            throw new Error('non-html');
+          }
+          return res.text().then(function (html) { return { html: html, finalUrl: res.url || url }; });
+        })
+        .then(function (payload) {
+          var parser = new DOMParser();
+          var nextDoc = parser.parseFromString(payload.html, 'text/html');
+          var nextShell = nextDoc.querySelector('section.nu-dash-shell[data-nu-workspace]');
+          if (!nextShell || nextShell.getAttribute('data-nu-workspace') !== activeRole) {
+            throw new Error('different-shell');
+          }
+          // Fall back cleanly if target page loads new external scripts or inline widgets
+          var curSrcs = loadedSrcSet(d);
+          var nextSrcs = loadedSrcSet(nextDoc);
+          var needsNewScript = false;
+          nextSrcs.forEach(function (src) { if (!curSrcs.has(src)) needsNewScript = true; });
+          if (needsNewScript || hasPageInlineScripts(nextDoc)) {
+            throw new Error('needs-full-init');
+          }
+
+          var nextGrid = nextShell.querySelector('[data-nu-spa-grid]');
+          if (!nextGrid) throw new Error('no-grid');
+
+          curGrid.replaceWith(d.importNode(nextGrid, true));
+          d.title = nextDoc.title || d.title;
+          syncActiveChrome(nextShell.getAttribute('data-nu-active') || '', nextDoc);
+
+          if (push) history.pushState({ nuSpa: true, url: payload.finalUrl }, '', payload.finalUrl);
+          // Reveal any [data-reveal] elements inside swapped content immediately
+          shell.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('is-in'); });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          busy = false;
+        })
+        .catch(function () {
+          busy = false;
+          window.location.href = url;
+        });
+    }
+
+    d.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      var a = ev.target.closest('a[data-spa-link], .nu-ws__side a, .nu-dash-rail a, .nu-dash-seg a');
+      if (!a || a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-no-prefetch')) return;
+      var href = a.getAttribute('href') || '';
+      if (!href || href.charAt(0) === '#' || href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0) return;
+      var u;
+      try { u = new URL(a.href, window.location.href); } catch (_) { return; }
+      if (u.origin !== window.location.origin) return;
+      if (u.pathname === window.location.pathname && u.search === window.location.search && u.hash) return;
+      ev.preventDefault();
+      navigate(u.href, true);
+    });
+
+    window.addEventListener('popstate', function () {
+      navigate(window.location.href, false);
+    });
+  })();
 })();

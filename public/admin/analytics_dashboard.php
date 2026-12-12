@@ -37,11 +37,15 @@ $cards = [
 ];
 
 include "../../includes/header.php";
-nu_band('graph-up-arrow', 'Insights', 'Combined Analytics Dashboard', 'Notifications, subscriptions and user activity in one place.',
-    '<a class="btn btn-glass" href="notifications_analytics.php">' . nu_icon('bell') . ' Notifications</a><a class="btn btn-light" href="subscriptions.php">' . nu_icon('award') . ' Subscriptions</a>');
+nu_workspace_open('admin', 'analytics');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Combined Analytics Dashboard</h1><p>Notifications, subscriptions and user activity in one place.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-soft btn-sm" href="notifications_analytics.php"><?= nu_icon('bell') ?> Notifications</a>
+      <a class="btn btn-primary btn-sm" href="subscriptions.php" data-spa-link><?= nu_icon('award') ?> Subscriptions</a>
+    </div>
+  </header>
   <div class="grid grid-3">
   <?php foreach ($cards as $i => [$id, $icon, $label, $n]): if ($i === 3) echo '</div><div class="grid grid-2 mt-6">'; ?>
     <div class="card chart-card" data-reveal style="--i:<?= $i ?>">
@@ -55,7 +59,7 @@ nu_band('graph-up-arrow', 'Insights', 'Combined Analytics Dashboard', 'Notificat
   <?php endforeach; ?>
   </div>
   <p class="muted mt-4" style="font-size:var(--fs-sm)">Tip: click a slice of “Notifications by group” to see the notices behind it.</p>
-</main>
+<?php nu_workspace_close(); ?>
 
 <!-- Drill-down dialog -->
 <dialog id="drillModal" class="card card-pad" style="max-width:min(760px,92vw);width:100%;border:0">
@@ -97,19 +101,19 @@ document.addEventListener('DOMContentLoaded', function () {
   // Plan distribution
   make('planDistChart', {
     type: 'bar',
-    data: { labels: <?= json_encode(array_keys($planDist)) ?>, datasets: [{ label: 'Subscribers', data: <?= json_encode(array_map('intval', array_values($planDist))) ?>, backgroundColor: '#1B5BEA', borderRadius: 8, maxBarThickness: 36 }] },
+    data: { labels: <?= json_encode(array_keys($planDist)) ?>, datasets: [{ label: 'Subscribers', data: <?= json_encode(array_map('intval', array_values($planDist))) ?>, backgroundColor: PALETTE[0], borderRadius: 10, maxBarThickness: 32 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
   // Override usage
   make('notifOverrideChart', {
     type: 'doughnut',
-    data: { labels: ['No Override','Override'], datasets: [{ data: [<?= (int) ($notifOverride[0] ?? 0) ?>, <?= (int) ($notifOverride[1] ?? 0) ?>], backgroundColor: ['#1B5BEA', '#DC3248'], borderWidth: 0 }] },
+    data: { labels: ['No Override','Override'], datasets: [{ data: [<?= (int) ($notifOverride[0] ?? 0) ?>, <?= (int) ($notifOverride[1] ?? 0) ?>], backgroundColor: [PALETTE[0], '#DC3248'], borderWidth: 0 }] },
     options: { cutout: '64%', plugins: { legend: { position: 'bottom' } } }
   });
   // User activity trend
   make('activityTrendChart', {
     type: 'line',
-    data: { labels: <?= json_encode($actDates) ?>, datasets: [{ label: 'User Actions', data: <?= json_encode($actCounts) ?>, borderColor: '#1B5BEA', backgroundColor: 'rgba(27,91,234,.12)', fill: true, tension: .35 }] },
+    data: { labels: <?= json_encode($actDates) ?>, datasets: [{ label: 'User Actions', data: <?= json_encode($actCounts) ?>, borderColor: PALETTE[0], backgroundColor: 'rgba(15,94,140,.12)', fill: true, tension: .35 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
   document.addEventListener('nuahn:theme', function () { tone(); charts.forEach(function (c) { c.update('none'); }); });

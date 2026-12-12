@@ -327,8 +327,8 @@ $avPalette = ['#0F5E8C', '#157A54', '#B44B1E', '#C47A0A', '#3B4256', '#2B5B84'];
 ?>
       <a class="nu-v4-pcard" href="<?= nu_e($pHref) ?>">
         <div class="nu-v4-pcard__top">
-<?php if (!empty($hpRow['photo'])): ?>
-          <img class="nu-v4-pcard__av nu-v4-pcard__av--img" src="<?= nu_e(nu_url('uploads/' . ltrim((string) $hpRow['photo'], '/'))) ?>" alt="<?= nu_e($pName) ?>" loading="lazy">
+<?php if (nu_upload_exists($hpRow['photo'] ?? '')): ?>
+          <img class="nu-v4-pcard__av nu-v4-pcard__av--img" src="<?= nu_e(nu_upload_url($hpRow['photo'])) ?>" alt="<?= nu_e($pName) ?>" loading="lazy">
 <?php else: ?>
           <span class="nu-v4-pcard__av" style="background:<?= nu_e($pBg) ?>"><?= nu_e(nu_initials($pName)) ?></span>
 <?php endif; ?>

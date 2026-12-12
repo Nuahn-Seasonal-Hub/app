@@ -11,12 +11,15 @@ $stmt = $pdo->query("SELECT id, name, email, role, created_at FROM users WHERE r
 $admins = $stmt->fetchAll();
 
 include "../../includes/header.php";
-
-nu_band('shield-check', 'Superadmin', 'Manage staff', 'Managers run day-to-day operations; superadmins can also manage staff.',
-    '<a class="btn btn-glass" href="../register_manager.php">' . nu_icon('plus-lg') . ' Add manager</a><a class="btn btn-light" href="../register_superadmin.php">' . nu_icon('plus-lg') . ' Add superadmin</a>');
+nu_workspace_open('admin', 'users');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Manage staff</h1><p>Managers run day-to-day operations; superadmins can also manage staff.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-soft btn-sm" href="../register_manager.php"><?= nu_icon('plus-lg') ?> Add manager</a>
+      <a class="btn btn-primary btn-sm" href="../register_superadmin.php"><?= nu_icon('plus-lg') ?> Add superadmin</a>
+    </div>
+  </header>
 <?php if (empty($admins)): ?>
   <?php nu_empty('shield-check', 'No staff accounts.', 'Add a manager to get started.'); ?>
 <?php else: ?>
@@ -52,6 +55,6 @@ nu_band('shield-check', 'Superadmin', 'Manage staff', 'Managers run day-to-day o
     </table>
   </div>
 <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php include "../../includes/footer.php"; ?>

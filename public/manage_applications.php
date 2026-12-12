@@ -23,19 +23,11 @@ $stmt = $pdo->query("
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
-<section class="band">
-  <div class="wrap band__row">
-    <div>
-      <span class="eyebrow"><?= nu_icon('shield-check') ?> <?= ucfirst($role) ?></span>
-      <h1>All Applications</h1>
-      <p>Review every provider application and approve or reject it.</p>
-    </div>
-    <span class="chip chip--navy chip--plain" style="background:rgba(255,255,255,.12)"><?= count($applications) ?> total</span>
-  </div>
-</section>
-
-<main class="wrap page-body">
-    <?php include_once("../includes/flash.php"); ?>
+<?php nu_workspace_open('admin', 'apps'); ?>
+  <header class="pd-head">
+    <div><h1>All Applications</h1><p>Review every provider application and approve or reject it.</p></div>
+    <span class="nu-pill"><?= count($applications) ?> total</span>
+  </header>
 
     <?php if (empty($applications)): ?>
         <?php nu_empty('inbox', 'No applications found.', 'Applications from providers will appear here.'); ?>
@@ -66,6 +58,6 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
           </table>
         </div>
     <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php include_once("../includes/footer.php"); ?>

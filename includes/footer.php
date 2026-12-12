@@ -6,11 +6,56 @@
 require_once __DIR__ . '/ui.php';
 if (!isset($nuPage)) { $nuPage = nu_page_config(); }
 $nuLogged = isset($_SESSION['user_id']);
+$nuRole = nu_role();
 $nuNav = nu_nav_items();
+$nuFootSeason = $nuSeason ?? 'winter';
+$nuFootSeasons = $nuSeasons ?? [
+    'winter' => ['Winter', '#0F5E8C'],
+    'spring' => ['Spring', '#157A54'],
+    'summer' => ['Summer', '#C47A0A'],
+    'fall'   => ['Fall',   '#B44B1E'],
+];
+$nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
 ?>
 </div><!-- /.app-main -->
 
-<?php if (!empty($nuPage['minimal_footer'])): ?>
+<?php if ($nuLogged): ?>
+<footer class="site-footer site-footer--minimal site-footer--app">
+  <div class="wrap">
+    <div class="footer-app">
+      <div class="footer-app__brand">
+        <a class="footer-app__logo" href="<?= nu_e(nu_home_url()) ?>"><?= nu_logo_mark(22) ?><span>Nuahn Seasonal Hub</span></a>
+        <span class="footer-app__sep" aria-hidden="true">&middot;</span>
+        <span class="footer-app__copy">&copy; <?= date('Y') ?></span>
+      </div>
+      <nav class="footer-min-links" aria-label="Footer">
+<?php if ($nuRole === 'provider'): ?>
+        <a href="<?= nu_e(nu_home_url()) ?>">Jobs hub</a>
+        <a href="<?= nu_e(nu_url('public/open_jobs.php')) ?>">Open jobs</a>
+        <a href="<?= nu_e(nu_url('public/calendar.php')) ?>">Calendar</a>
+<?php elseif (nu_is_staff()): ?>
+        <a href="<?= nu_e(nu_home_url()) ?>">Dashboard</a>
+        <a href="<?= nu_e(nu_url('public/operations.php')) ?>">Operations</a>
+        <a href="<?= nu_e(nu_url('public/jobs.php')) ?>">Jobs</a>
+<?php else: ?>
+        <a href="<?= nu_e(nu_home_url()) ?>">Home</a>
+        <a href="<?= nu_e(nu_url('public/bookings.php')) ?>">Bookings</a>
+        <a href="<?= nu_e(nu_url('public/plans.php')) ?>">Plans</a>
+<?php endif; ?>
+        <a href="<?= nu_e(nu_url('public/profile.php')) ?>">Profile</a>
+        <a href="<?= nu_e(nu_url('public/logout.php')) ?>" data-no-prefetch>Sign out</a>
+      </nav>
+      <div class="footer-app__actions">
+        <button type="button" class="season-btn season-btn--footer season-btn--sm" popovertarget="season-menu" aria-label="Switch season" title="Switch season">
+          <span class="season-dot" data-season-dot style="background:<?= nu_e($nuFootCur[1]) ?>"></span>
+          <span class="season-btn__lbl" data-season-label><?= nu_e($nuFootCur[0]) ?></span>
+          <?= nu_lucide('chevron-down', 13) ?>
+        </button>
+      </div>
+    </div>
+  </div>
+</footer>
+<?php elseif (!empty($nuPage['minimal_footer'])): ?>
 <footer class="site-footer site-footer--minimal">
   <div class="wrap">
     <div class="footer-bottom footer-bottom--minimal">
@@ -30,16 +75,6 @@ $nuNav = nu_nav_items();
       <div>
         <a class="brand" href="<?= nu_e(nu_url('public/index.php')) ?>"><?= nu_logo(40, 'dark') ?></a>
         <p>A trusted marketplace connecting homeowners with vetted local independent pros. Built for Canadian seasons.</p>
-<?php
-$nuFootSeason = $nuSeason ?? 'winter';
-$nuFootSeasons = $nuSeasons ?? [
-    'winter' => ['Winter', '#0F5E8C'],
-    'spring' => ['Spring', '#157A54'],
-    'summer' => ['Summer', '#C47A0A'],
-    'fall'   => ['Fall',   '#B44B1E'],
-];
-$nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
-?>
         <div class="footer-season">
           <button type="button" class="season-btn season-btn--footer" popovertarget="season-menu" aria-label="Switch season" title="Switch season">
             <span class="season-dot" data-season-dot style="background:<?= nu_e($nuFootCur[1]) ?>"></span>
@@ -70,15 +105,9 @@ $nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
       <div>
         <h2 class="footer-h">Account</h2>
         <ul>
-<?php if ($nuLogged): ?>
-          <li><a href="<?= nu_e(nu_home_url()) ?>">My home</a></li>
-          <li><a href="<?= nu_e(nu_url('public/profile.php')) ?>">Profile</a></li>
-          <li><a href="<?= nu_e(nu_url('public/logout.php')) ?>" data-no-prefetch>Sign out</a></li>
-<?php else: ?>
           <li><a href="<?= nu_e(nu_url('public/login.php')) ?>">Sign in</a></li>
           <li><a href="<?= nu_e(nu_url('public/register.php')) ?>">Create account</a></li>
           <li><a href="<?= nu_e(nu_url('public/auth.php')) ?>">Choose your role</a></li>
-<?php endif; ?>
         </ul>
       </div>
     </div>

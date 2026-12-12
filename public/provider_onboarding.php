@@ -188,8 +188,8 @@ include_once __DIR__ . '/../includes/header.php';
 
         <div class="ob-avatar-row">
           <div class="ob-avatar-preview" id="ob-avatar-box">
-            <?php if (!empty($user['photo']) && is_file(__DIR__ . '/../uploads/' . basename($user['photo']))): ?>
-              <img src="<?= nu_e(nu_url('uploads/' . basename($user['photo']))) ?>" alt="Profile picture">
+            <?php if (nu_upload_exists($user['photo'] ?? '')): ?>
+              <img src="<?= nu_e(nu_upload_url($user['photo'])) ?>" alt="Profile picture">
             <?php else: ?>
               <span><?= nu_e(nu_initials($user['name'] ?? 'P')) ?></span>
             <?php endif; ?>

@@ -12,7 +12,8 @@ include_once("../includes/header.php");
 ?>
 <main class="pl" id="plans">
   <div class="pl-head">
-    <h1>Simple access. Premium when you want it.</h1>
+    <div class="nu-inner-hero__eyebrow">MEMBERSHIP &amp; CONTRACTS &middot; <span data-season-label><?= nu_e(strtoupper((string) ($GLOBALS['nuSeason'] ?? 'winter'))) ?></span></div>
+    <h1>Simple access. <span style="color:var(--accent)">Premium</span> when you want it.</h1>
     <p>Everyone who signs up automatically gets <strong>General (Basic)</strong> marketplace access — no plan to pick. Upgrade to <strong>Premium</strong> for scheduled, recurring contracts without re-posting jobs.</p>
   </div>
 

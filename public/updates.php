@@ -47,12 +47,7 @@ $body = function () use ($rows, $unread, $icons) { ?>
     </ul>
 <?php endif;
 };
-if ($isProv): ?>
-<div class="console">
-  <?= nu_console_nav(nu_provider_nav(), 'messages', 'Contractor workspace', 'Everything<br>that changed<br>on your jobs.') ?>
-  <main class="console__main"><?php $body(); ?></main>
-</div>
-<?php else: ?>
-<main class="screen"><?php $body(); ?></main>
-<?php endif;
+nu_workspace_open($isProv ? 'provider' : nu_workspace_role(), 'updates');
+$body();
+nu_workspace_close();
 include_once("../includes/footer.php"); ?>

@@ -28,9 +28,9 @@ $terms = [
 include_once("../includes/header.php");
 ?>
 <main class="se" id="snow">
-  <p class="crumbs"><a href="<?= nu_e(nu_service_page_url('snow-removal')) ?>">Winter Snow Removal</a> / Snow event</p>
   <div class="se-head">
     <div>
+      <p class="crumbs" style="margin:0 0 8px"><a href="<?= nu_e(nu_service_page_url('snow-removal')) ?>">Winter Snow Removal</a> / Snow event</p>
       <h1><?= $state === 'forecast' ? 'Snow in the forecast' : 'Snow event in your area' ?></h1>
       <p><?= $state === 'forecast' ? 'Heads-up only. A forecast doesn’t create a visit; Nuahn confirms qualifying events.' : 'Clear outcomes for you while your contractor keeps the route workable.' ?></p>
     </div>

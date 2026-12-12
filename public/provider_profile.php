@@ -98,117 +98,112 @@ $initials = strtoupper(mb_substr(trim((string) $provider['display_name']), 0, 2)
 $csrf     = csrf_token();
 include_once("../includes/header.php");
 ?>
-<main class="screen">
-  <div class="screen__head">
-    <div class="d-flex align-items-center gap-3">
-      <span class="avatar" style="width:52px;height:52px;font-size:1.1rem"><?= nu_e($initials) ?></span>
-      <div>
-        <h1 class="mb-0"><?= nu_e($provider['display_name']) ?></h1>
-        <p class="mb-0">
-          <?= nu_e($provider['profession'] ?: 'Seasonal Service Provider') ?>
-          <?php if (!empty($provider['location'])): ?> · <?= nu_e($provider['location']) ?><?php endif; ?>
-        </p>
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn btn-outline-secondary btn-sm" href="provider_directory.php">&larr; Directory</a>
-      <?php if (isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] !== $providerId): ?>
-        <a class="btn btn-primary btn-sm" href="chat.php?user_id=<?= (int) $providerId ?>">Message Provider</a>
-      <?php endif; ?>
-    </div>
-  </div>
+<main class="nu-wrap">
+  <?php
+    $heroActs = '<a class="btn btn-soft btn-sm" href="provider_directory.php">' . nu_lucide('chevron-left', 14) . ' Directory</a>';
+    if (isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] !== $providerId) {
+        $heroActs .= '<a class="btn btn-primary btn-sm" href="chat.php?user_id=' . (int) $providerId . '">' . nu_lucide('message-circle', 14) . ' Message Provider</a>';
+    }
+    $heroSub = ($provider['profession'] ?: 'Seasonal Service Provider') . (!empty($provider['location']) ? ' · ' . $provider['location'] : '');
+    $asideHtml = '<div class="nu-glass-card" style="display:flex;align-items:center;gap:14px">'
+               . '<span class="nu-dir-card__av" style="width:54px;height:54px;font-size:1.1rem">' . nu_e($initials) . '</span>'
+               . '<div><div style="font-size:1.15rem;font-weight:800;color:var(--accent)" class="nu-tabnums">★ ' . number_format($avgRating, 1) . '</div>'
+               . '<div style="font-size:12px;color:var(--muted)">' . count($reviews) . ' client review' . (count($reviews) === 1 ? '' : 's') . ' · ' . (int) $completedJobs . ' completed</div></div>'
+               . '</div>';
+    nu_page_hero('Verified Pro Profile', nu_e($provider['display_name']), $heroSub, $heroActs, $asideHtml);
+  ?>
 
   <?php if (!empty($_SESSION['flash_success'])): ?>
-    <div class="alert alert-success"><?= nu_e($_SESSION['flash_success']); unset($_SESSION['flash_success']); ?></div>
+    <div class="alert alert-success" style="margin-bottom:18px"><?= nu_e($_SESSION['flash_success']); unset($_SESSION['flash_success']); ?></div>
   <?php endif; ?>
 
-  <div class="row g-4">
-    <div class="col-lg-4">
-      <div class="card shadow-sm mb-3">
-        <div class="card-body">
-          <h2 class="h6 mb-3">Overview</h2>
-          <div class="d-flex justify-content-between py-1 border-bottom">
-            <span class="text-muted">Rating</span>
+  <div class="nu-split-aside">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="nu-bento nu-bento--grad">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;opacity:.8;font-weight:600;margin-bottom:12px">Pro Snapshot</div>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:13px" class="nu-tabnums">
+          <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16)">
+            <span style="opacity:.82">Average Rating</span>
             <strong>★ <?= number_format($avgRating, 1) ?> (<?= count($reviews) ?>)</strong>
           </div>
-          <div class="d-flex justify-content-between py-1 border-bottom">
-            <span class="text-muted">Experience</span>
+          <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16)">
+            <span style="opacity:.82">Experience</span>
             <strong><?= !empty($provider['years_experience']) ? (int) $provider['years_experience'] . ' yrs' : '—' ?></strong>
           </div>
-          <div class="d-flex justify-content-between py-1 border-bottom">
-            <span class="text-muted">Applications</span>
-            <strong><?= $totalApps ?></strong>
+          <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16)">
+            <span style="opacity:.82">Applications</span>
+            <strong><?= (int) $totalApps ?></strong>
           </div>
-          <div class="d-flex justify-content-between py-1">
-            <span class="text-muted">Completed</span>
-            <strong><?= $completedJobs ?></strong>
+          <div style="display:flex;justify-content:space-between">
+            <span style="opacity:.82">Completed Jobs</span>
+            <strong><?= (int) $completedJobs ?></strong>
           </div>
         </div>
       </div>
 
       <?php if ($skills): ?>
-        <div class="card shadow-sm">
-          <div class="card-body">
-            <h2 class="h6 mb-3">Skills</h2>
+        <div class="nu-bento">
+          <div class="nu-bento__head">
+            <h2 class="nu-bento__title"><?= nu_lucide('award', 16) ?> Skills &amp; Trades</h2>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
             <?php foreach ($skills as $sk): ?>
-              <div class="mb-2">
-                <span class="badge bg-light text-dark border"><?= nu_e($sk['category_name'] ?: 'General') ?></span>
-                <?php if (!empty($sk['years_experience'])): ?>
-                  <span class="small text-muted ms-1"><?= (int) $sk['years_experience'] ?> yrs</span>
-                <?php endif; ?>
-              </div>
+              <span class="nu-pill">
+                <?= nu_e($sk['category_name'] ?: 'General') ?>
+                <?php if (!empty($sk['years_experience'])): ?> · <?= (int) $sk['years_experience'] ?>y<?php endif; ?>
+              </span>
             <?php endforeach; ?>
           </div>
         </div>
       <?php endif; ?>
     </div>
 
-    <div class="col-lg-8">
-      <div class="card shadow-sm mb-4">
-        <div class="card-body">
-          <h2 class="h6 mb-2">About</h2>
-          <p class="mb-0 text-muted"><?= nl2br(nu_e($provider['professional_bio'] ?: 'No bio provided yet.')) ?></p>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="nu-bento">
+        <div class="nu-bento__head">
+          <h2 class="nu-bento__title"><?= nu_lucide('user', 16) ?> About</h2>
         </div>
+        <p style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.65"><?= nl2br(nu_e($provider['professional_bio'] ?: 'No bio provided yet.')) ?></p>
       </div>
 
-      <div class="card shadow-sm">
-        <div class="card-body">
-          <h2 class="h6 mb-3">Client Reviews (<?= count($reviews) ?>)</h2>
-          <?php if (!$reviews): ?>
-            <p class="text-muted small">No reviews yet.</p>
-          <?php else: ?>
+      <div class="nu-bento">
+        <div class="nu-bento__head">
+          <h2 class="nu-bento__title"><?= nu_lucide('star', 16) ?> Client Reviews</h2>
+          <span class="nu-pill nu-pill--muted"><?= count($reviews) ?></span>
+        </div>
+
+        <?php if (!$reviews): ?>
+          <p style="color:var(--muted);font-size:13px;margin:0">No reviews yet.</p>
+        <?php else: ?>
+          <div style="display:flex;flex-direction:column;gap:10px">
             <?php foreach ($reviews as $rv): ?>
-              <div class="border-bottom pb-3 mb-3">
-                <div class="d-flex justify-content-between">
-                  <strong><?= nu_e($rv['client_name']) ?></strong>
-                  <span class="text-warning"><?= str_repeat('★', max(1, min(5, (int) $rv['rating']))) ?></span>
+              <div style="padding:14px 16px;border-radius:18px;background:var(--surface-2)">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <strong style="font-size:13.5px"><?= nu_e($rv['client_name']) ?></strong>
+                  <span style="color:var(--accent);font-size:12px"><?= str_repeat('★', max(1, min(5, (int) $rv['rating']))) ?></span>
                 </div>
-                <p class="small mb-1 mt-1"><?= nu_e($rv['review']) ?></p>
-                <div class="small text-muted"><?= nu_e(date('M j, Y', strtotime($rv['created_at']))) ?></div>
+                <p style="font-size:13px;margin:6px 0 4px;color:var(--ink)"><?= nu_e($rv['review']) ?></p>
+                <div style="font-size:11px;color:var(--muted)"><?= nu_e(date('M j, Y', strtotime($rv['created_at']))) ?></div>
               </div>
             <?php endforeach; ?>
-          <?php endif; ?>
+          </div>
+        <?php endif; ?>
 
-          <?php if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'client'): ?>
-            <form method="post" class="mt-3 pt-2">
-              <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
-              <h3 class="h6">Leave a Review</h3>
-              <div class="mb-2">
-                <select name="rating" class="form-select form-select-sm" style="max-width:160px">
-                  <option value="5">★★★★★ (5)</option>
-                  <option value="4">★★★★ (4)</option>
-                  <option value="3">★★★ (3)</option>
-                  <option value="2">★★ (2)</option>
-                  <option value="1">★ (1)</option>
-                </select>
-              </div>
-              <div class="mb-2">
-                <textarea name="review" class="form-control" rows="2" required placeholder="Share your experience…"></textarea>
-              </div>
-              <button type="submit" class="btn btn-primary btn-sm">Submit Review</button>
-            </form>
-          <?php endif; ?>
-        </div>
+        <?php if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'client'): ?>
+          <form method="post" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px">
+            <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
+            <h3 style="font-size:14px;font-weight:700;margin:0">Leave a Review</h3>
+            <select name="rating" class="input" style="max-width:190px">
+              <option value="5">★★★★★ (5)</option>
+              <option value="4">★★★★ (4)</option>
+              <option value="3">★★★ (3)</option>
+              <option value="2">★★ (2)</option>
+              <option value="1">★ (1)</option>
+            </select>
+            <textarea name="review" class="input" rows="2" required placeholder="Share your experience…"></textarea>
+            <div><button type="submit" class="btn btn-primary btn-sm">Submit Review <?= nu_lucide('arrow-right', 13) ?></button></div>
+          </form>
+        <?php endif; ?>
       </div>
     </div>
   </div>

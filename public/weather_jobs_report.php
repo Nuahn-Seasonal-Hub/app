@@ -56,69 +56,67 @@ foreach ($rows as $r) {
 
 include_once("../includes/header.php");
 ?>
-<main class="screen">
-  <div class="screen__head">
-    <div>
-      <h1>Weather Jobs Report</h1>
-      <p>Forecast risk assessment across scheduled seasonal jobs.</p>
+<?php nu_workspace_open(nu_workspace_role(), 'weather'); ?>
+  <header class="pd-head">
+    <div><h1>Weather Jobs Report</h1><p>Forecast risk assessment across scheduled seasonal jobs.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/weather_map.php')) ?>"><?= nu_lucide('map', 14) ?> View Risk Map</a>
+      <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/calendar.php')) ?>"><?= nu_lucide('calendar', 14) ?> Weather Calendar</a>
     </div>
-    <a class="btn btn-outline-secondary btn-sm" href="<?= nu_e(nu_url('public/weather_map.php')) ?>">View Risk Map</a>
+  </header>
+
+  <div style="margin-bottom:18px">
+    <nav class="filters" aria-label="Filter by risk">
+      <a href="?risk=all"<?= $riskFilter === 'all' ? ' aria-current="true"' : '' ?>>All (<?= (int) $counts['all'] ?>)</a>
+      <a href="?risk=high"<?= $riskFilter === 'high' ? ' aria-current="true"' : '' ?>>High Risk (<?= (int) $counts['high'] ?>)</a>
+      <a href="?risk=moderate"<?= $riskFilter === 'moderate' ? ' aria-current="true"' : '' ?>>Moderate (<?= (int) $counts['moderate'] ?>)</a>
+      <a href="?risk=low"<?= $riskFilter === 'low' ? ' aria-current="true"' : '' ?>>Low (<?= (int) $counts['low'] ?>)</a>
+    </nav>
   </div>
 
-  <nav class="filters mb-4" aria-label="Filter by risk">
-    <a href="?risk=all"<?= $riskFilter === 'all' ? ' aria-current="true"' : '' ?>>All (<?= $counts['all'] ?>)</a>
-    <a href="?risk=high"<?= $riskFilter === 'high' ? ' aria-current="true"' : '' ?>>High Risk (<?= $counts['high'] ?>)</a>
-    <a href="?risk=moderate"<?= $riskFilter === 'moderate' ? ' aria-current="true"' : '' ?>>Moderate (<?= $counts['moderate'] ?>)</a>
-    <a href="?risk=low"<?= $riskFilter === 'low' ? ' aria-current="true"' : '' ?>>Low (<?= $counts['low'] ?>)</a>
-  </nav>
-
-  <div class="card shadow-sm">
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Job</th>
-            <th>City</th>
-            <th>Date</th>
-            <th>Forecast</th>
-            <th>Risk</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php if (!$filtered): ?>
-            <tr><td colspan="6" class="text-center text-muted py-4">No jobs match this risk filter.</td></tr>
-          <?php else: ?>
-            <?php foreach ($filtered as $r): ?>
-              <tr>
-                <td>
-                  <div class="fw-semibold"><?= nu_e($r['title']) ?></div>
-                  <?php if (!empty($r['category_name'])): ?>
-                    <div class="small text-muted"><?= nu_e($r['category_name']) ?></div>
-                  <?php endif; ?>
-                </td>
-                <td><?= nu_e($r['city'] ?: '—') ?></td>
-                <td><?= nu_e($r['job_date'] ?: '—') ?></td>
-                <td class="small">
-                  <?php if ($r['forecast_date']): ?>
-                    <?= nu_e($r['weather_description'] ?: 'Synced') ?>
-                    (<?= $r['temperature'] !== null ? nu_e($r['temperature']) . '°C, ' : '' ?>Rain <?= (int) $r['rain_probability'] ?>%, Wind <?= (float) $r['wind_speed'] ?> km/h)
-                  <?php else: ?>
-                    <span class="text-muted">No forecast</span>
-                  <?php endif; ?>
-                </td>
-                <td>
-                  <span class="badge bg-<?= $r['_risk'] === 'high' ? 'danger' : ($r['_risk'] === 'moderate' ? 'warning text-dark' : 'success') ?>">
-                    <?= nu_e(ucfirst($r['_risk'])) ?>
-                  </span>
-                </td>
-                <td><span class="badge bg-secondary"><?= nu_e($r['status'] ?: 'open') ?></span></td>
-              </tr>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </tbody>
-      </table>
-    </div>
+  <div class="nu-table-card">
+    <table class="nu-table">
+      <thead>
+        <tr>
+          <th>Job</th>
+          <th>City</th>
+          <th>Date</th>
+          <th>Forecast</th>
+          <th>Risk</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!$filtered): ?>
+          <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No jobs match this risk filter.</td></tr>
+        <?php else: ?>
+          <?php foreach ($filtered as $r):
+            $riskCls = $r['_risk'] === 'high' ? 'nu-pill--danger' : ($r['_risk'] === 'moderate' ? 'nu-pill--warn' : 'nu-pill--ok');
+          ?>
+            <tr>
+              <td>
+                <div style="font-weight:600"><?= nu_e($r['title']) ?></div>
+                <?php if (!empty($r['category_name'])): ?>
+                  <div style="font-size:11.5px;color:var(--muted)"><?= nu_e($r['category_name']) ?></div>
+                <?php endif; ?>
+              </td>
+              <td style="color:var(--muted)"><?= nu_e($r['city'] ?: '—') ?></td>
+              <td style="color:var(--muted)"><?= nu_e($r['job_date'] ?: '—') ?></td>
+              <td style="font-size:12px">
+                <?php if ($r['forecast_date']): ?>
+                  <?= nu_e($r['weather_description'] ?: 'Synced') ?>
+                  <span style="color:var(--muted)">(<?= $r['temperature'] !== null ? nu_e($r['temperature']) . '°C, ' : '' ?>Rain <?= (int) $r['rain_probability'] ?>%, Wind <?= (float) $r['wind_speed'] ?> km/h)</span>
+                <?php else: ?>
+                  <span style="color:var(--muted)">No forecast</span>
+                <?php endif; ?>
+              </td>
+              <td><span class="nu-pill <?= $riskCls ?>"><?= nu_e(ucfirst($r['_risk'])) ?></span></td>
+              <td><span class="nu-pill nu-pill--muted"><?= nu_e(str_replace('_', ' ', (string) ($r['status'] ?: 'open'))) ?></span></td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 <?php include_once("../includes/footer.php"); ?>

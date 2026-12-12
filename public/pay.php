@@ -16,7 +16,12 @@ if (!$a || $a[1] !== 'client') { http_response_code(404); echo 'Not found'; exit
 $t = $a[0];
 $pay = mk_payment($taskId);
 $track = nu_url('public/track.php') . '?id=' . $taskId;
-if (!$pay) { header('Location: ' . $track); exit; }
+if (!$pay) {
+    if ($t['status'] !== 'awaiting_payment') { header('Location: ' . $track); exit; }
+    $sub = (float) ($t['agreed_amount'] ?: $t['target_budget'] ?: 0);
+    $tax = (float) ($t['tax_amount'] ?? round($sub * 0.05, 2));
+    $pay = ['state' => 'unpaid', 'provider' => 'sandbox', 'processor_ref' => '', 'subtotal' => $sub, 'tax' => $tax, 'total' => $sub + $tax];
+}
 
 if (!empty($_GET['return']) || $pay['state'] === 'authorized') {
     if ($pay['state'] !== 'authorized') { try { mk_payment_confirm($taskId); } catch (Throwable $e) { error_log('pay return: ' . $e->getMessage()); } }
@@ -39,11 +44,19 @@ if ($pay['provider'] === 'stripe' && $pay['processor_ref']) {
     } catch (Throwable $e) { error_log('pay page: ' . $e->getMessage()); }
 }
 include_once __DIR__ . '/../includes/header.php';
+nu_workspace_open(nu_workspace_role(), 'bookings', ['content_id' => 'pay']);
 ?>
-<main class="screen" id="pay">
-  <p class="crumbs"><a href="<?= nu_e(nu_url('public/bookings.php')) ?>">My bookings</a> / Secure payment</p>
-  <div class="screen__head"><div><h1>Hold payment</h1><p><?= nu_e(mk_ref($t)) ?> · <?= nu_e($t['title']) ?></p></div><?= mk_pay_label_html() ?></div>
-  <section class="sv-card" style="max-width:520px">
+  <header class="pd-head">
+    <div>
+      <h1>Hold payment</h1>
+      <p><?= nu_e(mk_ref($t)) ?> · <?= nu_e($t['title']) ?></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <?= mk_pay_label_html() ?>
+      <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/bookings.php')) ?>" data-spa-link><?= nu_lucide('chevron-left', 14) ?> Back</a>
+    </div>
+  </header>
+  <section class="sv-card" style="max-width:560px">
     <dl class="ap-sum"><div><dt>Job price</dt><dd>$<?= number_format((float) $pay['subtotal'], 2) ?></dd></div><div><dt>Tax</dt><dd>$<?= number_format((float) $pay['tax'], 2) ?></dd></div><div class="is-total"><dt>Held now</dt><dd>$<?= number_format((float) $pay['total'], 2) ?></dd></div></dl>
     <?= nu_trust_note('held') ?>
 <?php if ($secret !== '' && $pk !== ''): ?>
@@ -57,5 +70,5 @@ include_once __DIR__ . '/../includes/header.php';
     <p class="ap-fine">Card payments are not available right now. Nothing was charged. <a href="<?= nu_e($track) ?>">Back to your job</a></p>
 <?php endif; ?>
   </section>
-</main>
+<?php nu_workspace_close(); ?>
 <?php include_once __DIR__ . '/../includes/footer.php'; ?>

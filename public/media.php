@@ -1,10 +1,6 @@
 <?php
-// UI design & front-end development: Christo Innocent
-//   Email: xristoinno@gmail.com | Phone: +256783335335
-// (Server-side comment only; never output to the browser.)
-// public/media.php: permission-checked file server. Job photos (?p=ID) go to the client, the assigned contractor,
-// bidders (vehicle "issue" photos only) and staff. Vetting documents (?d=ID) go to their owner and staff.
-// Uploads live in uploads/jobs/ which the web server denies directly; nothing is reachable except through here.
+// public/media.php: permission-checked file server for job photos (?p=ID), vetting documents (?d=ID), and verification selfies (?selfie=UID).
+// Supports both Cloudinary HTTPS storage (streamed securely after permission verification) and local uploads/jobs/.
 require_once __DIR__ . '/../config/init.php';
 require_once __DIR__ . '/../includes/marketplace/bootstrap.php';
 
@@ -19,6 +15,34 @@ function mk_media_send($abs, $mime) {
     readfile($abs);
     exit;
 }
+function mk_media_send_remote($url, $fallbackMime = 'image/jpeg') {
+    if (!preg_match('#^https://res\.cloudinary\.com/#i', (string) $url)) mk_media_404();
+    if (!function_exists('curl_init')) {
+        header('Location: ' . $url, true, 302);
+        exit;
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT        => 20,
+        CURLOPT_CONNECTTIMEOUT => 6,
+    ]);
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $ct   = trim(explode(';', (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE))[0]);
+    curl_close($ch);
+    if ($body === false || $code < 200 || $code >= 300) mk_media_404();
+    $mime = in_array($ct, ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf'], true) ? $ct : $fallbackMime;
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($body));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=3600');
+    header('Content-Disposition: inline');
+    echo $body;
+    exit;
+}
+
 if (!isset($_SESSION['user_id']) || !mk_ready()) mk_media_404();
 $uid = mk_uid();
 
@@ -27,6 +51,7 @@ if (isset($_GET['selfie'])) {
     if ($targetUid <= 0 || ($targetUid !== $uid && !mk_is_staff())) mk_media_404();
     $st = mk_db()->prepare('SELECT selfie_photo FROM users WHERE id = ?'); $st->execute([$targetUid]);
     $sp = (string) ($st->fetchColumn() ?: '');
+    if (nu_is_remote_url($sp)) mk_media_send_remote($sp, 'image/jpeg');
     if (!preg_match('#^_docs/\d+/[a-f0-9]{32}\.jpg$#', $sp)) mk_media_404();
     mk_media_send(MK_UPLOAD_DIR . '/' . $sp, 'image/jpeg');
 }
@@ -35,6 +60,7 @@ if (isset($_GET['d'])) {
     $st = mk_db()->prepare('SELECT * FROM contractor_documents WHERE id = ?'); $st->execute([(int) $_GET['d']]);
     $d = $st->fetch();
     if (!$d || ((int) $d['user_id'] !== $uid && !mk_is_staff())) mk_media_404();
+    if (nu_is_remote_url($d['path'])) mk_media_send_remote($d['path'], $d['mime']);
     if (!preg_match('#^_docs/\d+/[a-f0-9]{32}\.(jpg|pdf)$#', $d['path'])) mk_media_404();
     mk_media_send(MK_UPLOAD_DIR . '/' . $d['path'], $d['mime']);
 }
@@ -45,6 +71,9 @@ if (!$p) mk_media_404();
 $a = mk_task_access($p['task_id']);
 if (!$a) mk_media_404();
 if ($a[1] === 'board' || $a[1] === 'bidder') { if ($p['kind'] !== 'issue') mk_media_404(); }
+if ($p['storage'] === 'cloudinary' || nu_is_remote_url($p['path'])) {
+    mk_media_send_remote($p['path'], $p['mime'] ?: 'image/jpeg');
+}
 if ($p['storage'] === 'asset') {
     if (!preg_match('#^[a-z0-9\-]+\.(jpg|webp|avif)$#', $p['path'])) mk_media_404();
     $ext = substr($p['path'], strrpos($p['path'], '.') + 1);

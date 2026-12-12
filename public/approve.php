@@ -26,10 +26,18 @@ $dispute = $view === 'disputed' ? mk_dispute_for($id) : null;
 $reasons = ['Work not finished', 'Area missed (steps, walkway)', 'Damage to property', 'Contractor did not match the offer', 'Other'];
 $svcIcon = $t['service'] === 'snow-removal' ? 'snow' : 'wrench-adjustable';
 include_once("../includes/header.php");
+nu_workspace_open(nu_workspace_role(), 'bookings', ['content_class' => 'ap', 'content_id' => 'approve']);
 ?>
-<main class="screen ap" id="approve" data-view="<?= nu_e($view) ?>">
-  <p class="crumbs"><a href="<?= nu_e(nu_url('public/bookings.php')) ?>">My bookings</a> / Review and approve</p>
-  <div class="screen__head"><div><h1>Review and approve</h1><p><?= nu_e(mk_ref($t)) ?> · <?= nu_e($t['title']) ?><?php if ($ctr): ?> · <a href="<?= nu_e(nu_url('public/contractor.php')) ?>?id=<?= nu_e($ctr['id']) ?>"><?= nu_e($ctr['name']) ?></a><?php endif; ?></p></div><?= mk_test_note() ?></div>
+  <header class="pd-head" data-view="<?= nu_e($view) ?>">
+    <div>
+      <h1>Review and approve</h1>
+      <p><?= nu_e(mk_ref($t)) ?> · <?= nu_e($t['title']) ?><?php if ($ctr): ?> · <a href="<?= nu_e(nu_url('public/contractor.php')) ?>?id=<?= nu_e($ctr['id']) ?>"><?= nu_e($ctr['name']) ?></a><?php endif; ?></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <?= mk_test_note() ?>
+      <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/bookings.php')) ?>" data-spa-link><?= nu_lucide('chevron-left', 14) ?> Back</a>
+    </div>
+  </header>
 
   <section class="sv-card ap-top" aria-label="Job and payment status">
     <div class="ap-top__row">
@@ -47,7 +55,7 @@ include_once("../includes/header.php");
         <?= mk_photo_grid($id, 'before', 'No before photo.') ?>
         <?= mk_photo_grid($id, 'after', 'No after photo.') ?>
         <?php if ($checklist): ?><ul class="tk-check ap-check"><?php foreach ($checklist as $c): ?><li><?= nu_icon('check-circle-fill') ?><?= nu_e($c) ?></li><?php endforeach; ?></ul><?php endif; ?>
-        <?php if ($t['completion_note'] !== null && $t['completion_note'] !== ''): ?><p class="ap-note"><?= nu_icon('chat-left-text') ?><span><b>Note from <?= nu_e($first) ?>:</b> <?= nu_e($t['completion_note']) ?></span></p><?php endif; ?>
+        <?php if (!empty($t['completion_note'])): ?><p class="ap-note"><?= nu_icon('chat-left-text') ?><span><b>Note from <?= nu_e($first) ?>:</b> <?= nu_e($t['completion_note']) ?></span></p><?php endif; ?>
       </section>
     </div>
 
@@ -109,7 +117,7 @@ include_once("../includes/header.php");
 <?php endif; ?>
     </aside>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 <script>
 (function () {
   var root = document.getElementById('approve'), p = document.getElementById('ap-pending'), d = document.getElementById('ap-dispute');

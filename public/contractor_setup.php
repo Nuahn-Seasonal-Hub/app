@@ -78,9 +78,7 @@ $grMessages = [
 $betaVerifyLink = $_SESSION['ob_last_verify_link'] ?? '';
 include_once("../includes/header.php");
 ?>
-<div class="console">
-  <?= nu_console_nav(nu_provider_nav(), 'profile', 'Contractor workspace', 'Get verified,<br>then start<br>earning.') ?>
-  <main class="console__main">
+<?php nu_workspace_open('provider', 'profile'); ?>
     <header class="pd-head">
       <div>
         <h1>Verification &amp; contractor profile</h1>
@@ -158,18 +156,18 @@ include_once("../includes/header.php");
           <?php if ($sum['email_ok']): ?>
             <span class="chip chip--success">Verified</span>
           <?php else: ?>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <div class="nu-verify-stack">
               <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mk-inline">
                 <?= nu_csrf_field() ?>
                 <input type="hidden" name="do" value="resend_email">
                 <input type="hidden" name="back" value="public/contractor_setup.php?tab=contact">
                 <button type="submit" class="btn btn-outline btn-sm">Send 6-digit email code</button>
               </form>
-              <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mk-inline" style="display:inline-flex;gap:6px">
+              <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mk-inline nu-input-group nu-input-group--sm">
                 <?= nu_csrf_field() ?>
                 <input type="hidden" name="do" value="verify_email_otp">
                 <input type="hidden" name="back" value="public/contractor_setup.php?tab=contact">
-                <input type="text" class="input input--sm" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" value="<?= nu_e($_SESSION['ob_last_email_otp'] ?? '') ?>" style="width:120px" required>
+                <input type="text" class="input input--sm" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" value="<?= nu_e($_SESSION['ob_last_email_otp'] ?? '') ?>" required>
                 <button type="submit" class="btn btn-primary btn-sm">Verify</button>
               </form>
             </div>
@@ -200,10 +198,12 @@ include_once("../includes/header.php");
             <select class="input ob-cc" name="phone_code" id="h-cc"><option value="+1" selected>+1</option></select>
             <input type="tel" class="input" name="phone" id="h-phone" value="<?= nu_e(preg_replace('/^\+1/', '', (string) ($user['phone'] ?? ''))) ?>" placeholder="780 555 1234" required>
           </div>
-          <div class="ob-otp-row">
-            <input type="text" class="input" name="otp" id="h-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code" required>
-            <button type="button" class="btn btn-outline btn-sm" id="h-get-code">Send code</button>
-            <button type="submit" class="btn btn-primary btn-sm">Verify phone</button>
+          <div class="nu-verify-stack">
+            <button type="button" class="btn btn-outline btn-sm" id="h-get-code">Send SMS code</button>
+            <div class="nu-input-group">
+              <input type="text" class="input" name="otp" id="h-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code" required>
+              <button type="submit" class="btn btn-primary btn-sm">Verify phone</button>
+            </div>
           </div>
           <p class="hint" id="h-otp-status" aria-live="polite"></p>
         </form>
@@ -214,14 +214,14 @@ include_once("../includes/header.php");
       <h2>Services and base</h2>
       <?= mk_form('profile_save', [], 'class="mk-form"', 'contractor_setup.php?tab=contact') ?>
         <fieldset class="fld"><legend class="label">Services you offer</legend>
-          <label class="mk-check"><input type="checkbox" name="trades[]" value="snow-removal" <?= in_array('snow-removal', $trades, true) ? 'checked' : '' ?>> Winter snow removal</label>
-          <label class="mk-check"><input type="checkbox" name="trades[]" value="mobile-mechanics" <?= in_array('mobile-mechanics', $trades, true) ? 'checked' : '' ?>> Mobile mechanics <small class="ob-sub-inline">(requires trade licence)</small></label>
+          <label class="mk-check"><input type="checkbox" name="trades[]" value="snow-removal" <?= in_array('snow-removal', $trades, true) ? 'checked' : '' ?>><span><b>Winter snow removal</b></span></label>
+          <label class="mk-check"><input type="checkbox" name="trades[]" value="mobile-mechanics" <?= in_array('mobile-mechanics', $trades, true) ? 'checked' : '' ?>><span><b>Mobile mechanics</b><small>Requires trade licence</small></span></label>
         </fieldset>
-        <label class="fld"><span class="label">Headline</span><input class="input" name="headline" maxlength="160" value="<?= nu_e($p['headline']) ?>" placeholder="e.g. Reliable driveway clearing, 6 years in Edmonton"></label>
-        <label class="fld"><span class="label">About you</span><textarea class="input" name="about" rows="3" maxlength="1500"><?= nu_e($p['about']) ?></textarea></label>
-        <label class="fld"><span class="label">Equipment</span><input class="input" name="equipment" maxlength="255" value="<?= nu_e($p['equipment']) ?>" placeholder="e.g. 2 trucks with plows, snow blowers, ice melt"></label>
-        <?= nu_map_picker(['name' => 'base', 'label' => 'Base address (where you start from)', 'address' => $p['base_address'], 'lat' => $p['base_lat'] ?? 53.4891, 'lng' => $p['base_lng'] ?? -113.5262, 'placeholder' => 'Your yard, shop or home address']) ?>
-        <label class="fld"><span class="label">How far will you travel? (km)</span><input class="input" type="number" name="radius_km" min="1" max="100" value="<?= (int) $p['radius_km'] ?>"></label>
+        <label class="fld"><span class="label">Headline</span><input class="input" name="headline" maxlength="160" value="<?= nu_e($p['headline'] ?? '') ?>" placeholder="e.g. Reliable driveway clearing, 6 years in Edmonton"></label>
+        <label class="fld"><span class="label">About you</span><textarea class="input" name="about" rows="3" maxlength="1500"><?= nu_e($p['about'] ?? ($p['bio'] ?? '')) ?></textarea></label>
+        <label class="fld"><span class="label">Equipment</span><input class="input" name="equipment" maxlength="255" value="<?= nu_e($p['equipment'] ?? '') ?>" placeholder="e.g. 2 trucks with plows, snow blowers, ice melt"></label>
+        <?= nu_map_picker(['name' => 'base', 'label' => 'Base address (where you start from)', 'address' => $p['base_address'] ?? ($p['service_city'] ?? ''), 'lat' => $p['base_lat'] ?? 53.4891, 'lng' => $p['base_lng'] ?? -113.5262, 'placeholder' => 'Your yard, shop or home address']) ?>
+        <label class="fld"><span class="label">How far will you travel? (km)</span><input class="input" type="number" name="radius_km" min="1" max="100" value="<?= (int) ($p['radius_km'] ?? 25) ?>"></label>
         <button class="btn btn-primary" type="submit"><?= nu_icon('check2') ?> Save services &amp; base</button>
       </form>
     </section>
@@ -234,8 +234,8 @@ include_once("../includes/header.php");
         <input type="hidden" name="back" value="public/contractor_setup.php?tab=contact">
         <div class="ob-avatar-row">
           <div class="ob-avatar-preview">
-            <?php if (!empty($user['photo']) && is_file(__DIR__ . '/../uploads/' . basename($user['photo']))): ?>
-              <img src="<?= nu_e(nu_url('uploads/' . basename($user['photo']))) ?>" alt="Profile photo">
+            <?php if (nu_upload_exists($user['photo'] ?? '')): ?>
+              <img src="<?= nu_e(nu_upload_url($user['photo'])) ?>" alt="Profile photo">
             <?php else: ?>
               <span><?= nu_e(nu_initials($user['name'] ?? 'P')) ?></span>
             <?php endif; ?>
@@ -454,8 +454,7 @@ include_once("../includes/header.php");
       </form>
     </section>
 <?php endif; ?>
-  </main>
-</div>
+<?php nu_workspace_close(); ?>
 
 <?php if ($tab === 'contact'): ?>
 <script src="<?= nu_e(nu_asset('public/assets/map-picker.js')) ?>" defer></script>

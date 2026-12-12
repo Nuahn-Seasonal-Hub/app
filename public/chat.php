@@ -116,8 +116,8 @@ if ($jobId > 0) {
 $initials = strtoupper(mb_substr(trim((string) $otherUser['display_name']), 0, 2));
 $csrf     = csrf_token();
 include_once("../includes/header.php");
+nu_workspace_open(nu_workspace_role(), 'inbox');
 ?>
-<main class="screen">
   <div class="chat">
     <div class="chat__head">
       <a class="btn btn-soft btn-sm me-2" href="<?= nu_e(nu_url('public/inbox.php')) ?>">&larr; Inbox</a>
@@ -169,7 +169,7 @@ include_once("../includes/header.php");
       <button class="btn btn-primary btn-icon" type="submit" aria-label="Send"><?= nu_lucide('send', 16) ?></button>
     </form>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 
 <script>
 (function () {

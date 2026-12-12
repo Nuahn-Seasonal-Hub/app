@@ -12,12 +12,15 @@ $subs = $pdo->query("SELECT s.id, u.name, s.plan AS plan_name, s.start_date, s.e
 $plans = $pdo->query("SELECT id, name, price, duration FROM plans ORDER BY price")->fetchAll();
 
 include "../../includes/header.php";
-
-nu_band('award', 'Billing', 'Subscription management', 'Plans on offer and who is subscribed to what.',
-    '<a class="btn btn-glass" href="assign_subscription.php">' . nu_icon('person-badge') . ' Assign plan</a><a href="create_plan.php" class="btn btn-light">' . nu_icon('plus-lg') . ' Create New Plan</a>');
+nu_workspace_open('admin', 'subscriptions');
 ?>
-
-<main class="wrap page-body">
+  <header class="pd-head">
+    <div><h1>Subscription management</h1><p>Plans on offer and who is subscribed to what.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-soft btn-sm" href="assign_subscription.php"><?= nu_icon('person-badge') ?> Assign plan</a>
+      <a href="create_plan.php" class="btn btn-primary btn-sm"><?= nu_icon('plus-lg') ?> Create New Plan</a>
+    </div>
+  </header>
   <div class="section-title mt-0"><h2>Plans</h2></div>
 <?php if (empty($plans)): ?>
   <?php nu_empty('award', 'No plans yet.', 'Create a plan to start offering subscriptions.', '<a class="btn btn-primary" href="create_plan.php">' . nu_icon('plus-lg') . ' Create plan</a>'); ?>
@@ -56,6 +59,6 @@ nu_band('award', 'Billing', 'Subscription management', 'Plans on offer and who i
     </table>
   </div>
 <?php endif; ?>
-</main>
+<?php nu_workspace_close(); ?>
 
 <?php include "../../includes/footer.php"; ?>

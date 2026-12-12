@@ -63,38 +63,7 @@ try {
 include "../includes/header.php";
 ?>
 
-<div class="wrap">
-  <section class="nu-dash-shell">
-    <div class="nu-dash-top">
-      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-        <span style="font-size:1.1rem;font-weight:800;letter-spacing:-0.02em">nuahn.</span>
-        <div class="nu-dash-seg">
-          <a href="client_home.php" class="is-on">Client</a>
-          <a href="provider_directory.php">Providers</a>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <form action="provider_directory.php" method="get" style="display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted)">
-          <?= nu_lucide('search', 14) ?>
-          <input type="search" name="search" placeholder="Search jobs, providers…" style="border:0;background:transparent;color:var(--ink);font-size:12px;outline:none;width:170px">
-        </form>
-        <a class="btn btn-primary btn-sm" href="post_task.php" style="padding:8px 16px;display:inline-flex;align-items:center;gap:6px">+ Post Task</a>
-      </div>
-    </div>
-
-    <div class="nu-dash-grid">
-      <div class="nu-dash-main">
-        <nav class="nu-dash-rail" aria-label="Workspace">
-          <div class="nu-dash-rail__g">
-            <a href="client_home.php" class="is-on" title="Home"><?= nu_lucide('briefcase', 16) ?></a>
-            <a href="schedule.php" title="Schedule"><?= nu_lucide('calendar', 16) ?></a>
-            <a href="inbox.php" title="Inbox"><?= nu_lucide('message-circle', 16) ?></a>
-            <a href="notifications.php" title="Notifications"><?= nu_lucide('bell', 16) ?></a>
-          </div>
-          <a href="profile.php" style="background:var(--accent);color:#fff;border-color:transparent;font-size:12px;font-weight:600" title="Profile"><?= nu_e(nu_initials($_SESSION['user_name'] ?? 'C')) ?></a>
-        </nav>
-
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:20px">
+<?php nu_workspace_open('client', 'home', ['has_spot' => true]); ?>
           <div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
               <h2 style="font-size:1rem;margin:0">Nearby Vetted Pros</h2>
@@ -154,10 +123,7 @@ include "../includes/header.php";
               <?php endif; ?>
             </div>
           </div>
-        </div>
-      </div>
-
-      <aside class="nu-dash-spot">
+<?php ob_start(); ?>
         <?php if ($spotBooking):
           $cName = $spotBooking['contractor_name'] ?: 'Awaiting Pro';
           $cInit = strtoupper(mb_substr(trim((string) $cName), 0, 2));
@@ -198,10 +164,7 @@ include "../includes/header.php";
             <span>Post a Task</span> <?= nu_lucide('arrow-right', 14) ?>
           </a>
         <?php endif; ?>
-      </aside>
-    </div>
-  </section>
-</div>
+<?php nu_workspace_close(ob_get_clean()); ?>
 
 <?php if (false): // Legacy lower client_home sections hidden pending placement instructions ?>
 <main class="wrap page-body">

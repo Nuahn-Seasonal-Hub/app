@@ -92,18 +92,30 @@ function mk_photo_store($taskId, $userId, $kind, $field = 'photo') {
     $have = mk_photo_counts($taskId)[$kind] ?? 0;
     if ($have + count($files) > MK_MAX_PHOTOS_PER_KIND) throw new MkError('You can add up to ' . MK_MAX_PHOTOS_PER_KIND . ' ' . $kind . ' photos.');
     $dir = mk_upload_dir((int) $taskId);
+    $useCloud = function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled();
+    if ($useCloud) nu_cloudinary_ensure_schema();
     $n = 0;
     foreach ($files as $f) {
         $r = mk_image_reencode($f, $dir);
-        mk_db()->prepare("INSERT INTO job_photos (task_id, user_id, kind, storage, path, mime, bytes, width, height, sha256) VALUES (?,?,?, 'upload', ?,?,?,?,?,?)")
-            ->execute([(int) $taskId, (int) $userId, $kind, (int) $taskId . '/' . $r['name'], $r['mime'], $r['bytes'], $r['w'], $r['h'], $r['sha']]);
+        $storage = 'upload';
+        $storedPath = (int) $taskId . '/' . $r['name'];
+        if ($useCloud) {
+            $up = nu_cloudinary_upload($r['path'], 'evidence/' . (int) $taskId, 'image');
+            if (!empty($up['ok']) && $up['url'] !== '') {
+                @unlink($r['path']);
+                $storage = 'cloudinary';
+                $storedPath = $up['url'];
+            }
+        }
+        mk_db()->prepare("INSERT INTO job_photos (task_id, user_id, kind, storage, path, mime, bytes, width, height, sha256) VALUES (?,?,?,?,?,?,?,?,?,?)")
+            ->execute([(int) $taskId, (int) $userId, $kind, $storage, $storedPath, $r['mime'], $r['bytes'], $r['w'], $r['h'], $r['sha']]);
         $n++;
     }
     mk_audit('photo.added', 'task', $taskId, "$n $kind photo(s)");
     return $n;
 }
 
-/** Vetting document (PDF or image). Stored under uploads/jobs/_docs/{userId}/. */
+/** Vetting document (PDF or image). Stored on Cloudinary when configured, otherwise under uploads/jobs/_docs/{userId}/. */
 function mk_doc_store($userId, $kind, $field = 'doc', $expires = null) {
     if (!in_array($kind, ['identity', 'insurance', 'licence', 'cert'], true)) throw new MkError('Choose a document type.');
     $files = mk_files($field);
@@ -114,17 +126,34 @@ function mk_doc_store($userId, $kind, $field = 'doc', $expires = null) {
     if ((int) $f['size'] > MK_MAX_PHOTO_BYTES || (int) $f['size'] <= 0) throw new MkError('Documents must be under 10 MB.');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
     $dir = mk_upload_dir('_docs/' . (int) $userId);
+    $useCloud = function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled();
+    if ($useCloud) nu_cloudinary_ensure_schema();
     if ($mime === 'application/pdf' && strncmp((string) file_get_contents($f['tmp_name'], false, null, 0, 5), '%PDF-', 5) === 0) {
         $name = bin2hex(random_bytes(16)) . '.pdf';
-        if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) throw new MkError('The file could not be saved.', 409);
-        $out = ['mime' => 'application/pdf', 'name' => $name, 'bytes' => (int) filesize($dir . '/' . $name)];
+        $localAbs = $dir . '/' . $name;
+        if (!move_uploaded_file($f['tmp_name'], $localAbs)) throw new MkError('The file could not be saved.', 409);
+        $out = ['mime' => 'application/pdf', 'path' => '_docs/' . (int) $userId . '/' . $name, 'bytes' => (int) filesize($localAbs)];
+        if ($useCloud) {
+            $up = nu_cloudinary_upload($localAbs, 'documents/' . (int) $userId, 'raw');
+            if (!empty($up['ok']) && $up['url'] !== '') {
+                @unlink($localAbs);
+                $out['path'] = $up['url'];
+            }
+        }
     } else {
         $r = mk_image_reencode($f, $dir);
-        $out = ['mime' => 'image/jpeg', 'name' => $r['name'], 'bytes' => $r['bytes']];
+        $out = ['mime' => 'image/jpeg', 'path' => '_docs/' . (int) $userId . '/' . $r['name'], 'bytes' => $r['bytes']];
+        if ($useCloud) {
+            $up = nu_cloudinary_upload($r['path'], 'documents/' . (int) $userId, 'image');
+            if (!empty($up['ok']) && $up['url'] !== '') {
+                @unlink($r['path']);
+                $out['path'] = $up['url'];
+            }
+        }
     }
     $exp = ($expires && preg_match('/^\d{4}-\d{2}-\d{2}$/', $expires)) ? $expires : null;
     mk_db()->prepare('INSERT INTO contractor_documents (user_id, kind, path, mime, bytes, expires_on) VALUES (?,?,?,?,?,?)')
-        ->execute([(int) $userId, $kind, '_docs/' . (int) $userId . '/' . $out['name'], $out['mime'], $out['bytes'], $exp]);
+        ->execute([(int) $userId, $kind, $out['path'], $out['mime'], $out['bytes'], $exp]);
     $col = ['identity' => 'chk_identity', 'insurance' => 'chk_insurance', 'licence' => 'chk_licence', 'cert' => 'chk_cert'][$kind];
     mk_db()->prepare("UPDATE contractor_profiles SET $col = 'review' WHERE user_id = ? AND $col IN ('missing','rejected','na')")->execute([(int) $userId]);
     mk_audit('doc.uploaded', 'user', $userId, $kind);

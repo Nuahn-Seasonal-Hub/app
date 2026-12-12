@@ -11,15 +11,21 @@ $tab = ($_GET['tab'] ?? 'upcoming') === 'past' ? 'past' : 'upcoming';
 $list = mk_client_tasks(mk_uid(), $tab === 'past');
 include_once("../includes/header.php");
 ?>
-<main class="screen">
-  <div class="screen__head">
-    <div><h1>My bookings</h1><p>Your tasks, contractor offers, held payments and past work.</p></div>
-    <?= mk_test_note() ?>
+<?php nu_workspace_open('client', 'bookings'); ?>
+  <header class="pd-head">
+    <div><h1>My Bookings</h1><p>Your tasks, contractor offers, held escrow payments, and completed work.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/care_plans.php')) ?>" data-spa-link><?= nu_lucide('layers', 14) ?> Care Plans</a>
+      <a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/post_task.php')) ?>"><?= nu_lucide('plus', 14) ?> Start a Task</a>
+    </div>
+  </header>
+  <?= mk_test_note() ?>
+  <div style="margin-bottom:18px">
+    <nav class="filters" aria-label="Filter bookings">
+      <a href="?tab=upcoming"<?= $tab === 'upcoming' ? ' aria-current="true"' : '' ?>>Upcoming</a>
+      <a href="?tab=past"<?= $tab === 'past' ? ' aria-current="true"' : '' ?>>Past</a>
+    </nav>
   </div>
-  <nav class="filters" aria-label="Filter bookings">
-    <a href="?tab=upcoming"<?= $tab === 'upcoming' ? ' aria-current="true"' : '' ?>>Upcoming</a>
-    <a href="?tab=past"<?= $tab === 'past' ? ' aria-current="true"' : '' ?>>Past</a>
-  </nav>
   <div class="blist">
 <?php foreach ($list as $i => $b): $svcDate = $b['scheduled_for'] ?? $b['preferred_date'] ?? $b['created_at'] ?? null; $svc = $b['service'] === 'snow-removal' ? nu_snow_schedule_label($svcDate) : 'Mobile Mechanics'; ?>
     <div class="brow-w" data-reveal style="--i:<?= min($i, 12) ?>">
@@ -46,5 +52,5 @@ include_once("../includes/header.php");
 <?php if (!$list): nu_empty('calendar3', $tab === 'past' ? 'No past bookings yet' : 'No upcoming bookings', $tab === 'past' ? 'Approved jobs with before and after photos will appear here.' : 'Post a snow task or request a mechanic and it will show up here.'); endif; ?>
   </div>
   <a class="btn btn-primary btn-block mt-6" href="<?= nu_e(nu_url('public/index.php#services')) ?>"><?= nu_icon('plus-lg') ?> Start a task</a>
-</main>
+<?php nu_workspace_close(); ?>
 <?php include_once("../includes/footer.php"); ?>

@@ -917,3 +917,15 @@ CREATE TABLE IF NOT EXISTS `stripe_webhook_logs` (
   UNIQUE KEY `uniq_swl_event_id` (`stripe_event_id`),
   KEY `idx_swl_type` (`event_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Widen media columns and job_photos.storage ENUM for Cloudinary HTTPS URLs
+ALTER TABLE `job_photos`
+  MODIFY COLUMN `storage` enum('upload','asset','cloudinary') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'upload',
+  MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL;
+ALTER TABLE `contractor_documents`
+  MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL;
+ALTER TABLE `users`
+  MODIFY COLUMN `photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  MODIFY COLUMN `selfie_photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL;
+ALTER TABLE `jobs`
+  MODIFY COLUMN `image` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL;

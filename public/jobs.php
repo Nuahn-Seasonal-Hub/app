@@ -53,20 +53,27 @@ if (!empty($_FILES['job_image']['name'])) {
         exit;
     }
 
-    $uploadDir = "../uploads/jobs/";
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0777, true);
+    if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
+        nu_cloudinary_ensure_schema();
+        $up = nu_cloudinary_upload($_FILES['job_image']['tmp_name'], 'jobs', 'image');
+        if (!empty($up['ok']) && $up['url'] !== '') {
+            $imagePath = $up['url'];
+        }
     }
-
-    $filename = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "_", basename($_FILES['job_image']['name']));
-    $targetFile = $uploadDir . $filename;
-
-    if (move_uploaded_file($_FILES['job_image']['tmp_name'], $targetFile)) {
-        $imagePath = $filename;
-    } else {
-        flashError("Failed to upload image.");
-        header("Location: jobs.php?error=upload_failed");
-        exit;
+    if ($imagePath === null) {
+        $uploadDir = "../uploads/jobs/";
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+        $filename = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "_", basename($_FILES['job_image']['name']));
+        $targetFile = $uploadDir . $filename;
+        if (move_uploaded_file($_FILES['job_image']['tmp_name'], $targetFile)) {
+            $imagePath = $filename;
+        } else {
+            flashError("Failed to upload image.");
+            header("Location: jobs.php?error=upload_failed");
+            exit;
+        }
     }
 }
 

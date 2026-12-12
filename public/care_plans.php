@@ -14,11 +14,11 @@ $rem = $cp['reminders'][0];
 $edit = ($_GET['edit'] ?? '') !== '';
 include_once("../includes/header.php");
 ?>
-<main class="cp" id="care">
-  <div class="cp-head">
-    <h1>Your care plans</h1>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="<?= nu_e(nu_url('public/client_home.php')) ?>">Nuahn</a> / <a href="<?= nu_e(nu_url('public/bookings.php')) ?>">My Bookings</a> / <a href="<?= nu_e(nu_url('public/activity.php')) ?>">Activity</a> / <a href="<?= nu_e(nu_url('public/messages.php')) ?>">Messages</a></nav>
-  </div>
+<?php nu_workspace_open('client', 'plans', ['content_class' => 'cp', 'content_id' => 'care']); ?>
+  <header class="pd-head">
+    <div><h1>Your care plans</h1><p>Monthly check-ins, seasonal reminders, and plan preferences.</p></div>
+    <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/bookings.php')) ?>" data-spa-link><?= nu_lucide('briefcase', 14) ?> My Bookings</a>
+  </header>
   <div class="cp-grid">
     <div class="cp-main">
       <section class="cp-box cp-rem" data-reminder>
@@ -99,7 +99,7 @@ include_once("../includes/header.php");
       <p><?= nu_sample_tag('Sample plans') ?></p>
     </aside>
   </div>
-</main>
+<?php nu_workspace_close(); ?>
 <script>
 (function () {
   document.querySelectorAll('[data-reminder]').forEach(function (r) {

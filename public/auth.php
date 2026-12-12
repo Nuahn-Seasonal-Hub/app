@@ -4,42 +4,56 @@ require_once("../config/init.php");
 include_once("../includes/header.php");
 ?>
 
-<section class="band band--sm">
-  <div class="wrap text-center">
-    <span class="eyebrow"><?= nu_icon('stars') ?> Welcome to Nuahn Seasonal Hub</span>
-    <h1>How would you like to continue?</h1>
-    <p style="margin-inline:auto">Choose your role to sign in or create an account.</p>
-  </div>
-</section>
+<div class="auth">
+  <?php nu_auth_aside('Choose Your Role.', 'Continue as a homeowner to book vetted local pros with escrow protection, or join as an independent seasonal provider.'); ?>
 
-<main class="wrap page-body">
-  <?php if (isset($_GET['message']) && $_GET['message'] === 'loggedout'): ?>
-    <div class="alert alert-success"><?= nu_icon('check-circle-fill') ?> You’ve been logged out successfully.</div>
-  <?php endif; ?>
-  <?php if (isset($_GET['message']) && $_GET['message'] === 'timeout'): ?>
-    <div class="alert alert-info"><?= nu_icon('clock') ?> Your session timed out. Please sign in again.</div>
-  <?php endif; ?>
-  <?php include_once("../includes/flash.php"); ?>
+  <section class="auth__main">
+    <div class="auth-card">
+      <?php nu_auth_head('Welcome to Nuahn', 'Select how you would like to sign in or create an account.'); ?>
 
-  <div class="grid grid-2">
-    <!-- Client -->
-    <div class="card role-card" data-reveal style="--i:0">
-      <div class="tile__icon"><?= nu_icon('briefcase-fill') ?></div>
-      <h3>Client</h3>
-      <p>Post and manage seasonal jobs, then review and approve applicants.</p>
-      <a href="login_client.php" class="btn btn-primary btn-block">Sign in as client</a>
-      <a href="register.php" class="btn btn-outline btn-block">Register as client</a>
+      <?php if (isset($_GET['message']) && $_GET['message'] === 'loggedout'): ?>
+        <div class="alert alert-success"><?= nu_icon('check-circle-fill') ?> You’ve been logged out successfully.</div>
+      <?php endif; ?>
+      <?php if (isset($_GET['message']) && $_GET['message'] === 'timeout'): ?>
+        <div class="alert alert-info"><?= nu_icon('clock') ?> Your session timed out. Please sign in again.</div>
+      <?php endif; ?>
+      <?php include_once("../includes/flash.php"); ?>
+
+      <div class="nu-auth-roles">
+        <div class="nu-auth-role-box">
+          <div class="nu-auth-role-box__top">
+            <span class="nu-auth-role-box__ic"><?= nu_lucide('home', 19) ?></span>
+            <div>
+              <strong style="display:block;font-size:15px">Homeowner / Client</strong>
+              <span style="font-size:12px;color:var(--muted)">Book snow clearing, mobile mechanics, and seasonal care with photo proof.</span>
+            </div>
+          </div>
+          <div class="nu-auth-role-box__acts">
+            <a href="login.php" class="btn btn-primary btn-sm">Sign in</a>
+            <a href="register.php" class="btn btn-soft btn-sm">Create account</a>
+          </div>
+        </div>
+
+        <div class="nu-auth-role-box">
+          <div class="nu-auth-role-box__top">
+            <span class="nu-auth-role-box__ic"><?= nu_lucide('wrench', 19) ?></span>
+            <div>
+              <strong style="display:block;font-size:15px">Service Provider</strong>
+              <span style="font-size:12px;color:var(--muted)">Browse open jobs near you, send quotes, and get paid via escrow.</span>
+            </div>
+          </div>
+          <div class="nu-auth-role-box__acts">
+            <a href="login.php" class="btn btn-primary btn-sm">Pro sign in</a>
+            <a href="provider_onboarding.php" class="btn btn-soft btn-sm">Apply as Pro</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="nu-auth-foot">
+        <p class="auth-alt">Staff member? <a href="<?= nu_e(nu_url('admin/index.php')) ?>">Open Admin Portal &rarr;</a></p>
+      </div>
     </div>
-
-    <!-- Provider -->
-    <div class="card role-card" data-reveal style="--i:1">
-      <div class="tile__icon"><?= nu_icon('person-badge') ?></div>
-      <h3>Provider</h3>
-      <p>Browse jobs near you, save the ones you like and apply in a tap.</p>
-      <a href="login_provider.php" class="btn btn-primary btn-block">Sign in as provider</a>
-      <a href="provider_onboarding.php" class="btn btn-outline btn-block">Register as provider</a>
-    </div>
-  </div>
-</main>
+  </section>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>
