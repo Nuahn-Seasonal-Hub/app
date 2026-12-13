@@ -372,6 +372,10 @@ function nu_auth_aside($headline = 'Welcome Back to Nuahn.', $copy = 'Sign in to
 }
 
 /** Hidden CSRF token plus the validated post-login destination (?next=) for the sign-in and register forms. */
+function nu_csrf_token() {
+    if (!function_exists('mk_csrf_token')) require_once __DIR__ . '/marketplace/core.php';
+    return mk_csrf_token();
+}
 function nu_csrf_field($carryNext = true) {
     if (!function_exists('mk_csrf_field')) require_once __DIR__ . '/marketplace/core.php';
     $o = mk_csrf_field();

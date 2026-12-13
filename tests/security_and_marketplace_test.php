@@ -37,6 +37,8 @@ t_check('csrf_token writes to unified mk_csrf key', !empty($_SESSION['mk_csrf'])
 t_check('csrf_validate accepts valid token', csrf_validate($tok));
 t_check('csrf_validate rejects wrong token', !csrf_validate('bad_token'));
 t_check('csrf_validate rejects empty token', !csrf_validate(''));
+$uiSrc = (string) file_get_contents(__DIR__ . '/../includes/ui.php');
+t_check('includes/ui.php defines nu_csrf_token()', strpos($uiSrc, 'function nu_csrf_token(') !== false);
 
 // 3. Marketplace money math (integer cents) & state graph
 echo "== Marketplace Money Math & State Graph\n";
