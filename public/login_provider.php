@@ -4,13 +4,27 @@ require_once("../config/init.php");
 require_once __DIR__ . '/../includes/marketplace/core.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/../includes/onboarding.php';
     if (!mk_csrf_ok()) {
         flashError("Your session expired. Please try signing in again.");
         header("Location: login_provider.php?error=invalid");
         exit;
     }
-    $email    = trim((string) ($_POST['email'] ?? ''));
+    $rc = nu_recaptcha_verify('login');
+    if (empty($rc['ok'])) {
+        flashError($rc['error'] ?: 'Security verification failed. Please try again.');
+        header("Location: login_provider.php?error=invalid");
+        exit;
+    }
+    $email    = strtolower(trim((string) ($_POST['email'] ?? '')));
     $password = (string) ($_POST['password'] ?? '');
+    $ipKey = 'login_fail_ip:' . ob_client_ip();
+    $emKey = 'login_fail_em:' . hash('sha256', $email);
+    if (!ob_rate_limit_check($ipKey, 20, 900, false) || ($email !== '' && !ob_rate_limit_check($emKey, 10, 900, false))) {
+        flashError("Too many sign-in attempts. Please wait 15 minutes and try again.");
+        header("Location: login_provider.php?error=invalid");
+        exit;
+    }
 
     $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ? AND role = 'provider'");
     $stmt->execute([$email]);
@@ -35,6 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: provider_home.php");
         exit;
     } else {
+        ob_rate_limit_check($ipKey, 20, 900, true);
+        if ($email !== '') ob_rate_limit_check($emKey, 10, 900, true);
         flashError("Invalid provider credentials.");
         header("Location: login_provider.php?error=invalid");
         exit;

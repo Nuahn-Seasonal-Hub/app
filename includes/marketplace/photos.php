@@ -40,7 +40,9 @@ function mk_image_reencode(array $file, $destDirAbs) {
     $mime = $fi->file($file['tmp_name']);
     if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) throw new MkError('Only JPG, PNG or WebP photos are accepted.');
     $info = @getimagesize($file['tmp_name']);
-    if (!$info || $info[0] < 10 || $info[1] < 10 || $info[0] > 12000 || $info[1] > 12000) throw new MkError('That file is not a usable photo.');
+    if (!$info || $info[0] < 10 || $info[1] < 10 || $info[0] > 6000 || $info[1] > 6000 || ((int) $info[0] * (int) $info[1]) > 25000000) {
+        throw new MkError('That file is not a usable photo (max 6000x6000 / 25 MP).');
+    }
     if (!function_exists('imagecreatefromstring')) throw new MkError('Photo processing is not available on this server.', 409);
     $img = @imagecreatefromstring((string) file_get_contents($file['tmp_name']));
     if (!$img) throw new MkError('That file is not a usable photo.');
@@ -93,14 +95,22 @@ function mk_photo_store($taskId, $userId, $kind, $field = 'photo') {
     if ($have + count($files) > MK_MAX_PHOTOS_PER_KIND) throw new MkError('You can add up to ' . MK_MAX_PHOTOS_PER_KIND . ' ' . $kind . ' photos.');
     $dir = mk_upload_dir((int) $taskId);
     $useCloud = function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled();
-    if ($useCloud) nu_cloudinary_ensure_schema();
     $n = 0;
     foreach ($files as $f) {
         $r = mk_image_reencode($f, $dir);
+        // Reject duplicate photo reuse across before/after kinds on the same task
+        if (in_array($kind, ['before', 'after'], true)) {
+            $dup = mk_db()->prepare("SELECT 1 FROM job_photos WHERE task_id = ? AND sha256 = ? AND kind IN ('before','after') AND kind <> ? LIMIT 1");
+            $dup->execute([(int) $taskId, $r['sha'], $kind]);
+            if ($dup->fetchColumn()) {
+                @unlink($r['path']);
+                throw new MkError('You cannot reuse the exact same photo for both BEFORE and AFTER proof.', 400);
+            }
+        }
         $storage = 'upload';
         $storedPath = (int) $taskId . '/' . $r['name'];
         if ($useCloud) {
-            $up = nu_cloudinary_upload($r['path'], 'evidence/' . (int) $taskId, 'image');
+            $up = nu_cloudinary_upload($r['path'], 'evidence/' . (int) $taskId, 'image', true);
             if (!empty($up['ok']) && $up['url'] !== '') {
                 @unlink($r['path']);
                 $storage = 'cloudinary';
@@ -127,14 +137,13 @@ function mk_doc_store($userId, $kind, $field = 'doc', $expires = null) {
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
     $dir = mk_upload_dir('_docs/' . (int) $userId);
     $useCloud = function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled();
-    if ($useCloud) nu_cloudinary_ensure_schema();
     if ($mime === 'application/pdf' && strncmp((string) file_get_contents($f['tmp_name'], false, null, 0, 5), '%PDF-', 5) === 0) {
         $name = bin2hex(random_bytes(16)) . '.pdf';
         $localAbs = $dir . '/' . $name;
         if (!move_uploaded_file($f['tmp_name'], $localAbs)) throw new MkError('The file could not be saved.', 409);
         $out = ['mime' => 'application/pdf', 'path' => '_docs/' . (int) $userId . '/' . $name, 'bytes' => (int) filesize($localAbs)];
         if ($useCloud) {
-            $up = nu_cloudinary_upload($localAbs, 'documents/' . (int) $userId, 'raw');
+            $up = nu_cloudinary_upload($localAbs, 'documents/' . (int) $userId, 'raw', true);
             if (!empty($up['ok']) && $up['url'] !== '') {
                 @unlink($localAbs);
                 $out['path'] = $up['url'];
@@ -144,7 +153,7 @@ function mk_doc_store($userId, $kind, $field = 'doc', $expires = null) {
         $r = mk_image_reencode($f, $dir);
         $out = ['mime' => 'image/jpeg', 'path' => '_docs/' . (int) $userId . '/' . $r['name'], 'bytes' => $r['bytes']];
         if ($useCloud) {
-            $up = nu_cloudinary_upload($r['path'], 'documents/' . (int) $userId, 'image');
+            $up = nu_cloudinary_upload($r['path'], 'documents/' . (int) $userId, 'image', true);
             if (!empty($up['ok']) && $up['url'] !== '') {
                 @unlink($r['path']);
                 $out['path'] = $up['url'];

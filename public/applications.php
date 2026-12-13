@@ -32,7 +32,7 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 </section>
 
-<main class="wrap page-body">
+<div class="wrap page-body">
     <?php include_once("../includes/flash.php"); ?>
 
     <?php if (empty($applications)): ?>
@@ -51,6 +51,6 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-</main>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>

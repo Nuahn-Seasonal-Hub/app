@@ -53,7 +53,7 @@ $svHeroLocked = $locked;
 include __DIR__ . '/../includes/service_hero.php';
 ?>
 
-<main class="svp svp--<?= nu_e($slug) ?>" id="svp">
+<div class="svp svp--<?= nu_e($slug) ?>" id="svp">
 
   <nav class="svc-switch sv-switch" aria-label="Other services">
 <?php foreach (array_merge(nu_services_by_status('live'), nu_services_by_status('coming_soon')) as $s2 => $o): ?>
@@ -61,7 +61,7 @@ include __DIR__ . '/../includes/service_hero.php';
 <?php endforeach; ?>
   </nav>
 <?php if ($locked): echo nu_soon_panel($slug, $sv); ?>
-</main>
+</div>
 <?php include_once("../includes/footer.php"); return; endif; ?>
 
   <div class="sv-grid<?= $visit ? '' : ' sv-grid--guest' ?>">
@@ -276,7 +276,7 @@ include __DIR__ . '/../includes/service_hero.php';
   </div>
 
   <p class="sv-foot"><?= nu_e($sv['note']) ?> <?= nu_sample_tag('Sample data') ?><?php if ($visit): ?> · <a href="?s=<?= nu_e($slug) ?><?= $asBasic ? '' : '&amp;as=basic' ?>">Preview as a <?= $asBasic ? 'Premium' : 'Basic' ?> customer</a><?php endif; ?></p>
-</main>
+</div>
 <?php
 /** Recent activity strip (horizontal) or list (fall / car wash variants). */
 function sv_activity($visit, $inMid) {

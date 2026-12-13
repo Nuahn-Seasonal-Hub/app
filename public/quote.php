@@ -12,7 +12,7 @@ require_once("../includes/marketplace/view.php");
 $taskId = (int) ($_GET['task'] ?? 0);
 $a = mk_task_access($taskId);
 $role = mk_role();
-$deny = function () { http_response_code(404); include_once("../includes/header.php"); echo '<main class="screen"><div class="sv-card"><h1>Request not found</h1><p><a href="' . nu_e(nu_url(mk_role() === 'provider' ? 'public/open_jobs.php' : 'public/bookings.php')) . '">Back</a></p></div></main>'; include_once("../includes/footer.php"); exit; };
+$deny = function () { http_response_code(404); include_once("../includes/header.php"); echo '<div class="screen"><div class="sv-card"><h1>Request not found</h1><p><a href="' . nu_e(nu_url(mk_role() === 'provider' ? 'public/open_jobs.php' : 'public/bookings.php')) . '">Back</a></p></div></div>'; include_once("../includes/footer.php"); exit; };
 if (!$a || $a[0]['service'] !== 'mobile-mechanics') $deny();
 [$task, $rel] = $a;
 if ($rel === 'client' && $task['status'] !== 'quote_pending') { header('Location: ' . nu_booking_href(['id' => $taskId, 'status' => $task['status']])); exit; }

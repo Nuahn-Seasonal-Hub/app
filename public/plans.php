@@ -10,7 +10,7 @@ $logged = isset($_SESSION['user_id']);
 $isProvider = $logged && isRole('provider');
 include_once("../includes/header.php");
 ?>
-<main class="pl" id="plans">
+<div class="pl" id="plans">
   <div class="pl-head">
     <div class="nu-inner-hero__eyebrow">MEMBERSHIP &amp; CONTRACTS &middot; <span data-season-label><?= nu_e(strtoupper((string) ($GLOBALS['nuSeason'] ?? 'winter'))) ?></span></div>
     <h1>Simple access. <span style="color:var(--accent)">Premium</span> when you want it.</h1>
@@ -67,5 +67,5 @@ include_once("../includes/header.php");
       <p>Vetted pros can opt in to recurring &amp; business contracts (<?= (int) MK_COMMISSION_PCT ?>% general · <?= (int) MK_PREMIUM_COMMISSION_PCT ?>% Premium sample rate). <a href="<?= nu_e($isProvider ? nu_url('public/contractor_setup.php') : nu_url('public/provider_onboarding.php')) ?>"><?= $isProvider ? 'Manage status' : 'Become a provider' ?> &rarr;</a></p>
     </div>
   </div>
-</main>
+</div>
 <?php include_once("../includes/footer.php"); ?>

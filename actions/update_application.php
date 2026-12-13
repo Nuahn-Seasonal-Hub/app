@@ -1,16 +1,23 @@
 <?php
 // actions/update_application.php
 require_once("../config/init.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 requireLogin();
 
 $allowedRoles = ['manager','admin','superadmin'];
-if (!in_array($_SESSION['role'], $allowedRoles)) {
+if (!in_array($_SESSION['role'], $allowedRoles, true)) {
     flashError("Unauthorized action.");
     header("Location: ../public/dashboard.php");
     exit;
 }
 
-$application_id = intval($_POST['application_id']);
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !mk_csrf_ok()) {
+    flashError("Your session expired. Please refresh and try again.");
+    header("Location: ../public/manage_applications.php");
+    exit;
+}
+
+$application_id = intval($_POST['application_id'] ?? 0);
 $status = null;
 
 if (isset($_POST['approve'])) {

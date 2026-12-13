@@ -455,7 +455,13 @@ include_once __DIR__ . '/../includes/header.php';
     avIn.addEventListener('change', function () {
       if (!avIn.files || !avIn.files[0]) return;
       var reader = new FileReader();
-      reader.onload = function (e) { avBox.innerHTML = '<img src="' + e.target.result + '" alt="Profile preview">'; };
+      reader.onload = function (e) {
+        avBox.textContent = '';
+        var img = document.createElement('img');
+        img.src = String(e.target.result || '');
+        img.alt = 'Profile preview';
+        avBox.appendChild(img);
+      };
       reader.readAsDataURL(avIn.files[0]);
     });
   }

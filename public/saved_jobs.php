@@ -30,7 +30,7 @@ $saved_jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 </section>
 
-<main class="wrap page-body">
+<div class="wrap page-body">
     <?php include_once("../includes/flash.php"); ?>
 
     <?php if (empty($saved_jobs)): ?>
@@ -39,15 +39,17 @@ $saved_jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <div class="grid grid-2 grid-jobs">
             <?php foreach ($saved_jobs as $n => $job):
                 $foot = '<form method="POST" action="../actions/remove_saved_job.php" class="inline-form">'
+                      . nu_csrf_field()
                       . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
                       . '<button type="submit" class="btn btn-danger-soft btn-sm">' . nu_icon('trash3') . ' Remove</button></form>'
                       . '<form method="POST" action="../actions/accept_job.php" class="inline-form">'
+                      . nu_csrf_field()
                       . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
                       . '<button type="submit" class="btn btn-primary btn-sm">Apply ' . nu_icon('arrow-right') . '</button></form>';
                 nu_job_card($job, ['map' => true, 'footer' => $foot, 'showStatus' => true, 'i' => $n]);
             endforeach; ?>
         </div>
     <?php endif; ?>
-</main>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>

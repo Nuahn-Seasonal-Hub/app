@@ -43,3 +43,7 @@ nice.php
 config/maps.local.php
 config/azure_face.php
 config/mail.local.php
+
+# Python bytecode
+__pycache__/
+*.pyc

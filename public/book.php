@@ -14,9 +14,19 @@ $slug = nu_service_slug($_GET['service'] ?? $_POST['service'] ?? 'snow-removal')
 $services = nu_fixture('services');
 if (!isset($services[$slug])) { $slug = array_key_first($services); }
 $sv = $services[$slug];
+// Live services use the real marketplace booking flow (escrow + server-side pricing)
+if (nu_service_live($slug)) {
+    $dest = nu_book_url($slug);
+    $addr = trim((string) ($_GET['address'] ?? $_POST['address'] ?? ''));
+    if ($addr !== '') {
+        $dest .= (strpos($dest, '?') === false ? '?' : '&') . 'address=' . rawurlencode($addr);
+    }
+    header('Location: ' . $dest, true, 302);
+    exit;
+}
 if (!nu_service_live($slug)) { // Direct hit for a locked service: same coming-soon state as the service page, never a booking
     include_once("../includes/header.php");
-    echo '<main class="rv soonp-page" id="book"><header class="soonp-head"><h1>' . nu_e($sv['name']) . '</h1>' . nu_soon_chip() . '</header>' . nu_soon_panel($slug, $sv) . '</main>';
+    echo '<div class="rv soonp-page" id="book"><header class="soonp-head"><h1>' . nu_e($sv['name']) . '</h1>' . nu_soon_chip() . '</header>' . nu_soon_panel($slug, $sv) . '</div>';
     include_once("../includes/footer.php");
     return;
 }
@@ -59,7 +69,7 @@ $icons = ['address' => 'geo-alt', 'select' => 'list-ul', 'checks' => 'check2-cir
 
 include_once("../includes/header.php");
 ?>
-<main class="rv" id="book">
+<div class="rv" id="book">
 <?php if ($confirmed):
     $ref = $sv['code'] . '-' . (1049 + strlen($slug)); ?>
   <section class="rv-ok enter">
@@ -162,7 +172,7 @@ include_once("../includes/header.php");
   </form>
   <p class="sv-foot"><?= nu_sample_tag('Sample prices and availability') ?></p>
 <?php endif; ?>
-</main>
+</div>
 <script>
 (function () {
   var f = document.querySelector('[data-review]'); if (!f) return;

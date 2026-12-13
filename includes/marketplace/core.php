@@ -116,15 +116,22 @@ function mk_unread_count($userId = null) {
 
 // ---------- maths ----------
 function mk_money($v) { return round((float) $v, 2); }
-/** [gst, pst] on a pre-tax subtotal (sample rates in config.php). */
-function mk_tax($subtotal) { return [mk_money($subtotal * MK_GST_PCT / 100), mk_money($subtotal * MK_PST_PCT / 100)]; }
-/** Commission and contractor payout on the PRE-TAX amount. Tax is collected on top and is not part of the split. */
+function mk_cents($amount) { return (int) round(((float) $amount) * 100); }
+/** [gst, pst] on a pre-tax subtotal using integer cents to avoid float drift. */
+function mk_tax($subtotal) {
+    $subCents = mk_cents($subtotal);
+    $gstCents = (int) round($subCents * MK_GST_PCT / 100);
+    $pstCents = (int) round($subCents * MK_PST_PCT / 100);
+    return [$gstCents / 100, $pstCents / 100];
+}
+/** Commission and contractor payout on the PRE-TAX amount in integer cents. */
 function mk_split($subtotal, $pct = null) {
     $pct = $pct ?? MK_COMMISSION_PCT;
-    $c = mk_money($subtotal * $pct / 100);
-    return ['commission' => $c, 'payout' => mk_money($subtotal - $c), 'pct' => $pct];
+    $subCents = mk_cents($subtotal);
+    $commCents = (int) round($subCents * (float) $pct / 100);
+    $payoutCents = max(0, $subCents - $commCents);
+    return ['commission' => $commCents / 100, 'payout' => $payoutCents / 100, 'pct' => (float) $pct];
 }
-function mk_cents($amount) { return (int) round($amount * 100); }
 
 function mk_distance_km($lat1, $lng1, $lat2, $lng2) {
     $r = 6371.0; $p1 = deg2rad($lat1); $p2 = deg2rad($lat2);
@@ -169,7 +176,7 @@ function mk_state_graph() {
         'on_the_way'       => ['arrived', 'open_for_bids', 'quote_pending', 'searching', 'disputed'],
         'arrived'          => ['in_progress', 'paused', 'disputed'],
         'in_progress'      => ['pending_approval', 'paused', 'disputed'],
-        'paused'           => ['in_progress', 'disputed'],
+        'paused'           => ['arrived', 'in_progress', 'disputed'],
         'pending_approval' => ['approved', 'disputed'],
         'disputed'         => ['approved', 'cancelled'],
         'approved'         => [],
@@ -186,9 +193,15 @@ function mk_transition($taskId, array $from, $to, array $set = [], $detail = '')
     foreach ($from as $f) {
         if (!in_array($to, $graph[$f] ?? [], true)) { throw new LogicException("Illegal transition $f -> $to"); }
     }
+    static $allowedCols = [
+        'contractor_id', 'accepted_offer_id', 'pending_offer_id', 'agreed_amount', 'tax_amount',
+        'eta_minutes', 'accepted_at', 'started_at', 'arrived_at', 'submitted_at', 'approved_at',
+        'cancelled_at', 'cancel_reason', 'completion_note', 'checklist', 'auto_release_at',
+        'search_expires_at', 'window_label', 'payment_status',
+    ];
     $cols = ['status = ?']; $args = [$to];
     foreach ($set as $col => $val) {
-        if (!preg_match('/^[a-z_]+$/', $col)) continue;
+        if (!in_array($col, $allowedCols, true)) continue;
         if ($val === '@now') { $cols[] = "$col = NOW()"; }
         elseif ($val === null) { $cols[] = "$col = NULL"; }
         else { $cols[] = "$col = ?"; $args[] = $val; }
@@ -265,11 +278,14 @@ function mk_profile_ensure($uid) {
     return mk_profile($uid);
 }
 function mk_trades($profile) { return array_values(array_filter(array_map('trim', explode(',', (string) ($profile['trades'] ?? ''))))); }
-/** Only an APPROVED contractor, with the trade, may offer, quote, or accept. Enforced in every offer/quote/accept function. */
+/** Only an APPROVED contractor, with the trade (and verified licence for mobile-mechanics), may offer, quote, or accept. */
 function mk_is_vetted($uid, $service = null) {
     $p = mk_profile($uid);
     if (!$p || $p['vetting_status'] !== 'approved') return false;
-    return $service === null || in_array($service, mk_trades($p), true);
+    if ($service === null) return true;
+    if (!in_array($service, mk_trades($p), true)) return false;
+    if ($service === 'mobile-mechanics' && ($p['chk_licence'] ?? '') !== 'ok') return false;
+    return true;
 }
 function mk_require_vetted($uid, $service) {
     if (!mk_is_vetted($uid, $service)) {

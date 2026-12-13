@@ -31,7 +31,7 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 </section>
 
-<main class="wrap page-body">
+<div class="wrap page-body">
     <?php include_once("../includes/flash.php"); ?>
 
     <?php if (empty($applications)): ?>
@@ -49,6 +49,7 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <?= nu_status_chip($app['status']) ?>
                     <!-- Action buttons for client -->
                     <form method="POST" action="../actions/update_application.php" class="inline-form" style="gap:6px">
+                        <?= nu_csrf_field() ?>
                         <input type="hidden" name="application_id" value="<?= htmlspecialchars($app['id']) ?>">
                         <button type="submit" name="approve" class="btn btn-success-soft btn-sm"><?= nu_icon('check2') ?> Approve</button>
                         <button type="submit" name="reject" class="btn btn-danger-soft btn-sm"><?= nu_icon('x-lg') ?> Reject</button>
@@ -58,6 +59,6 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-</main>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>

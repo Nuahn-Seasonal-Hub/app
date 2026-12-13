@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, gd, curl, sodium, mbstring
+
+      - name: PHP syntax lint (all files)
+        run: |
+          set -e
+          find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Run Stripe provider unit tests
+        run: php tests/stripe_provider_test.php
+
+      - name: Run security and marketplace regression tests
+        run: php tests/security_and_marketplace_test.php
+
+      - name: Verify no secret or local config files are tracked
+        run: |
+          set -e
+          FORBIDDEN=$(git ls-files | grep -E '(^|/)(\.env(\..+)?|config/db\.php|config/.*\.local\.php|config/azure_face\.php|\.mcp\.json)$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "ERROR: Forbidden secret/local config files tracked in git:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi

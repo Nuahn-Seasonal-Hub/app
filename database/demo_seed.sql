@@ -1,11 +1,19 @@
+SET NAMES utf8mb4;
 -- database/demo_seed.sql
--- Optional demo accounts and sample marketplace tasks.
--- Only executed by docker-entrypoint.sh when NUAHN_DEMO_SEED=1 is explicitly set.
+-- Optional demo accounts and sample marketplace tasks for LOCAL / STAGING PREVIEW ONLY.
+-- Refused by docker-entrypoint.sh whenever APP_ENV=production.
 
--- Demo accounts listed in the README always sign in with password123.
--- Touches only the password column of these four rows, and only when it differs;
--- no other users or data are changed. If a demo user changes their password on
--- the preview, it is put back to password123 at the next boot.
+-- Ensure core demo accounts exist for local/staging previews (password: password123).
+INSERT INTO `users` (`name`, `email`, `password`, `role`, `status`, `firstname`, `lastname`)
+SELECT v.n, v.e, '$2y$10$1Wwonh1E3PH11uue4xeUc.taAv7WghV7XeB0lVFKOkGvzfABskYW6', v.r, 'active', v.f, v.l
+FROM (
+  SELECT 'Alice Client' n, 'alice@example.com' e, 'client' r, 'Alice' f, 'Client' l
+  UNION ALL SELECT 'Bob Provider', 'bob@example.com', 'provider', 'Bob', 'Provider'
+  UNION ALL SELECT 'Carol Superadmin', 'carol@example.com', 'superadmin', 'Carol', 'Superadmin'
+  UNION ALL SELECT 'David Manager', 'david@example.com', 'manager', 'David', 'Manager'
+) v
+WHERE NOT EXISTS (SELECT 1 FROM `users` u WHERE u.`email` = v.e);
+
 UPDATE `users` SET `password` = '$2y$10$1Wwonh1E3PH11uue4xeUc.taAv7WghV7XeB0lVFKOkGvzfABskYW6'
  WHERE `email` IN ('alice@example.com', 'bob@example.com', 'carol@example.com', 'david@example.com')
    AND `password` <> '$2y$10$1Wwonh1E3PH11uue4xeUc.taAv7WghV7XeB0lVFKOkGvzfABskYW6';
@@ -47,7 +55,7 @@ UNION ALL SELECT @chris, 'snow-removal', 'pending', 'review', 'review', 'na', 'n
 
 -- 1) Alice, snow, open for bids with two offers.
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `address`, `lat`, `lng`, `details`, `notes`, `target_budget`, `status`, `payment_status`, `is_demo`, `created_at`)
-SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing Â· Standard driveway + walkway', @alice, '112 Maple Crescent, Edmonton AB', 53.5420, -113.5100,
+SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing · Standard driveway + walkway', @alice, '112 Maple Crescent, Edmonton AB', 53.5420, -113.5100,
   '{"size":"standard","sqft":null,"walk":"front","steps":true,"ice":true,"plan":"demand","estimate":[75,105]}', 'Gate on the left side stays shut please.', 85.00, 'open_for_bids', 'unpaid', 1, DATE_SUB(NOW(), INTERVAL 40 MINUTE) FROM DUAL WHERE @seeded = 0 AND @alice IS NOT NULL;
 SET @t1 := IF(@seeded = 0 AND @alice IS NOT NULL, LAST_INSERT_ID(), 0);
 INSERT INTO `task_offers` (`task_id`, `contractor_id`, `kind`, `amount`, `message`, `eta_minutes`, `status`)
@@ -56,7 +64,7 @@ UNION ALL SELECT @t1, @priya, 'counter', 95.00, 'Includes hand-shovelling the st
 
 -- 2) Alice, snow, confirmed (escrow held).
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `contractor_id`, `address`, `lat`, `lng`, `details`, `target_budget`, `agreed_amount`, `tax_amount`, `status`, `payment_status`, `window_label`, `accepted_at`, `is_demo`, `created_at`)
-SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing Â· Long driveway', @alice, @jordan, '112 Maple Crescent, Edmonton AB', 53.5420, -113.5100,
+SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing · Long driveway', @alice, @jordan, '112 Maple Crescent, Edmonton AB', 53.5420, -113.5100,
   '{"size":"large","sqft":null,"walk":"none","steps":false,"ice":false,"plan":"demand","estimate":[95,135]}', 110.00, 110.00, 5.50, 'confirmed', 'authorized', 'Tomorrow morning', DATE_SUB(NOW(), INTERVAL 3 HOUR), 1, DATE_SUB(NOW(), INTERVAL 5 HOUR) FROM DUAL WHERE @seeded = 0 AND @alice IS NOT NULL AND @jordan IS NOT NULL;
 SET @t2 := IF(@seeded = 0 AND @alice IS NOT NULL AND @jordan IS NOT NULL, LAST_INSERT_ID(), 0);
 INSERT INTO `task_offers` (`task_id`, `contractor_id`, `kind`, `amount`, `message`, `status`) SELECT @t2, @jordan, 'accept', 110.00, 'Happy to do it at your price.', 'accepted' FROM DUAL WHERE @t2 > 0;
@@ -66,7 +74,7 @@ SELECT @t2, @alice, @jordan, 'sandbox', 'authorized', 110.00, 5.50, 115.50, 'sbx
 
 -- 3) Alice, snow, completed and waiting for approval (photos on file, 30 h left before auto-release).
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `contractor_id`, `address`, `lat`, `lng`, `details`, `target_budget`, `agreed_amount`, `tax_amount`, `status`, `payment_status`, `window_label`, `accepted_at`, `started_at`, `arrived_at`, `submitted_at`, `auto_release_at`, `completion_note`, `checklist`, `is_demo`, `created_at`)
-SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing Â· Standard driveway + steps', @alice, @dana, '14 Birch Lane, Edmonton AB', 53.5230, -113.4700,
+SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing · Standard driveway + steps', @alice, @dana, '14 Birch Lane, Edmonton AB', 53.5230, -113.4700,
   '{"size":"standard","sqft":null,"walk":"front","steps":true,"ice":true,"plan":"demand","estimate":[85,115]}', 90.00, 90.00, 4.50, 'pending_approval', 'authorized', 'This morning', DATE_SUB(NOW(), INTERVAL 20 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_SUB(NOW(), INTERVAL 18 HOUR), DATE_ADD(NOW(), INTERVAL 30 HOUR),
   'Cleared to the pavement edge and salted the steps. Gate left closed.', '["Driveway cleared to the surface","Walkway and steps cleared","Ice melt applied to the steps","Snow piled away from the garage door"]', 1, DATE_SUB(NOW(), INTERVAL 22 HOUR) FROM DUAL WHERE @seeded = 0 AND @alice IS NOT NULL AND @dana IS NOT NULL;
 SET @t3 := IF(@seeded = 0 AND @alice IS NOT NULL AND @dana IS NOT NULL, LAST_INSERT_ID(), 0);
@@ -80,7 +88,7 @@ UNION ALL SELECT @t3, @dana, 'after', 'asset', 'work-after-800.jpg', 'image/jpeg
 
 -- 4) Alice, snow, approved and paid out (12% commission), with a review.
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `contractor_id`, `address`, `lat`, `lng`, `details`, `target_budget`, `agreed_amount`, `tax_amount`, `status`, `payment_status`, `window_label`, `accepted_at`, `submitted_at`, `approved_at`, `completion_note`, `is_demo`, `created_at`)
-SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing Â· Standard driveway', @alice, @jordan, '112 Maple Crescent, Edmonton AB', 53.5420, -113.5100,
+SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing · Standard driveway', @alice, @jordan, '112 Maple Crescent, Edmonton AB', 53.5420, -113.5100,
   '{"size":"standard","sqft":null,"walk":"none","steps":false,"ice":false,"plan":"demand","estimate":[65,95]}', 80.00, 80.00, 4.00, 'approved', 'released', 'Saturday', DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), 'All clear.', 1, DATE_SUB(NOW(), INTERVAL 7 DAY) FROM DUAL WHERE @seeded = 0 AND @alice IS NOT NULL AND @jordan IS NOT NULL;
 SET @t4 := IF(@seeded = 0 AND @alice IS NOT NULL AND @jordan IS NOT NULL, LAST_INSERT_ID(), 0);
 INSERT INTO `task_offers` (`task_id`, `contractor_id`, `kind`, `amount`, `message`, `status`) SELECT @t4, @jordan, 'accept', 80.00, '', 'accepted' FROM DUAL WHERE @t4 > 0;
@@ -93,19 +101,19 @@ UNION ALL SELECT @t4, @jordan, 'after', 'asset', 'work-after-800.jpg', 'image/jp
 INSERT INTO `reviews` (`task_id`, `client_id`, `contractor_id`, `rating`, `comment`)
 SELECT @t4, @alice, @jordan, 5, 'On time, clean edges, and he cleared the steps without being asked.' FROM DUAL WHERE @t4 > 0;
 
--- 5) Paul, roadside battery, searching for a technician (hold placed, search window left open for the demo).
+-- 5) Roadside battery, searching for a technician (hold placed, search window left open for the demo).
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `address`, `lat`, `lng`, `details`, `target_budget`, `status`, `payment_status`, `search_expires_at`, `is_demo`, `created_at`)
-SELECT 'mobile-mechanics', 'roadside', 'battery', 'Jump start or battery Â· 2018 Honda Civic', @paul, 'Whyte Ave & 104 St, Edmonton AB', 53.5190, -113.5030,
-  '{"vehicle":{"year":"2018","make":"Honda","model":"Civic","trim":"","engine":""},"extras":{}}', 98.00, 'searching', 'authorized', DATE_ADD(NOW(), INTERVAL 30 DAY), 1, DATE_SUB(NOW(), INTERVAL 3 MINUTE) FROM DUAL WHERE @seeded = 0 AND @paul IS NOT NULL;
-SET @t5 := IF(@seeded = 0 AND @paul IS NOT NULL, LAST_INSERT_ID(), 0);
+SELECT 'mobile-mechanics', 'roadside', 'dead-battery', 'Jump start or battery · 2018 Honda Civic', COALESCE(@paul, @alice), 'Whyte Ave & 104 St, Edmonton AB', 53.5190, -113.5030,
+  '{"vehicle":{"year":"2018","make":"Honda","model":"Civic","trim":"","engine":""},"extras":{}}', 98.00, 'searching', 'authorized', DATE_ADD(NOW(), INTERVAL 30 DAY), 1, DATE_SUB(NOW(), INTERVAL 3 MINUTE) FROM DUAL WHERE @seeded = 0 AND COALESCE(@paul, @alice) IS NOT NULL;
+SET @t5 := IF(@seeded = 0 AND COALESCE(@paul, @alice) IS NOT NULL, LAST_INSERT_ID(), 0);
 INSERT INTO `payments` (`task_id`, `client_id`, `provider`, `state`, `subtotal`, `tax`, `total`, `processor_ref`, `authorized_at`)
-SELECT @t5, @paul, 'sandbox', 'authorized', 98.00, 4.90, 102.90, 'sbx_auth_demo0005', NOW() FROM DUAL WHERE @t5 > 0;
+SELECT @t5, COALESCE(@paul, @alice), 'sandbox', 'authorized', 98.00, 4.90, 102.90, 'sbx_auth_demo0005', NOW() FROM DUAL WHERE @t5 > 0;
 
--- 6) Paul, scheduled brake repair, one itemised quote waiting (parts + labour + call-out fee + GST).
+-- 6) Scheduled brake repair, one itemised quote waiting (parts + labour + call-out fee + GST).
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `address`, `lat`, `lng`, `details`, `notes`, `status`, `payment_status`, `window_label`, `is_demo`, `created_at`)
-SELECT 'mobile-mechanics', 'scheduled', 'brakes', 'Brake pads and rotors Â· 2016 Toyota RAV4', @paul, '88 Ravine Drive, Edmonton AB', 53.5700, -113.4400,
-  '{"vehicle":{"year":"2016","make":"Toyota","model":"RAV4","trim":"LE","engine":"2.5L"},"extras":{"window":"Weekday mornings"}}', 'Squealing when braking, mostly the front.', 'quote_pending', 'unpaid', 'Weekday mornings', 1, DATE_SUB(NOW(), INTERVAL 2 HOUR) FROM DUAL WHERE @seeded = 0 AND @paul IS NOT NULL;
-SET @t6 := IF(@seeded = 0 AND @paul IS NOT NULL, LAST_INSERT_ID(), 0);
+SELECT 'mobile-mechanics', 'scheduled', 'brake-pads', 'Brake pads and rotors · 2016 Toyota RAV4', COALESCE(@paul, @alice), '88 Ravine Drive, Edmonton AB', 53.5700, -113.4400,
+  '{"vehicle":{"year":"2016","make":"Toyota","model":"RAV4","trim":"LE","engine":"2.5L"},"extras":{"window":"Weekday mornings"}}', 'Squealing when braking, mostly the front.', 'quote_pending', 'unpaid', 'Weekday mornings', 1, DATE_SUB(NOW(), INTERVAL 2 HOUR) FROM DUAL WHERE @seeded = 0 AND COALESCE(@paul, @alice) IS NOT NULL;
+SET @t6 := IF(@seeded = 0 AND COALESCE(@paul, @alice) IS NOT NULL, LAST_INSERT_ID(), 0);
 INSERT INTO `task_offers` (`task_id`, `contractor_id`, `kind`, `amount`, `message`, `status`) SELECT @t6, @marcus, 'quote', 372.00, 'Front pads and rotors, same-day if parts are in stock.', 'sent' FROM DUAL WHERE @t6 > 0 AND @marcus IS NOT NULL;
 INSERT INTO `quotes` (`task_id`, `offer_id`, `contractor_id`, `version`, `kind`, `status`, `scope`, `includes_text`, `excludes_text`, `windows`, `subtotal`, `gst`, `pst`, `total`, `expires_at`)
 SELECT @t6, (SELECT `id` FROM `task_offers` WHERE `task_id` = @t6 LIMIT 1), @marcus, 1, 'initial', 'sent', 'Replace front brake pads and rotors, inspect calipers and brake fluid.', 'Parts, labour, brake clean, test drive', 'Caliper replacement, brake fluid flush', 'Tomorrow 9am to 11am|Tomorrow 1pm to 3pm|Saturday 10am to 12pm', 372.00, 18.60, 0.00, 390.60, DATE_ADD(NOW(), INTERVAL 22 HOUR) FROM DUAL WHERE @t6 > 0 AND @marcus IS NOT NULL;
@@ -118,7 +126,7 @@ UNION ALL SELECT @q6, 'Fee', 'Mobile call-out fee', 1, 37.00, 3 FROM DUAL WHERE 
 
 -- 7) Kweku, snow job in dispute (funds held, case open in the disputes queue).
 INSERT INTO `tasks` (`service`, `mode`, `category`, `title`, `client_id`, `contractor_id`, `address`, `lat`, `lng`, `details`, `target_budget`, `agreed_amount`, `tax_amount`, `status`, `payment_status`, `window_label`, `accepted_at`, `submitted_at`, `completion_note`, `is_demo`, `created_at`)
-SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing Â· Standard driveway + walkway', @kweku, @priya, '7 Willow Court, St. Albert AB', 53.6300, -113.6300,
+SELECT 'snow-removal', 'on_demand', 'snow', 'Snow clearing · Standard driveway + walkway', COALESCE(@kweku, @alice), @priya, '7 Willow Court, St. Albert AB', 53.6300, -113.6300,
   '{"size":"standard","sqft":null,"walk":"front","steps":false,"ice":false,"plan":"demand","estimate":[75,105]}', 95.00, 95.00, 4.75, 'disputed', 'disputed', 'Yesterday', DATE_SUB(NOW(), INTERVAL 30 HOUR), DATE_SUB(NOW(), INTERVAL 26 HOUR), 'Driveway done, walkway left for the second pass.', 1, DATE_SUB(NOW(), INTERVAL 32 HOUR) FROM DUAL WHERE @seeded = 0 AND @priya IS NOT NULL AND @kweku IS NOT NULL;
 SET @t7 := IF(@seeded = 0 AND @priya IS NOT NULL AND @kweku IS NOT NULL, LAST_INSERT_ID(), 0);
 INSERT INTO `task_offers` (`task_id`, `contractor_id`, `kind`, `amount`, `message`, `status`) SELECT @t7, @priya, 'accept', 95.00, '', 'accepted' FROM DUAL WHERE @t7 > 0;

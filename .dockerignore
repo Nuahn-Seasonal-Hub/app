@@ -1,25 +1,32 @@
 # Git / version control
 .git
 .gitignore
+.github/
 
-# Local secrets — never in image
+# Local secrets & config overrides — never bake into container images
 config/db.php
+config/*.local.php
+config/azure_face.php
+.mcp.json
+.env
+.env.*
 ssl/
 
-# Dev/editor files
+# Dev/editor/test files
 .vscode/
 *.swp
 *.swo
 .DS_Store
 Thumbs.db
+tests/
+docs/
 
-# Large uploaded media — use a volume or object storage in prod
+# Large uploaded media — preserve uploads/jobs/.htaccess deny rule!
 uploads/jobs/*
+!uploads/jobs/.htaccess
 
 # Scratch files
 new 1.txt
 nice.php
 *.log
-
-# Docs (not needed in the image)
 README.md

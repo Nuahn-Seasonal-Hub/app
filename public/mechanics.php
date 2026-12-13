@@ -22,7 +22,7 @@ $svHero = nu_fixture('services')['mobile-mechanics'] ?? null;
 $svHeroLocked = false;
 include __DIR__ . '/../includes/service_hero.php';
 ?>
-<main class="mx" id="mechanics">
+<div class="mx" id="mechanics">
   <div class="mx-app">
     <nav class="mx-paths" aria-label="Choose a pathway">
       <a class="mx-path mx-path--a" href="#roadside"><span class="mx-path__ic"><?= nu_icon('broadcast') ?></span><span><b>Roadside help now</b><small>Broadcast to nearby approved technicians. No scheduling.</small></span><?= nu_icon('chevron-right') ?></a>
@@ -56,5 +56,5 @@ include __DIR__ . '/../includes/service_hero.php';
     <h3>Extra work on site</h3><p>If the mechanic finds more work, they pause and send a revised quote. Nothing extra happens until you approve it.</p>
     <h3>Safe payment</h3><p>Funds are held securely until you approve the finished work. Card details never touch Nuahn.</p>
   </aside>
-</main>
+</div>
 <?php include_once("../includes/footer.php"); ?>

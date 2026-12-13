@@ -1,6 +1,6 @@
 <?php
-require_once "../config/init.php";
-requireLogin();
-$_SESSION['flash']['info'][] = "Product added to cart.";
-header("Location: ../public/cart.php");
-exit;
+// actions/add_to_cart.php — Legacy storefront retired.
+require_once __DIR__ . '/../includes/gate.php';
+http_response_code(410);
+header('Content-Type: text/plain; charset=utf-8');
+exit('Legacy cart endpoint retired.');

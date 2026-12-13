@@ -106,7 +106,7 @@ include_once("../includes/header.php");
     <span class="nu-pill"><?= nu_lucide('shield-check', 13) ?> <?= count($providers) ?> Vetted</span>
   </header>
 <?php else: ?>
-<main class="nu-wrap">
+<div class="nu-wrap">
   <?php
     $heroActs = '<a class="btn btn-primary btn-sm" href="' . nu_e(nu_url('public/post_task.php')) . '">' . nu_lucide('plus', 14) . ' Post a Task</a>'
               . '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/inbox.php')) . '">' . nu_lucide('message-circle', 14) . ' Inbox</a>';
@@ -194,5 +194,5 @@ include_once("../includes/header.php");
       <?php endforeach; ?>
     </div>
   <?php endif; ?>
-<?php if ($inWs) { nu_workspace_close(); } else { echo '</main>'; } ?>
+<?php if ($inWs) { nu_workspace_close(); } else { echo '</div>'; } ?>
 <?php include_once("../includes/footer.php"); ?>

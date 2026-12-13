@@ -249,10 +249,14 @@ function initMap(mapId, options) {
     return map;
 }
 
-// Add a marker to an existing map
+// Add a marker to an existing map (text-safe popup to prevent DOM XSS)
 function addMarker(map, lat, lng, popupText) {
     var marker = L.marker([lat, lng]).addTo(map);
-    if (popupText) marker.bindPopup(popupText);
+    if (popupText) {
+        var el = document.createElement('span');
+        el.textContent = String(popupText);
+        marker.bindPopup(el);
+    }
     return marker;
 }
 

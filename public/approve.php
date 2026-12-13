@@ -12,7 +12,7 @@ requireLogin('client');
 require_once("../includes/marketplace/view.php");
 $id = (int) ($_GET['id'] ?? 0);
 $a = mk_task_access($id);
-if (!$a || $a[1] !== 'client') { http_response_code(404); include_once("../includes/header.php"); echo '<main class="screen"><div class="sv-card"><h1>Job not found</h1><p><a href="' . nu_e(nu_url('public/bookings.php')) . '">Back to my bookings</a></p></div></main>'; include_once("../includes/footer.php"); exit; }
+if (!$a || $a[1] !== 'client') { http_response_code(404); include_once("../includes/header.php"); echo '<div class="screen"><div class="sv-card"><h1>Job not found</h1><p><a href="' . nu_e(nu_url('public/bookings.php')) . '">Back to my bookings</a></p></div></div>'; include_once("../includes/footer.php"); exit; }
 $t = $a[0];
 $view = ['pending_approval' => 'pending', 'approved' => 'approved', 'disputed' => 'disputed'][$t['status']] ?? null;
 if ($view === null) { header('Location: ' . nu_url('public/track.php') . '?id=' . $id); exit; }

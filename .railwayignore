@@ -1,8 +1,16 @@
 .git
 .gitignore
+.github/
 docs/
 tests/
 config/db.php
+config/*.local.php
+config/azure_face.php
+.mcp.json
+.env
+.env.*
+ssl/
 uploads/jobs/*
+!uploads/jobs/.htaccess
 *.log
 README.md

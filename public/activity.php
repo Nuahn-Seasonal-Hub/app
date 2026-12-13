@@ -22,7 +22,7 @@ $nIcon = ['booking_confirmed' => 'calendar-check', 'contractor_accepted' => 'peo
   'completion' => 'check-circle-fill', 'payment_outcome' => 'credit-card'];
 include_once("../includes/header.php");
 ?>
-<main class="ac" id="activity">
+<div class="ac" id="activity">
   <div class="ac-wrap">
     <div class="ac-head">
       <div>
@@ -134,7 +134,7 @@ include_once("../includes/header.php");
     <h3>Events vs messages</h3><p>Notifications describe what happened. Conversations with your contractor stay in <a href="<?= nu_e(nu_url('public/messages.php')) ?>">Messages</a>.</p>
 <?php endif; ?>
   </aside>
-</main>
+</div>
 <script>
 (function () {
   document.querySelectorAll('[data-toggle]').forEach(function (b) {

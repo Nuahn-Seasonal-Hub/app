@@ -13,12 +13,13 @@ include "../../includes/header.php";
 nu_band('person-badge', 'Billing', 'Assign Subscription to User', 'The subscription starts today and runs for the plan duration.');
 ?>
 
-<main class="wrap-sm page-body">
+<div class="wrap-sm page-body">
 <?php if (empty($plans)): ?>
   <?php nu_empty('award', 'Create a plan first.', 'There are no plans to assign yet.', '<a class="btn btn-primary" href="create_plan.php">' . nu_icon('plus-lg') . ' Create plan</a>'); ?>
 <?php else: ?>
   <div class="card card-pad" data-reveal>
     <form action="../../actions/assign_subscription.php" method="POST">
+      <?= nu_csrf_field() ?>
       <div class="form-grid">
         <label class="field span-2" for="user_id"><span class="label">Select User</span>
           <select class="input" id="user_id" name="user_id" required>
@@ -40,6 +41,6 @@ nu_band('person-badge', 'Billing', 'Assign Subscription to User', 'The subscript
     </form>
   </div>
 <?php endif; ?>
-</main>
+</div>
 
 <?php include "../../includes/footer.php"; ?>

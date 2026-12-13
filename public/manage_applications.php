@@ -47,6 +47,7 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <td style="text-align:right" data-label="Decision">
                   <!-- Approve / Reject -->
                   <form method="POST" action="../actions/update_application.php" class="inline-form" style="gap:6px">
+                      <?= nu_csrf_field() ?>
                       <input type="hidden" name="application_id" value="<?= htmlspecialchars($app['id']) ?>">
                       <button type="submit" name="approve" class="btn btn-success-soft btn-sm"><?= nu_icon('check2') ?> Approve</button>
                       <button type="submit" name="reject" class="btn btn-danger-soft btn-sm"><?= nu_icon('x-lg') ?> Reject</button>

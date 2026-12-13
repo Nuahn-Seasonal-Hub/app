@@ -42,7 +42,9 @@ function nu_e($s) {
 
 /** Inline SVG icon from the shared sprite (Bootstrap Icons, MIT). */
 function nu_icon($name, $class = '') {
-    return '<svg class="ic ' . $class . '" aria-hidden="true" focusable="false"><use href="' . nu_asset('public/assets/icons.svg') . '#' . $name . '"></use></svg>';
+    $safeName = preg_replace('/[^a-z0-9\-]/i', '', (string) $name);
+    $safeClass = htmlspecialchars(trim((string) $class), ENT_QUOTES, 'UTF-8');
+    return '<svg class="ic' . ($safeClass !== '' ? ' ' . $safeClass : '') . '" aria-hidden="true" focusable="false"><use href="' . nu_asset('public/assets/icons.svg') . '#' . $safeName . '"></use></svg>';
 }
 
 /** Crisp self-contained Lucide stroke SVG icon (zero CDN dependency, inherits currentColor). */
@@ -305,17 +307,17 @@ function nu_nav_items() {
         case 'provider':
             return [
                 ['today', 'Today', $u('public/provider_dashboard.php'), 'calendar-check', 'calendar2-check'],
-                ['route', 'Route', $u('public/provider_route.php'), 'signpost-split', 'signpost-split-fill'],
                 ['jobs', 'Open jobs', $u('public/open_jobs.php'), 'search', 'search'],
+                ['calendar', 'Schedule', $u('public/schedule.php'), 'clock', 'clock'],
                 ['messages', 'Updates', $u('public/updates.php'), 'bell', 'bell-fill'],
-                ['profile', 'Profile', $u('public/profile.php'), 'person', 'person-fill'],
+                ['profile', 'Profile', $u('public/contractor_setup.php'), 'person', 'person-fill'],
             ];
         case 'client':
             return [
                 ['home', 'Home', $u('public/client_home.php'), 'house', 'house-fill'],
                 ['bookings', 'Bookings', $u('public/bookings.php'), 'calendar-check', 'calendar2-check'],
-                ['book', 'Book', $u('public/index.php#services'), 'plus-lg', 'plus-lg', true],
-                ['activity', 'Activity', $u('public/activity.php'), 'activity', 'activity'],
+                ['book', 'Book', $u('public/post_task.php'), 'plus-lg', 'plus-lg', true],
+                ['inbox', 'Inbox', $u('public/inbox.php'), 'chat-square-text', 'chat-square-text'],
                 ['messages', 'Updates', $u('public/updates.php'), 'bell', 'bell-fill'],
             ];
         case 'manager': case 'admin': case 'superadmin':
@@ -587,7 +589,7 @@ function nu_logo($h = 34, $mode = 'auto') {
 
 /** Legacy (v2) service slugs -> current slugs, so old links keep working. */
 function nu_service_slug($slug) {
-    $alias = ['garbage-can-cleaning' => 'garbage-bin-cleaning', 'mobile-detailing' => 'car-wash', 'summer-cleanup' => 'fall-cleanup', 'snow' => 'snow-removal'];
+    $alias = ['garbage-can-cleaning' => 'garbage-bin-cleaning', 'mobile-detailing' => 'car-wash', 'car-wash-detailing' => 'car-wash', 'summer-cleanup' => 'fall-cleanup', 'snow' => 'snow-removal'];
     $slug = (string) $slug;
     return $alias[$slug] ?? $slug;
 }
@@ -1007,7 +1009,9 @@ function nu_mini_map($v = 0, $label = 'Map preview of the contractor’s route t
  * Presentation only: names are what Sir Paul's booking endpoint should accept.
  */
 function nu_form_field($f, $idp = 'f') {
-    $name = $f['name'] ?? 'field'; $id = $idp . '-' . $name; $label = $f['label'] ?? '';
+    $name = (string) ($f['name'] ?? 'field');
+    $id = preg_replace('/[^a-zA-Z0-9_-]/', '-', $idp . '-' . $name);
+    $label = $f['label'] ?? '';
     $ic = !empty($f['icon']) ? nu_icon($f['icon']) : '';
     $val = $f['value'] ?? null; $o = '';
     $lab = function ($for = null) use ($label, $ic, $f) {
@@ -1110,7 +1114,7 @@ function nu_console_nav($items, $active, $label, $tagline = '') {
             . (!empty($it[4]) ? '<b class="console__badge">' . (int) $it[4] . '</b>' : '') . '</a>';
     }
     $o .= '</nav>';
-    if ($tagline !== '') $o .= '<div class="console__art" aria-hidden="true"></div><p class="console__tag">' . $tagline . '</p>';
+    if ($tagline !== '') $o .= '<div class="console__art" aria-hidden="true"></div><p class="console__tag">' . nu_e($tagline) . '</p>';
     return $o . '</aside>';
 }
 
@@ -1216,13 +1220,14 @@ function nu_workspace_open($role, $active, $opts = []) {
             }
         } catch (Throwable $e) {}
         $nav = [
-            ['home',    'Provider Hub',      $u('provider_home.php'),      'home',           0],
-            ['today',   'Today & Earnings',  $u('provider_dashboard.php'), 'calendar',       0],
-            ['open',    'Open Jobs',         $u('open_jobs.php'),          'briefcase',      $openCnt],
-            ['route',   'Today’s Route',     $u('provider_route.php'),     'map-pin',        0],
-            ['inbox',   'Inbox',             $u('inbox.php'),              'message-circle', 0],
-            ['updates', 'Updates',           $u('updates.php'),            'bell',           $unread],
-            ['profile', 'Profile & Vetting', $u('contractor_setup.php'),   'shield-check',   0],
+            ['home',     'Provider Hub',      $u('provider_home.php'),      'home',           0],
+            ['today',    'Today & Earnings',  $u('provider_dashboard.php'), 'calendar',       0],
+            ['open',     'Open Jobs',         $u('open_jobs.php'),          'briefcase',      $openCnt],
+            ['map',      'Jobs Map',          $u('discover_Jobs.php'),      'map',            0],
+            ['calendar', 'Schedule',          $u('schedule.php'),           'clock',          0],
+            ['inbox',    'Inbox',             $u('inbox.php'),              'message-circle', 0],
+            ['updates',  'Updates',           $u('updates.php'),            'bell',           $unread],
+            ['profile',  'Profile & Vetting', $u('contractor_setup.php'),   'shield-check',   0],
         ];
         $profileHref  = $u('contractor_setup.php');
         $toolsHtml = '<form action="' . nu_e($u('open_jobs.php')) . '" method="get" class="nu-dash-search">'
@@ -1242,11 +1247,15 @@ function nu_workspace_open($role, $active, $opts = []) {
             ['apps',          'Applications',     $u('manage_applications.php'),   'user-check',     0],
             ['reports',       'Job Reports',      $u('job_reports.php'),           'file-text',      0],
             ['weather',       'Weather Report',   $u('weather_jobs_report.php'),   'cloud-rain',     0],
+            ['wmap',          'Weather Map',      $u('weather_map.php'),           'cloud-sun',      0],
+            ['calendar',      'Schedule',         $u('schedule.php'),              'calendar',       0],
             ['users',         'Manage Users',     $u('admin/manage_users.php'),    'users',          0],
             ['subscriptions', 'Subscriptions',    $u('admin/subscriptions.php'),   'award',          0],
             ['broadcasts',    'Broadcasts',       $u('admin/notifications.php'),   'bell',           0],
-            ['settings',      'Service Settings', $u('service_settings.php'),      'settings',       0],
         ];
+        if (($_SESSION['role'] ?? '') === 'superadmin') {
+            $nav[] = ['settings', 'Integrations', $u('operations.php?view=settings'), 'settings', 0];
+        }
         $profileHref  = $u('profile.php');
         $toolsHtml = '<a class="btn btn-soft btn-sm nu-ws__cta" href="' . nu_e($u('manage_applications.php')) . '" data-spa-link>'
             . nu_lucide('users', 14) . '<span>Applications</span></a>'
@@ -1261,7 +1270,8 @@ function nu_workspace_open($role, $active, $opts = []) {
             ['bookings',  'My Bookings',   $u('bookings.php'),           'briefcase',      0],
             ['calendar',  'Schedule',      $u('schedule.php'),           'calendar',       0],
             ['providers', 'Providers',     $u('provider_directory.php'), 'users',          0],
-            ['plans',     'Care Plans',    $u('care_plans.php'),         'layers',         0],
+            ['plans',     'Plans',         $u('plans.php'),              'layers',         0],
+            ['wmap',      'Weather Map',   $u('weather_map.php'),        'cloud-sun',      0],
             ['inbox',     'Inbox',         $u('inbox.php'),              'message-circle', 0],
             ['updates',   'Notifications', $u('notifications.php'),      'bell',           $unread],
         ];

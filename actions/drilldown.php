@@ -14,7 +14,7 @@ if ($type === 'notifications') {
     $rows = $stmt->fetchAll();
     echo "<table class='table table-striped'><thead><tr><th>Subject</th><th>Message</th><th>Sent At</th></tr></thead><tbody>";
     foreach ($rows as $row) {
-        echo "<tr><td>".htmlspecialchars($row['subject'])."</td><td>".htmlspecialchars($row['message'])."</td><td>{$row['sent_at']}</td></tr>";
+        echo "<tr><td>" . htmlspecialchars((string) ($row['subject'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['message'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['sent_at'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td></tr>";
     }
     echo "</tbody></table>";
 }
@@ -28,7 +28,7 @@ if ($type === 'subscriptions') {
     $rows = $stmt->fetchAll();
     echo "<table class='table table-striped'><thead><tr><th>User</th><th>Email</th><th>Start</th><th>Expiry</th><th>Status</th></tr></thead><tbody>";
     foreach ($rows as $row) {
-        echo "<tr><td>{$row['name']}</td><td>{$row['email']}</td><td>{$row['start_date']}</td><td>{$row['expiry_date']}</td><td>{$row['status']}</td></tr>";
+        echo "<tr><td>" . htmlspecialchars((string) ($row['name'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['email'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['start_date'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['expiry_date'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['status'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td></tr>";
     }
     echo "</tbody></table>";
 }
@@ -42,7 +42,7 @@ if ($type === 'activity') {
     $rows = $stmt->fetchAll();
     echo "<table class='table table-striped'><thead><tr><th>User</th><th>Action</th><th>Date</th></tr></thead><tbody>";
     foreach ($rows as $row) {
-        echo "<tr><td>{$row['name']}</td><td>{$row['action']}</td><td>{$row['created_at']}</td></tr>";
+        echo "<tr><td>" . htmlspecialchars((string) ($row['name'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['action'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td><td>" . htmlspecialchars((string) ($row['created_at'] ?? ''), ENT_QUOTES, 'UTF-8') . "</td></tr>";
     }
     echo "</tbody></table>";
 }

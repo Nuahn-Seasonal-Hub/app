@@ -5,17 +5,23 @@
 if (!function_exists('nu_wx_http_get')) {
 
 function nu_wx_http_get(string $url, int $timeout = 6): ?array {
+    if (strpos($url, 'https://') !== 0) {
+        return null;
+    }
     $raw = null;
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_CONNECTTIMEOUT => $timeout,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => min(4, $timeout),
             CURLOPT_TIMEOUT        => $timeout,
             CURLOPT_USERAGENT      => 'NuahnSeasonalHub/1.0 (+https://nuahnseasonalhub.com)',
             CURLOPT_HTTPHEADER     => ['Accept: application/json'],
         ];
+        if (defined('CURLPROTO_HTTPS')) {
+            $opts[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+        }
         if (defined('CURL_IPRESOLVE_V4')) {
             $opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
         }
@@ -30,9 +36,10 @@ function nu_wx_http_get(string $url, int $timeout = 6): ?array {
     if ($raw === null) {
         $ctx = stream_context_create([
             'http' => [
-                'method'  => 'GET',
-                'timeout' => $timeout,
-                'header'  => "Accept: application/json\r\nUser-Agent: NuahnSeasonalHub/1.0\r\n",
+                'method'          => 'GET',
+                'timeout'         => $timeout,
+                'follow_location' => 0,
+                'header'          => "Accept: application/json\r\nUser-Agent: NuahnSeasonalHub/1.0\r\n",
             ],
         ]);
         $resp = @file_get_contents($url, false, $ctx);
@@ -43,6 +50,25 @@ function nu_wx_http_get(string $url, int $timeout = 6): ?array {
     if ($raw === null) return null;
     $decoded = json_decode($raw, true);
     return is_array($decoded) ? $decoded : null;
+}
+
+/** Sanitize user/API city labels to safe printable characters (prevents XSS/cookie injection). */
+function nu_wx_clean_city(string $city): string {
+    $c = trim(preg_replace('/[^\p{L}\p{N}\s,.\'°\-]/u', '', $city) ?? '');
+    return function_exists('mb_substr') ? mb_substr($c, 0, 80, 'UTF-8') : substr($c, 0, 80);
+}
+
+/** Opportunistic pruning of old /tmp weather/IP cache files to prevent disk exhaustion. */
+function nu_wx_prune_tmp_cache(string $prefix, int $maxAge = 86400): void {
+    if (mt_rand(1, 50) !== 1) return;
+    $dir = rtrim(sys_get_temp_dir(), '/\\');
+    $files = @glob($dir . DIRECTORY_SEPARATOR . $prefix . '*.json') ?: [];
+    $now = time();
+    foreach ($files as $f) {
+        if (($now - (int) @filemtime($f)) > $maxAge) {
+            @unlink($f);
+        }
+    }
 }
 
 /**
@@ -174,26 +200,19 @@ function nu_wx_is_ca_us_coords(float $lat, float $lon): bool {
     return ($lat >= 18.5 && $lat <= 83.5 && $lon >= -179.5 && $lon <= -52.0);
 }
 
-/** Extract visitor's real public IP behind Railway / Cloudflare proxies. */
+/** Extract visitor's real public IP using trusted-proxy validation. */
 function nu_wx_client_ip(): ?string {
-    $headers = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'];
-    foreach ($headers as $h) {
-        $val = trim((string) ($_SERVER[$h] ?? ''));
-        if ($val === '') continue;
-        foreach (explode(',', $val) as $part) {
-            $cand = trim($part);
-            if (filter_var($cand, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return $cand;
-            }
-        }
+    $cand = function_exists('nu_trusted_client_ip')
+        ? nu_trusted_client_ip()
+        : trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    if (filter_var($cand, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+        return $cand;
     }
     return null;
 }
 
 /**
- * Auto-detect visitor's city from IP on first visit:
- * - Visitors in Canada (CA) or the US (US) get their detected local city.
- * - Visitors outside Canada & the US are locked to Edmonton, AB.
+ * Auto-detect visitor's city from IP on first visit (HTTPS only, cached 24h).
  */
 function nu_wx_detect_ip_location(): array {
     $edmonton = nu_wx_default_edmonton();
@@ -206,6 +225,7 @@ function nu_wx_detect_ip_location(): array {
     if (is_file($cacheFile) && (time() - (int) @filemtime($cacheFile)) < 86400) {
         $cached = json_decode((string) @file_get_contents($cacheFile), true);
         if (is_array($cached) && isset($cached['lat'], $cached['lon'], $cached['city'])) {
+            $cached['city'] = nu_wx_clean_city((string) $cached['city']) ?: $edmonton['city'];
             return $cached;
         }
     }
@@ -216,24 +236,14 @@ function nu_wx_detect_ip_location(): array {
     $lat = null;
     $lon = null;
 
-    // Primary: ipwho.is (HTTPS, keyless, fast)
+    // HTTPS-only IP geolocation (removed cleartext http://ip-api.com fallback)
     $d1 = nu_wx_http_get('https://ipwho.is/' . rawurlencode($ip), 3);
     if (is_array($d1) && !empty($d1['success']) && isset($d1['latitude'], $d1['longitude'])) {
         $cc     = strtoupper(trim((string) ($d1['country_code'] ?? '')));
-        $city   = trim((string) ($d1['city'] ?? ''));
-        $region = trim((string) ($d1['region_code'] ?? ($d1['region'] ?? '')));
+        $city   = nu_wx_clean_city((string) ($d1['city'] ?? ''));
+        $region = nu_wx_clean_city((string) ($d1['region_code'] ?? ($d1['region'] ?? '')));
         $lat    = (float) $d1['latitude'];
         $lon    = (float) $d1['longitude'];
-    } else {
-        // Fallback: ip-api.com
-        $d2 = nu_wx_http_get('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,countryCode,region,city,lat,lon', 2);
-        if (is_array($d2) && ($d2['status'] ?? '') === 'success' && isset($d2['lat'], $d2['lon'])) {
-            $cc     = strtoupper(trim((string) ($d2['countryCode'] ?? '')));
-            $city   = trim((string) ($d2['city'] ?? ''));
-            $region = trim((string) ($d2['region'] ?? ''));
-            $lat    = (float) $d2['lat'];
-            $lon    = (float) $d2['lon'];
-        }
     }
 
     if (($cc === 'CA' || $cc === 'US') && $lat !== null && $lon !== null && $city !== '' && nu_wx_is_ca_us_coords($lat, $lon)) {
@@ -241,7 +251,7 @@ function nu_wx_detect_ip_location(): array {
         $resolved = [
             'lat'     => round($lat, 4),
             'lon'     => round($lon, 4),
-            'city'    => $label,
+            'city'    => nu_wx_clean_city($label),
             'country' => $cc,
             'locked'  => false,
         ];
@@ -249,11 +259,12 @@ function nu_wx_detect_ip_location(): array {
         $resolved = $edmonton;
     }
 
+    nu_wx_prune_tmp_cache('nuahn_ip_v1_', 86400);
     @file_put_contents($cacheFile, json_encode($resolved, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     return $resolved;
 }
 
-/** Read saved weather location from cookie (validating CA/US bounds). */
+/** Read saved weather location from cookie (validating CA/US bounds and sanitizing city). */
 function nu_wx_saved_location(): ?array {
     $raw = $_COOKIE['nuahn_wx_loc_v2'] ?? '';
     if (!is_string($raw) || $raw === '') return null;
@@ -269,7 +280,7 @@ function nu_wx_saved_location(): ?array {
     if (!nu_wx_is_ca_us_coords($lat, $lon)) {
         return null;
     }
-    $city = trim((string) ($dec['city'] ?? ''));
+    $city = nu_wx_clean_city((string) ($dec['city'] ?? ''));
     return [
         'lat'  => $lat,
         'lon'  => $lon,
@@ -277,7 +288,7 @@ function nu_wx_saved_location(): ?array {
     ];
 }
 
-/** Persist chosen/detected weather location in a 30-day cookie so Home, Header & Calendar stay in sync. */
+/** Persist chosen/detected weather location in a 30-day cookie with Secure/SameSite flags. */
 function nu_wx_save_location(float $lat, float $lon, string $city): void {
     if (headers_sent()) return;
     if (!nu_wx_is_ca_us_coords($lat, $lon)) {
@@ -286,14 +297,19 @@ function nu_wx_save_location(float $lat, float $lon, string $city): void {
         $lon = $edm['lon'];
         $city = $edm['city'];
     }
+    $cleanCity = nu_wx_clean_city($city);
     $payload = (string) json_encode([
         'lat'  => round($lat, 4),
         'lon'  => round($lon, 4),
-        'city' => trim($city),
+        'city' => $cleanCity !== '' ? $cleanCity : sprintf('%.2f°, %.2f°', $lat, $lon),
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $isHttps = function_exists('nu_is_https')
+        ? nu_is_https()
+        : ((!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
     setcookie('nuahn_wx_loc_v2', $payload, [
         'expires'  => time() + 86400 * 30,
         'path'     => '/',
+        'secure'   => $isHttps,
         'samesite' => 'Lax',
     ]);
     $_COOKIE['nuahn_wx_loc_v2'] = $payload;
@@ -303,6 +319,7 @@ function nu_wx_save_location(float $lat, float $lon, string $city): void {
  * Fetch live 16-day + hourly weather forecast and compute statistical report.
  */
 function nu_wx_fetch(?float $lat = null, ?float $lon = null, string $city = '', bool $forceRefresh = false): array {
+    $city = nu_wx_clean_city($city);
     if ($lat === null || $lon === null) {
         $saved = nu_wx_saved_location();
         if ($saved !== null) {
@@ -317,7 +334,6 @@ function nu_wx_fetch(?float $lat = null, ?float $lon = null, string $city = '', 
             nu_wx_save_location($lat, $lon, $city);
         }
     } elseif (!nu_wx_is_ca_us_coords($lat, $lon)) {
-        // Keep coordinates outside Canada & the US locked to Edmonton, AB
         $edm = nu_wx_default_edmonton();
         $lat = $edm['lat'];
         $lon = $edm['lon'];
@@ -330,8 +346,10 @@ function nu_wx_fetch(?float $lat = null, ?float $lon = null, string $city = '', 
         }
     }
 
-    $cacheKey = 'nuahn_wx_v2_' . md5(sprintf('%.3f,%.3f', $lat, $lon));
+    // Round to 2 decimal places (~1.1 km) for cache keys to bound /tmp file proliferation
+    $cacheKey = 'nuahn_wx_v2_' . md5(sprintf('%.2f,%.2f', $lat, $lon));
     $cacheFile = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . $cacheKey . '.json';
+    nu_wx_prune_tmp_cache('nuahn_wx_v2_', 3600);
     $ttl = 900; // 15 minutes
 
     $raw = null;

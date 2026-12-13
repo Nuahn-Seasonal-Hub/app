@@ -51,14 +51,18 @@ try {
 }
 
 if ($exportCsv) {
+    $csvSafe = function ($v): string {
+        $s = (string) ($v ?? '');
+        return ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) ? "'" . $s : $s;
+    };
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="job_reports_' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w');
     fputcsv($out, ['ID', 'Title', 'Client', 'City', 'Status', 'Amount', 'Applications', 'Avg Rating', 'Created']);
     foreach ($jobs as $j) {
         fputcsv($out, [
-            $j['id'], $j['title'], $j['client_name'], $j['city'], $j['status'],
-            $j['payment_amount'], $j['application_count'], number_format((float) $j['avg_rating'], 1), $j['created_at'],
+            $j['id'], $csvSafe($j['title']), $csvSafe($j['client_name']), $csvSafe($j['city']), $csvSafe($j['status']),
+            $j['payment_amount'], $j['application_count'], number_format((float) $j['avg_rating'], 1), $csvSafe($j['created_at']),
         ]);
     }
     fclose($out);

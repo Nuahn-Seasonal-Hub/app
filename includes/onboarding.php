@@ -20,11 +20,12 @@ function ob_cfg($key = null, $default = '') {
             'mail_from'         => 'MAIL_FROM',
             'resend_api_key'    => 'RESEND_API_KEY',
         ];
+        // Prefer immutable env vars over DB settings for secret credentials
         foreach ($envMap as $k => $env) {
-            $v = getenv($env);
-            if ($v !== false && trim($v) !== '') $cfg[$k] = trim($v);
             $dbv = nu_setting_get($k);
             if ($dbv !== '') $cfg[$k] = $dbv;
+            $v = getenv($env);
+            if ($v !== false && trim($v) !== '') $cfg[$k] = trim($v);
         }
     }
     return $key === null ? $cfg : ($cfg[$key] ?? $default);
@@ -279,19 +280,28 @@ function ob_otp_send($phoneE164, $purpose = 'signup') {
             CURLOPT_POSTFIELDS     => $body,
             CURLOPT_USERPWD        => $sid . ':' . $tok,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT        => 10,
+            CURLOPT_FOLLOWLOCATION => false,
         ]);
         $resp = curl_exec($ch);
         $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         if ($http < 200 || $http >= 300) {
+            unset($_SESSION[$key]);
             error_log('Twilio OTP failed (' . $http . '): ' . (string) $resp);
             throw new MkError('Could not send SMS right now. Please check the number and try again.');
         }
         return ['sent' => true, 'sandbox' => false, 'phone' => $phoneE164];
     }
 
-    return ['sent' => true, 'sandbox' => true, 'sandbox_code' => $code, 'phone' => $phoneE164];
+    // Never expose OTP codes in HTTP responses outside explicit local development (and never for login).
+    $isLocalDev = strtolower(trim((string) getenv('APP_ENV'))) === 'local';
+    if ($isLocalDev && $purpose !== 'login') {
+        return ['sent' => true, 'sandbox' => true, 'sandbox_code' => $code, 'phone' => $phoneE164];
+    }
+    unset($_SESSION[$key]);
+    throw new MkError('SMS verification is temporarily unavailable. Please sign in with your password or try again later.', 503);
 }
 
 /** Verify a 6-digit OTP code for a phone number + purpose. */
@@ -319,13 +329,15 @@ function ob_otp_verify($phoneE164, $code, $purpose = 'signup') {
     return true;
 }
 
-/** Build an absolute URL for links sent in verification emails. */
+/** Build an absolute URL for links sent in verification emails using canonical host allowlist. */
 function ob_abs_url($path) {
+    if (function_exists('nu_app_url')) {
+        return nu_app_url((string) $path);
+    }
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     $scheme = $https ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    return $scheme . '://' . $host . nu_url($path);
+    return $scheme . '://nuahnseasonalhub.com' . nu_url($path);
 }
 
 /** Build a customized, responsive Nuahn Seasonal Hub branded HTML email. */
@@ -413,11 +425,10 @@ function ob_email_template(array $opts) {
 </html>';
 }
 
-/** Best-effort client IP (respects Cloudflare CF-Connecting-IP when valid, falls back to REMOTE_ADDR). */
+/** Best-effort client IP (only trusts forwarded headers behind explicitly configured trusted proxies). */
 function ob_client_ip() {
-    $cf = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
-    if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
-        return substr($cf, 0, 45);
+    if (function_exists('nu_trusted_client_ip')) {
+        return nu_trusted_client_ip();
     }
     return substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'), 0, 45);
 }
@@ -549,7 +560,9 @@ function ob_send_email($toEmail, $subject, $html, $text) {
             curl_setopt_array($ch, [
                 CURLOPT_POST           => true,
                 CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
                 CURLOPT_TIMEOUT        => 12,
+                CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $resendKey, 'Content-Type: application/json'],
                 CURLOPT_POSTFIELDS     => json_encode([
                     'from'    => $fromHeader,
@@ -623,10 +636,19 @@ function ob_email_otp_send($rawEmail, $purpose = 'login', $userName = '') {
     $text = "{$greet}\n\n{$intro}\n\nYour 6-digit verification code: {$code}\n(Expires in 10 minutes)\n\n— Nuahn Seasonal Hub";
 
     $sent = ob_send_email($email, $subject, $html, $text);
-    if ($sent['delivered']) {
+    if (!empty($sent['delivered'])) {
         return ['sent' => true, 'sandbox' => false, 'email' => $email];
     }
-    return ['sent' => true, 'sandbox' => true, 'sandbox_code' => $code, 'email' => $email];
+    // Fail closed: never leak a live login/verification OTP in the HTTP response on delivery failure or rate-limiting.
+    $isLocalDev = strtolower(trim((string) getenv('APP_ENV'))) === 'local';
+    if ($isLocalDev && $purpose !== 'login' && ($sent['provider'] ?? '') !== 'rate_limited') {
+        return ['sent' => true, 'sandbox' => true, 'sandbox_code' => $code, 'email' => $email];
+    }
+    unset($_SESSION[$key]);
+    if (($sent['provider'] ?? '') === 'rate_limited') {
+        throw new MkError('Too many email requests. Please wait a while before trying again.', 429);
+    }
+    throw new MkError('Could not deliver the verification email right now. Please try again later.', 503);
 }
 
 /** Verify a 6-digit Email OTP code for an email address + purpose. */
@@ -659,9 +681,10 @@ function ob_email_otp_verify($rawEmail, $code, $purpose = 'login') {
 function ob_email_send_verification($uid) {
     $u = ob_user_get($uid);
     if (!$u || empty($u['email']) || ob_is_placeholder_email($u['email'])) return null;
-    $token = bin2hex(random_bytes(24));
+    $token = bin2hex(random_bytes(32));
+    $tokenHash = hash('sha256', $token);
     ob_user_update($uid, [
-        'verification_token'   => $token,
+        'verification_token'   => $tokenHash,
         'verification_sent_at' => '@now',
     ]);
     if (session_status() === PHP_SESSION_NONE) session_start();
@@ -687,25 +710,33 @@ function ob_email_send_verification($uid) {
     ]);
     $text = "{$greet}\n\n{$intro}\n\n6-digit verification code: {$code}\n\nOr open this link:\n{$link}\n\n— Nuahn Seasonal Hub";
     $sent = ob_send_email($u['email'], $subject, $html, $text);
-    $_SESSION['ob_last_verify_link'] = $link;
-    if (!$sent['delivered']) {
-        $_SESSION['ob_last_email_otp'] = $code;
-    } else {
-        unset($_SESSION['ob_last_email_otp']);
+    unset($_SESSION['ob_last_verify_link'], $_SESSION['ob_last_email_otp']);
+    if (empty($sent['delivered'])) {
+        unset($_SESSION['ob_eotp_verify']);
+        ob_user_update($uid, ['verification_token' => null]);
+        return null;
     }
-    return $link;
+    return true;
 }
 
-/** Verify a user's email address from a token. Returns the user row or null. */
+/** Verify a user's email address from a token (hashed SHA-256 lookup with 24-hour expiry). Returns the user row or null. */
 function ob_email_verify_token($token) {
-    $token = trim((string) $token);
+    $token = strtolower(trim((string) $token));
     if ($token === '' || !preg_match('/^[a-f0-9]{32,64}$/', $token) || !ob_user_has('verification_token')) {
         return null;
     }
+    $tokenHash = hash('sha256', $token);
     $st = mk_db()->prepare('SELECT * FROM `users` WHERE `verification_token` = ? LIMIT 1');
-    $st->execute([$token]);
+    $st->execute([$tokenHash]);
     $u = $st->fetch();
     if (!$u) return null;
+    if (ob_user_has('verification_sent_at') && !empty($u['verification_sent_at'])) {
+        $sentTs = strtotime((string) $u['verification_sent_at']);
+        if ($sentTs !== false && (time() - $sentTs) > 86400) {
+            ob_user_update($u['id'], ['verification_token' => null]);
+            return null;
+        }
+    }
     ob_user_update($u['id'], [
         'email_verified'     => 1,
         'email_verified_at'  => '@now',
@@ -751,19 +782,20 @@ function ob_selfie_store($uid, $field = 'selfie') {
     $dir = mk_upload_dir('_docs/' . (int) $uid);
     $r = mk_image_reencode($files[0], $dir);
     $storedPath = '_docs/' . (int) $uid . '/' . $r['name'];
+    $auditDetail = 'local';
     if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
-        nu_cloudinary_ensure_schema();
-        $up = nu_cloudinary_upload($r['path'], 'selfies/' . (int) $uid, 'image');
+        $up = nu_cloudinary_upload($r['path'], 'selfies/' . (int) $uid, 'image', true);
         if (!empty($up['ok']) && $up['url'] !== '') {
             @unlink($r['path']);
             $storedPath = $up['url'];
+            $auditDetail = 'cloudinary:' . $up['public_id'];
         }
     }
     ob_user_update($uid, [
         'selfie_photo'  => $storedPath,
         'face_verified' => 'pending',
     ]);
-    mk_audit('selfie.uploaded', 'user', (int) $uid, $storedPath, (int) $uid, 'provider');
+    mk_audit('selfie.uploaded', 'user', (int) $uid, $auditDetail, (int) $uid, 'provider');
     return $storedPath;
 }
 
@@ -1051,12 +1083,21 @@ function ob_password_reset_request($rawEmail, $isStaffPortal = false) {
     $text = "{$greet}\n\n{$intro}\n\nReset your password:\n{$resetUrl}\n\n(Expires in 30 minutes)\n\n— Nuahn Seasonal Hub";
 
     $sent = ob_send_email($email, 'Reset your password · Nuahn Seasonal Hub', $html, $text);
-    mk_audit('password.reset_requested', 'user', (int) $user['id'], $email . ($sent['delivered'] ? ' (emailed)' : ' (preview)'), (int) $user['id'], (string) ($user['role'] ?? 'client'));
+    if (empty($sent['delivered'])) {
+        // Invalidate the undelivered token immediately and never return preview_url to HTTP callers.
+        $db->prepare('UPDATE `password_resets` SET `used_at` = NOW() WHERE `token_hash` = ?')->execute([$tokenHash]);
+        mk_audit('password.reset_failed', 'user', (int) $user['id'], $email . ' (' . ($sent['provider'] ?? 'error') . ')', (int) $user['id'], (string) ($user['role'] ?? 'client'));
+        if (($sent['provider'] ?? '') === 'rate_limited') {
+            throw new MkError('Too many reset requests right now. Please try again later.', 429);
+        }
+        throw new MkError('Could not deliver the reset email right now. Please try again later.', 503);
+    }
+    mk_audit('password.reset_requested', 'user', (int) $user['id'], $email . ' (emailed)', (int) $user['id'], (string) ($user['role'] ?? 'client'));
 
     return [
         'sent'        => true,
-        'delivered'   => !empty($sent['delivered']),
-        'preview_url' => empty($sent['delivered']) ? nu_url($path) : null,
+        'delivered'   => true,
+        'preview_url' => null,
     ];
 }
 

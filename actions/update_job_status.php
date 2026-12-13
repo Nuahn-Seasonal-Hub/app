@@ -1,9 +1,15 @@
 <?php
 // actions/update_job_status.php
 require_once("../config/init.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 requireLogin('client');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'], $_POST['status'])) {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: ../public/my_jobs.php");
+        exit;
+    }
     $job_id = (int)$_POST['job_id'];
     $status = $_POST['status'];
 

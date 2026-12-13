@@ -15,31 +15,36 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-if (!csrf_validate($_POST['_csrf'] ?? $_POST['csrf_token'] ?? null)) {
-    $_SESSION['flash_error'] = 'Invalid security token. Please try again.';
+if (!mk_csrf_ok() && !csrf_validate($_POST['_csrf'] ?? $_POST['csrf_token'] ?? null)) {
+    flashError('Invalid security token. Please try again.');
     header("Location: " . nu_url("public/plans.php"));
     exit;
 }
 
 $userId = (int) $_SESSION['user_id'];
+$userRole = (string) ($_SESSION['role'] ?? '');
 $planId = (int) ($_POST['plan_id'] ?? 0);
 if ($planId <= 0) {
-    $_SESSION['flash_error'] = 'Invalid subscription plan.';
+    flashError('Invalid subscription plan.');
     header("Location: " . nu_url("public/plans.php"));
     exit;
 }
 
+try {
+    $payMode = mk_pay_mode();
+} catch (Throwable $e) {
+    flashError('Card payments are temporarily unavailable.');
+    header("Location: " . nu_url("public/plans.php"));
+    exit;
+}
 $cfg = mk_pay_config();
-if (empty($cfg['secret'])) {
-    $_SESSION['flash_error'] = 'Stripe is not configured yet. Supply STRIPE_SECRET_KEY in environment or config/payments.local.php.';
+if ($payMode !== 'stripe' || empty($cfg['secret'])) {
+    flashError('Live Stripe checkout is not enabled right now.');
     header("Location: " . nu_url("public/plans.php"));
     exit;
 }
 
-$uStmt = $pdo->prepare("
-    SELECT id, firstname, lastname, name, email
-    FROM users WHERE id = ? LIMIT 1
-");
+$uStmt = $pdo->prepare("SELECT id, firstname, lastname, name, email, role FROM users WHERE id = ? LIMIT 1");
 $uStmt->execute([$userId]);
 $user = $uStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -48,19 +53,40 @@ $pStmt->execute([$planId]);
 $plan = $pStmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$user || !$plan || empty($plan['stripe_price_id'])) {
-    $_SESSION['flash_error'] = 'Subscription plan is not ready for Stripe checkout.';
+    flashError('Subscription plan is not ready for Stripe checkout.');
     header("Location: " . nu_url("public/plans.php"));
     exit;
 }
+if (!empty($plan['role']) && $plan['role'] !== $userRole && !in_array($userRole, STAFF_ROLES, true)) {
+    flashError('That subscription plan is not available for your account role.');
+    header("Location: " . nu_url("public/plans.php"));
+    exit;
+}
+// Block duplicate active subscriptions for the same user
+try {
+    $dupSub = $pdo->prepare("SELECT id FROM user_subscriptions WHERE user_id = ? AND status = 'active' LIMIT 1");
+    $dupSub->execute([$userId]);
+    if ($dupSub->fetchColumn()) {
+        flashError('You already have an active subscription.');
+        header("Location: " . nu_url("public/plans.php"));
+        exit;
+    }
+} catch (Throwable $e) {}
 
-$stripePost = function (string $path, array $params) use ($cfg): array {
+$stripePost = function (string $path, array $params, string $idemKey) use ($cfg): array {
     $ch = curl_init('https://api.stripe.com/v1' . $path);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => http_build_query($params),
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT        => 20,
-        CURLOPT_USERPWD        => $cfg['secret'] . ':',
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HTTPHEADER     => [
+            'Authorization: Bearer ' . $cfg['secret'],
+            'Stripe-Version: 2024-06-20',
+            'Idempotency-Key: ' . $idemKey,
+        ],
     ]);
     $raw  = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -88,22 +114,18 @@ if ($customerId === '') {
         'email'                  => $user['email'],
         'name'                   => $fullName,
         'metadata[user_id]'      => (string) $userId,
-    ]);
+    ], 'cust-' . $userId);
     if ($cCode >= 200 && $cCode < 300 && !empty($cData['id'])) {
         $customerId = (string) $cData['id'];
     }
 }
 
-$scheme  = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-$host    = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$baseUrl = $scheme . '://' . $host;
-
 $sessionParams = [
     'mode'                       => 'subscription',
     'line_items[0][price]'       => $plan['stripe_price_id'],
     'line_items[0][quantity]'    => '1',
-    'success_url'                => $baseUrl . nu_url('public/plans.php') . '?checkout=success',
-    'cancel_url'                 => $baseUrl . nu_url('public/plans.php') . '?checkout=cancelled',
+    'success_url'                => nu_app_url('public/plans.php') . '?checkout=success',
+    'cancel_url'                 => nu_app_url('public/plans.php') . '?checkout=cancelled',
     'metadata[user_id]'          => (string) $userId,
     'metadata[plan_id]'          => (string) $planId,
 ];
@@ -113,12 +135,13 @@ if ($customerId !== '') {
     $sessionParams['customer_email'] = $user['email'];
 }
 
-[$code, $session] = $stripePost('/checkout/sessions', $sessionParams);
+$bucket = (int) floor(time() / 300);
+[$code, $session] = $stripePost('/checkout/sessions', $sessionParams, 'cs-' . $userId . '-' . $planId . '-' . $bucket);
 if ($code >= 200 && $code < 300 && !empty($session['url'])) {
     header('Location: ' . $session['url']);
     exit;
 }
 
-$_SESSION['flash_error'] = $session['error']['message'] ?? 'Unable to start Stripe checkout session.';
+flashError($session['error']['message'] ?? 'Unable to start Stripe checkout session.');
 header("Location: " . nu_url("public/plans.php"));
 exit;

@@ -32,7 +32,7 @@ function mk_job_link($t, $relation = 'client') {
 // ---------- creation ----------
 /** Whether a provider has opted in as a Premium service provider (can accept recurring & business Premium contracts). */
 function mk_is_premium_provider($uid) {
-    $st = mk_db()->prepare('SELECT profile_data FROM users WHERE id = ?');
+    $st = mk_db()->prepare('SELECT professional_data FROM users WHERE id = ?');
     $st->execute([(int) $uid]);
     $raw = $st->fetchColumn();
     $pd = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
@@ -42,14 +42,14 @@ function mk_is_premium_provider($uid) {
 /** Toggle Premium service provider status for a provider user. */
 function mk_set_premium_provider($uid, $enabled) {
     $db = mk_db();
-    $st = $db->prepare('SELECT profile_data FROM users WHERE id = ?');
+    $st = $db->prepare('SELECT professional_data FROM users WHERE id = ?');
     $st->execute([(int) $uid]);
     $raw = $st->fetchColumn();
     $pd = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
     if (!is_array($pd)) $pd = [];
     $pd['premium_provider'] = (bool) $enabled;
     $pd['premium_provider_updated_at'] = gmdate('c');
-    $db->prepare('UPDATE users SET profile_data = ? WHERE id = ?')->execute([json_encode($pd), (int) $uid]);
+    $db->prepare('UPDATE users SET professional_data = ? WHERE id = ?')->execute([json_encode($pd), (int) $uid]);
     mk_audit('provider.premium_' . ($enabled ? 'enabled' : 'disabled'), 'user', (int) $uid, '', (int) $uid, 'provider');
 }
 
@@ -194,33 +194,51 @@ function mk_broadcast($taskId) {
 
 // ---------- the board (contractor view) ----------
 /** Open jobs a vetted contractor can respond to, nearest/boosted first. Exact addresses are NOT included. */
-function mk_board($uid, $service = null) {
+function mk_board($uid, $service = null, array $loc = []) {
     if (!mk_ready()) return [];
     $p = mk_profile($uid);
     if (!$p || $p['vetting_status'] !== 'approved') return [];
-    $trades = mk_trades($p);
+    $trades = array_values(array_filter(mk_trades($p), fn($tr) => mk_is_vetted($uid, $tr)));
     if (!$trades) return [];
     $in = implode(',', array_fill(0, count($trades), '?'));
     $sql = "SELECT t.id, t.service, t.mode, t.category, t.title, t.address, t.lat, t.lng, t.details, t.target_budget, t.boost, t.status, t.window_label, t.notes, t.created_at,
               TIMESTAMPDIFF(SECOND, t.created_at, NOW()) AS age_s, TIMESTAMPDIFF(MINUTE, NOW(), t.search_expires_at) AS search_left_min,
               (SELECT status FROM task_offers o WHERE o.task_id = t.id AND o.contractor_id = ?) AS my_offer
             FROM tasks t WHERE t.status IN ('open_for_bids','quote_pending','searching') AND t.client_id <> ? AND t.service IN ($in)
-              AND (t.mode <> 'roadside' OR t.search_expires_at > NOW()) AND NOT (t.mode = 'seasonal' AND t.parent_id IS NOT NULL)";
+              AND (t.search_expires_at IS NULL OR t.search_expires_at > NOW()) AND NOT (t.mode = 'seasonal' AND t.parent_id IS NOT NULL)";
     $args = array_merge([(int) $uid, (int) $uid], $trades);
     if ($service) { $sql .= ' AND t.service = ?'; $args[] = $service; }
     $st = mk_db()->prepare($sql . ' ORDER BY t.id DESC LIMIT 200');
     $st->execute($args);
+    $ovLat = isset($loc['lat']) && $loc['lat'] !== null ? (float) $loc['lat'] : null;
+    $ovLng = isset($loc['lng']) && $loc['lng'] !== null ? (float) $loc['lng'] : null;
+    $cityNeedle = mb_strtolower(trim(explode(',', (string) ($loc['city'] ?? ''))[0] ?? ''));
     $rows = [];
     foreach ($st->fetchAll() as $t) {
         $km = null;
         if ($t['lat'] !== null && $p['base_lat'] !== null) $km = mk_distance_km((float) $t['lat'], (float) $t['lng'], (float) $p['base_lat'], (float) $p['base_lng']);
         $reach = $t['mode'] === 'roadside' ? MK_ROADSIDE_RADIUS_KM : ((int) $p['radius_km'] ?: MK_DEFAULT_RADIUS_KM);
         if ($km !== null && $km > $reach) continue;
-        $t['km'] = $km; $t['area'] = mk_area($t['address']); $t['price'] = (float) $t['target_budget'] + (float) $t['boost']; $t['ref'] = mk_ref($t);
+        $distKm = ($ovLat !== null && $ovLng !== null && $t['lat'] !== null && $t['lng'] !== null)
+            ? round(mk_distance_km($ovLat, $ovLng, (float) $t['lat'], (float) $t['lng']), 1)
+            : ($km !== null ? round($km, 1) : null);
+        $cityMatch = ($cityNeedle !== '' && str_contains(mb_strtolower((string) ($t['address'] ?? '')), $cityNeedle)) ? 1 : 0;
+        $t['km'] = $km; $t['distance_km'] = $distKm; $t['_city_match'] = $cityMatch;
+        $t['area'] = mk_area($t['address']); $t['price'] = (float) $t['target_budget'] + (float) $t['boost']; $t['ref'] = mk_ref($t);
         unset($t['address'], $t['lat'], $t['lng']);
         $rows[] = $t;
     }
-    usort($rows, fn($a, $b) => [$a['mode'] === 'roadside' ? 0 : 1, -(float) $a['boost'], $a['km'] ?? 9999] <=> [$b['mode'] === 'roadside' ? 0 : 1, -(float) $b['boost'], $b['km'] ?? 9999]);
+    usort($rows, fn($a, $b) => [
+        -($a['_city_match'] ?? 0),
+        $a['mode'] === 'roadside' ? 0 : 1,
+        -(float) $a['boost'],
+        $a['distance_km'] ?? $a['km'] ?? 9999,
+    ] <=> [
+        -($b['_city_match'] ?? 0),
+        $b['mode'] === 'roadside' ? 0 : 1,
+        -(float) $b['boost'],
+        $b['distance_km'] ?? $b['km'] ?? 9999,
+    ]);
     return $rows;
 }
 
@@ -239,8 +257,12 @@ function mk_offer_send($taskId, $contractorId, $amount, $message = '', $etaMinut
     mk_require_vetted($contractorId, $t['service']);
     if ((int) $t['client_id'] === (int) $contractorId) throw new MkError('You cannot offer on your own job.', 403);
     if ($t['status'] !== 'open_for_bids') throw new MkError('This job is no longer open for offers.', 409);
-    if (!empty($t['search_expires_at']) && strtotime($t['search_expires_at']) < time()) {
-        throw new MkError('The bidding window for this job has closed.', 409);
+    if (!empty($t['search_expires_at'])) {
+        $expCheck = mk_db()->prepare('SELECT TIMESTAMPDIFF(SECOND, NOW(), search_expires_at) FROM tasks WHERE id = ?');
+        $expCheck->execute([(int) $taskId]);
+        if ((int) $expCheck->fetchColumn() <= 0) {
+            throw new MkError('The bidding window for this job has closed.', 409);
+        }
     }
     if ($t['mode'] === 'seasonal' && !mk_is_premium_provider($contractorId)) {
         throw new MkError('This is a Premium recurring/business contract. Enable Premium Service Provider status in your contractor profile to apply.', 403);
@@ -303,7 +325,7 @@ function mk_offer_accept($taskId, $offerId, $clientId, array $opts = []) {
     }
     mk_payment_prepare($taskId, $clientId, $o['contractor_id'], $sub, $tax);
     $db->prepare('UPDATE tasks SET pending_offer_id = ? WHERE id = ?')->execute([(int) $offerId, (int) $taskId]);
-    $r = mk_payment_authorize($taskId, ['test_card' => $opts['test_card'] ?? '']);
+    $r = mk_payment_authorize($taskId, ['test_card' => $opts['test_card'] ?? '', 'offer_id' => (int) $offerId]);
     if ($r['status'] === 'failed') {
         $db->prepare('UPDATE tasks SET pending_offer_id = NULL WHERE id = ?')->execute([(int) $taskId]);
         throw new MkError($r['message'] ?? 'The payment could not be authorised. You were not charged.', 409);
@@ -401,13 +423,13 @@ function mk_job_step($taskId, $contractorId, $step) {
     mk_notify($t['client_id'], $taskId, 'status', ucfirst(str_replace('_', ' ', $to)), ($t['contractor_name'] ?? 'Your contractor') . ' ' . $msg . '.', nu_url('public/track.php') . '?id=' . (int) $taskId);
 }
 
-/** Add a photo. before: allowed once confirmed..in_progress; after: during in_progress/pending_approval(not allowed after)... */
+/** Add a photo. before: allowed once arrived..in_progress; after: only during in_progress/paused. */
 function mk_job_photo_add($taskId, $userId, $kind) {
     $t = mk_task($taskId);
     if (!$t || (int) $t['contractor_id'] !== (int) $userId) throw new MkError('That job was not found.', 404);
-    $okStates = $kind === 'before' ? ['confirmed', 'on_the_way', 'arrived', 'in_progress', 'paused'] : ['arrived', 'in_progress', 'paused'];
     if (!in_array($kind, ['before', 'after'], true)) throw new MkError('Choose before or after.');
-    if (!in_array($t['status'], $okStates, true)) throw new MkError('Photos can no longer be added at this stage.', 409);
+    $okStates = $kind === 'before' ? ['arrived', 'in_progress', 'paused'] : ['in_progress', 'paused'];
+    if (!in_array($t['status'], $okStates, true)) throw new MkError('Photos cannot be added at this stage (arrive on site for BEFORE photos, start work for AFTER photos).', 409);
     return mk_photo_store($taskId, $userId, $kind, 'photo');
 }
 
@@ -424,36 +446,50 @@ function mk_job_submit($taskId, $contractorId, $note = '', array $checklist = []
     mk_notify($t['client_id'], $taskId, 'review', 'Work finished: please review', 'Check the before and after photos, then approve or report a problem. It is approved automatically after ' . MK_AUTO_RELEASE_HOURS . ' hours.', nu_url('public/approve.php') . '?id=' . (int) $taskId);
 }
 
-/** Contractor withdraws before arriving. Snow/repair: hold released and the job reopens. Roadside: hold kept, search restarts. */
+/** Contractor withdraws before arriving. Atomic transaction prevents racing with arrival or client cancel. */
 function mk_job_cancel_contractor($taskId, $contractorId, $reason = '') {
-    $t = mk_task($taskId);
-    if (!$t || (int) $t['contractor_id'] !== (int) $contractorId) throw new MkError('That job was not found.', 404);
-    if (!in_array($t['status'], ['confirmed', 'on_the_way'], true)) throw new MkError('You can only withdraw before arriving. Message the client or contact support.', 409);
-    if ($t['parent_id']) throw new MkError('Visits of a seasonal plan cannot be withdrawn. Contact support.', 409);
     $reason = mk_clean($reason, 200) ?: 'Contractor unavailable';
     $db = mk_db();
-    if ($t['mode'] === 'roadside') {
-        $to = 'searching';
-        $set = ['contractor_id' => null, 'accepted_offer_id' => null, 'agreed_amount' => null, 'started_at' => null, 'eta_minutes' => null];
-    } else {
-        mk_payment_void($taskId, 'contractor withdrew');
-        $to = $t['service'] === 'snow-removal' ? 'open_for_bids' : 'quote_pending';
-        $set = ['contractor_id' => null, 'accepted_offer_id' => null, 'agreed_amount' => null, 'tax_amount' => 0, 'started_at' => null, 'eta_minutes' => null, 'accepted_at' => null];
-        $db->prepare("UPDATE task_offers SET status = 'withdrawn' WHERE task_id = ? AND contractor_id = ? AND status = 'accepted'")->execute([(int) $taskId, (int) $contractorId]);
-        $db->prepare("UPDATE quotes SET status = 'superseded' WHERE task_id = ? AND contractor_id = ? AND status = 'approved'")->execute([(int) $taskId, (int) $contractorId]);
+    $db->beginTransaction();
+    try {
+        $st = $db->prepare('SELECT * FROM tasks WHERE id = ? FOR UPDATE');
+        $st->execute([(int) $taskId]);
+        $t = $st->fetch();
+        if (!$t || (int) $t['contractor_id'] !== (int) $contractorId) { $db->rollBack(); throw new MkError('That job was not found.', 404); }
+        if (!in_array($t['status'], ['confirmed', 'on_the_way'], true)) { $db->rollBack(); throw new MkError('You can only withdraw before arriving. Message the client or contact support.', 409); }
+        if ($t['parent_id']) { $db->rollBack(); throw new MkError('Visits of a seasonal plan cannot be withdrawn. Contact support.', 409); }
+        if ($t['mode'] === 'roadside') {
+            $to = 'searching';
+            $set = ['contractor_id' => null, 'accepted_offer_id' => null, 'agreed_amount' => null, 'started_at' => null, 'eta_minutes' => null];
+        } else {
+            $to = $t['service'] === 'snow-removal' ? 'open_for_bids' : 'quote_pending';
+            $set = ['contractor_id' => null, 'accepted_offer_id' => null, 'agreed_amount' => null, 'tax_amount' => 0, 'started_at' => null, 'eta_minutes' => null, 'accepted_at' => null];
+        }
+        if (!mk_transition($taskId, [$t['status']], $to, $set, 'contractor withdrew: ' . $reason)) {
+            $db->rollBack();
+            throw new MkError('That job changed. Refresh and try again.', 409);
+        }
+        if ($t['mode'] === 'roadside') {
+            $db->prepare('UPDATE payments SET contractor_id = NULL WHERE task_id = ?')->execute([(int) $taskId]);
+            $db->prepare('UPDATE tasks SET search_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ?')->execute([MK_ROADSIDE_SEARCH_MIN, (int) $taskId]);
+        } else {
+            mk_payment_void($taskId, 'contractor withdrew');
+            $db->prepare("UPDATE task_offers SET status = 'withdrawn' WHERE task_id = ? AND contractor_id = ? AND status = 'accepted'")->execute([(int) $taskId, (int) $contractorId]);
+            $db->prepare("UPDATE quotes SET status = 'superseded' WHERE task_id = ? AND contractor_id = ? AND status = 'approved'")->execute([(int) $taskId, (int) $contractorId]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
     }
-    if (!mk_transition($taskId, [$t['status']], $to, $set, 'contractor withdrew: ' . $reason)) throw new MkError('That job changed. Refresh and try again.', 409);
-    if ($t['mode'] === 'roadside') {
-        $db->prepare('UPDATE tasks SET search_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ?')->execute([MK_ROADSIDE_SEARCH_MIN, (int) $taskId]);
-        mk_broadcast($taskId);
-    } else { mk_broadcast($taskId); }
+    mk_broadcast($taskId);
     mk_notify($t['client_id'], $taskId, 'withdrawn', 'Your contractor withdrew', $reason . '. Your task is open again' . ($t['mode'] === 'roadside' ? ' and the request was sent to other technicians.' : '. Funds were released.'), mk_job_link(mk_task($taskId), 'client'));
 }
 
 // ---------- lifecycle (client) ----------
 /**
  * Client approval. Atomic claim of pending_approval -> approved FIRST, then capture the held funds.
- * If the capture fails the job returns to pending_approval and Ops is told, so money and status never disagree.
+ * Caps automatic retries to 5 so expired holds do not spam Ops infinitely.
  * @param string $by client|auto
  */
 function mk_job_approve($taskId, $by = 'client', $clientId = null) {
@@ -464,9 +500,16 @@ function mk_job_approve($taskId, $by = 'client', $clientId = null) {
     try {
         $pay = mk_payment_capture($taskId, null, $by === 'auto' ? 'auto-release' : 'client approval');
     } catch (Throwable $e) {
-        mk_db()->prepare("UPDATE tasks SET status = 'pending_approval', approved_at = NULL, auto_release_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ? AND status = 'approved'")->execute([(int) $taskId]);
+        $failCntStmt = mk_db()->prepare("SELECT COUNT(*) FROM mk_audit_log WHERE entity = 'task' AND entity_id = ? AND action = 'job.capture_failed'");
+        $failCntStmt->execute([(int) $taskId]);
+        $fails = (int) $failCntStmt->fetchColumn();
+        if ($fails >= 5) {
+            mk_db()->prepare("UPDATE tasks SET status = 'pending_approval', approved_at = NULL, auto_release_at = NULL WHERE id = ? AND status = 'approved'")->execute([(int) $taskId]);
+        } else {
+            mk_db()->prepare("UPDATE tasks SET status = 'pending_approval', approved_at = NULL, auto_release_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ? AND status = 'approved'")->execute([(int) $taskId]);
+        }
         mk_audit('job.capture_failed', 'task', $taskId, $e->getMessage());
-        mk_notify_staff($taskId, 'capture_failed', 'Capture failed on ' . mk_ref($t), $e->getMessage(), nu_url('public/operations.php') . '?view=audit');
+        mk_notify_staff($taskId, 'capture_failed', 'Capture failed on ' . mk_ref($t), $e->getMessage() . ($fails >= 5 ? ' (auto-retry halted after 5 failures)' : ''), nu_url('public/operations.php') . '?view=audit');
         throw $e instanceof MkError ? $e : new MkError('The payment could not be completed. Please try again shortly.', 409);
     }
     if ($t['contractor_id']) {
@@ -477,15 +520,29 @@ function mk_job_approve($taskId, $by = 'client', $clientId = null) {
 }
 
 function mk_job_cancel_client($taskId, $clientId, $reason = '') {
-    $t = mk_task($taskId);
-    if (!$t || (int) $t['client_id'] !== (int) $clientId) throw new MkError('That job was not found.', 404);
-    if (in_array($t['status'], ['on_the_way', 'arrived', 'in_progress', 'paused', 'pending_approval'], true)) throw new MkError('The contractor is already on this job. Report a problem so Nuahn can review it, or message them.', 409);
-    if (!in_array($t['status'], ['awaiting_payment', 'searching', 'no_provider', 'quote_pending', 'open_for_bids', 'confirmed'], true)) throw new MkError('This job can no longer be cancelled.', 409);
     $reason = mk_clean($reason, 200) ?: 'Cancelled by client';
-    if (!mk_transition($taskId, [$t['status']], 'cancelled', ['cancelled_at' => '@now', 'cancel_reason' => $reason, 'pending_offer_id' => null], 'client cancelled: ' . $reason)) throw new MkError('That job changed. Refresh and try again.', 409);
-    mk_payment_void($taskId, 'client cancelled');
-    mk_db()->prepare("UPDATE task_offers SET status = 'declined' WHERE task_id = ? AND status IN ('sent','accepted')")->execute([(int) $taskId]);
-    mk_db()->prepare("UPDATE quotes SET status = 'declined', decided_at = NOW() WHERE task_id = ? AND status IN ('sent','question')")->execute([(int) $taskId]);
+    $db = mk_db();
+    $db->beginTransaction();
+    try {
+        $st = $db->prepare('SELECT * FROM tasks WHERE id = ? FOR UPDATE');
+        $st->execute([(int) $taskId]);
+        $t = $st->fetch();
+        if (!$t || (int) $t['client_id'] !== (int) $clientId) { $db->rollBack(); throw new MkError('That job was not found.', 404); }
+        if (in_array($t['status'], ['on_the_way', 'arrived', 'in_progress', 'paused', 'pending_approval'], true)) { $db->rollBack(); throw new MkError('The contractor is already on this job. Report a problem so Nuahn can review it, or message them.', 409); }
+        if (!in_array($t['status'], ['awaiting_payment', 'searching', 'no_provider', 'quote_pending', 'open_for_bids', 'confirmed'], true)) { $db->rollBack(); throw new MkError('This job can no longer be cancelled.', 409); }
+        // Void hold inside transaction so transient Stripe failure rolls back instead of stranding held funds on a cancelled job
+        mk_payment_void($taskId, 'client cancelled');
+        if (!mk_transition($taskId, [$t['status']], 'cancelled', ['cancelled_at' => '@now', 'cancel_reason' => $reason, 'pending_offer_id' => null], 'client cancelled: ' . $reason)) {
+            $db->rollBack();
+            throw new MkError('That job changed. Refresh and try again.', 409);
+        }
+        $db->prepare("UPDATE task_offers SET status = 'declined' WHERE task_id = ? AND status IN ('sent','accepted')")->execute([(int) $taskId]);
+        $db->prepare("UPDATE quotes SET status = 'declined', decided_at = NOW() WHERE task_id = ? AND status IN ('sent','question')")->execute([(int) $taskId]);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
     if ($t['contractor_id']) mk_notify($t['contractor_id'], $taskId, 'cancelled', 'Job cancelled by the client', $t['title'], nu_url('public/provider_dashboard.php'));
 }
 
@@ -493,6 +550,13 @@ function mk_task_boost($taskId, $clientId, $boost) {
     $t = mk_task($taskId);
     if (!$t || (int) $t['client_id'] !== (int) $clientId) throw new MkError('That job was not found.', 404);
     if ($t['status'] !== 'open_for_bids' || $t['service'] !== 'snow-removal') throw new MkError('Boost is only available while a task is open for offers.', 409);
+    if (!empty($t['search_expires_at'])) {
+        $exp = mk_db()->prepare('SELECT TIMESTAMPDIFF(SECOND, NOW(), search_expires_at) FROM tasks WHERE id = ?');
+        $exp->execute([(int) $taskId]);
+        if ((int) $exp->fetchColumn() <= 0) {
+            throw new MkError('The bidding window for this job has closed.', 409);
+        }
+    }
     $b = max(0, min(MK_BOOST_MAX, (float) $boost));
     mk_db()->prepare('UPDATE tasks SET boost = ? WHERE id = ?')->execute([$b, (int) $taskId]);
     mk_audit('job.boost', 'task', $taskId, '$' . number_format($b, 2), (int) $clientId, 'client');
@@ -547,17 +611,31 @@ function mk_review_for($taskId) {
  * @return array [created, skipped]
  */
 function mk_snow_event($key, $cm, $area, $staffId) {
+    if (!mk_is_staff()) throw new MkError('Operations access is for Nuahn staff.', 403);
     $key = mk_clean($key, 60); $cm = (float) $cm;
+    $areaClean = mk_clean($area, 80);
     if ($key === '') throw new MkError('Give the event a name or date, for example 2026-11-03 AM.');
     if ($cm < MK_SEASONAL_TRIGGER_CM) throw new MkError('Snowfall is below the ' . MK_SEASONAL_TRIGGER_CM . ' cm trigger. No visits are created.');
     $db = mk_db();
     $ins = $db->prepare('INSERT IGNORE INTO snow_events (event_key, snowfall_cm, area, created_by) VALUES (?,?,?,?)');
-    $ins->execute([$key, $cm, mk_clean($area, 80), (int) $staffId]);
+    $ins->execute([$key, $cm, $areaClean, (int) $staffId]);
     if (!$ins->rowCount()) throw new MkError('That snowfall event was already recorded.', 409);
     $evId = (int) $db->lastInsertId();
     $plans = $db->query("SELECT * FROM tasks WHERE service = 'snow-removal' AND mode = 'seasonal' AND parent_id IS NULL AND status = 'confirmed' AND contractor_id IS NOT NULL")->fetchAll();
+    $areaNeedle = mb_strtolower(trim(explode(',', $areaClean)[0] ?? ''));
     $created = 0; $skipped = 0;
     foreach ($plans as $pl) {
+        // Filter by area when a specific city/area was provided
+        if ($areaNeedle !== '' && $areaNeedle !== 'all' && !str_contains(mb_strtolower((string) ($pl['address'] ?? '')), $areaNeedle)) {
+            $skipped++; continue;
+        }
+        // Skip expired seasonal contracts based on contract duration
+        $det = is_string($pl['details'] ?? null) ? (json_decode($pl['details'], true) ?: []) : [];
+        $durDays = ['2_months' => 62, '3_months' => 93, 'full_winter' => 185][$det['duration'] ?? ''] ?? 185;
+        $startTs = strtotime((string) ($pl['accepted_at'] ?? $pl['created_at'] ?? ''));
+        if ($startTs !== false && (time() - $startTs) > ($durDays * 86400)) {
+            $skipped++; continue;
+        }
         $dup = $db->prepare('SELECT 1 FROM tasks WHERE parent_id = ? AND snow_event_id = ?'); $dup->execute([$pl['id'], $evId]);
         if ($dup->fetchColumn()) { $skipped++; continue; }
         $db->prepare("INSERT INTO tasks (service, mode, category, title, client_id, contractor_id, parent_id, snow_event_id, address, lat, lng, details, notes, target_budget, agreed_amount, tax_amount, status, payment_status, window_label)
@@ -566,10 +644,10 @@ function mk_snow_event($key, $cm, $area, $staffId) {
         $vid = (int) $db->lastInsertId();
         mk_audit('job.visit_created', 'task', $vid, 'plan ' . $pl['id'] . ' event ' . $evId, (int) $staffId);
         try {
-            mk_payment_prepare($vid, $pl['client_id'], $pl['contractor_id'], $pl['agreed_amount'], $pl['tax_amount']);
-            $r = mk_payment_authorize($vid);
+            mk_payment_prepare($vid, $pl['client_id'], $pl['contractor_id'], $pl['agreed_amount'], $pl['tax_amount'], MK_PREMIUM_COMMISSION_PCT);
+            $r = mk_payment_authorize($vid, ['offer_id' => $evId]);
             if ($r['status'] === 'authorized') mk_after_authorized($vid);
-            elseif ($r['status'] === 'requires_action') mk_notify($pl['client_id'], $vid, 'pay', 'Snowfall: confirm today\'s clear', 'Hold the payment for this visit so your contractor can start.', nu_url('public/pay.php') . '?task=' . $vid);
+            elseif ($r['status'] === 'requires_action') mk_notify($pl['client_id'], $vid, 'pay', 'Snowfall: confirm today\'s clear', 'Hold the payment for this visit within 24 hours so your contractor can start.', nu_url('public/pay.php') . '?task=' . $vid);
             else mk_notify($pl['client_id'], $vid, 'pay_failed', 'Payment needed for today\'s visit', 'Your payment could not be held. Update it to confirm the visit.', nu_url('public/track.php') . '?id=' . $vid);
         } catch (Throwable $e) { error_log('visit payment: ' . $e->getMessage()); }
         $created++;
@@ -588,8 +666,8 @@ function mk_cron_run() {
     }
     foreach ($db->query("SELECT id, client_id, title FROM tasks WHERE status = 'searching' AND search_expires_at IS NOT NULL AND search_expires_at <= NOW()")->fetchAll() as $t) {
         try {
+            mk_payment_void($t['id'], 'no provider');
             if (mk_transition($t['id'], ['searching'], 'no_provider', [], 'no technician accepted in time')) {
-                mk_payment_void($t['id'], 'no provider');
                 mk_notify($t['client_id'], $t['id'], 'no_provider', 'No technician available', 'Nobody accepted in time. You were not charged. Try again or contact support.', nu_url('public/track.php') . '?id=' . (int) $t['id']);
                 $out['expired_searches']++;
             }
@@ -597,9 +675,15 @@ function mk_cron_run() {
     }
     $q = $db->exec("UPDATE quotes SET status = 'expired' WHERE status IN ('sent','question') AND kind = 'initial' AND expires_at IS NOT NULL AND expires_at <= NOW()");
     $out['expired_quotes'] = (int) $q;
-    foreach ($db->query("SELECT id FROM tasks WHERE status = 'awaiting_payment' AND created_at < DATE_SUB(NOW(), INTERVAL 2 HOUR)")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+    // Regular checkouts expire after 2h; seasonal snow visits get a 24h window for overnight snowfalls
+    $staleSql = "SELECT id FROM tasks WHERE status = 'awaiting_payment' AND (
+        (parent_id IS NULL AND created_at < DATE_SUB(NOW(), INTERVAL 2 HOUR))
+        OR (parent_id IS NOT NULL AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR))
+    )";
+    foreach ($db->query($staleSql)->fetchAll(PDO::FETCH_COLUMN) as $id) {
         try {
-            if (mk_transition($id, ['awaiting_payment'], 'cancelled', ['cancelled_at' => '@now', 'cancel_reason' => 'Payment step not completed'], 'stale checkout')) { mk_payment_void($id, 'stale checkout'); $out['stale_checkouts']++; }
+            mk_payment_void($id, 'stale checkout');
+            if (mk_transition($id, ['awaiting_payment'], 'cancelled', ['cancelled_at' => '@now', 'cancel_reason' => 'Payment step not completed'], 'stale checkout')) { $out['stale_checkouts']++; }
         } catch (Throwable $e) { $out['errors']++; }
     }
     mk_audit('cron.run', 'system', null, json_encode($out), null, 'system');
@@ -643,7 +727,7 @@ function mk_contractor_earnings($uid) {
     $db = mk_db();
     $s = $db->prepare("SELECT
         COALESCE(SUM(CASE WHEN state = 'authorized' THEN payout_amount END), 0) AS held,
-        COALESCE(SUM(CASE WHEN state IN ('captured','released') AND payout_status = 'pending' THEN payout_amount END), 0) AS pending,
+        COALESCE(SUM(CASE WHEN state IN ('captured','released','partially_refunded') AND payout_status = 'pending' THEN payout_amount END), 0) AS pending,
         COALESCE(SUM(CASE WHEN payout_status = 'paid' THEN payout_amount END), 0) AS paid
         FROM payments WHERE contractor_id = ?");
     $s->execute([(int) $uid]);

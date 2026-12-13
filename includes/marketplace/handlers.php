@@ -174,12 +174,20 @@ function mk_h_profile_save() {
     return [mk_safe_back(mk_page('contractor_setup.php')), 'Profile saved.'];
 }
 function mk_h_doc_upload() {
-    mk_profile_ensure(mk_uid());
-    mk_doc_store(mk_uid(), mk_in('kind'), 'doc', mk_in('expires_on') ?: null);
+    $p = mk_profile_ensure(mk_uid());
+    $kind = mk_in('kind');
+    // Allow licence upload when adding mobile-mechanics, but block general re-uploads while locked in review/approved
+    if (in_array($p['vetting_status'] ?? 'draft', ['pending', 'in_review'], true)) {
+        throw new MkError('Your documents are currently under review and cannot be overwritten right now.', 409);
+    }
+    if (($p['vetting_status'] ?? '') === 'approved' && !in_array($kind, ['licence', 'cert'], true)) {
+        throw new MkError('Your core vetting documents are already approved. Contact Nuahn support to update them.', 409);
+    }
+    mk_doc_store(mk_uid(), $kind, 'doc', mk_in('expires_on') ?: null);
     return [mk_safe_back(mk_page('contractor_setup.php')), 'Document uploaded. It is checked when you submit your application.'];
 }
 function mk_h_profile_submit() { mk_profile_submit(mk_uid()); return [mk_safe_back(mk_page('contractor_setup.php')), 'Application submitted. Nuahn will review your documents.']; }
-function mk_h_online_toggle() { mk_profile_online(mk_uid(), mk_in('online') === '1'); return [mk_page('provider_home.php'), mk_in('online') === '1' ? 'You are online for new jobs.' : 'You are offline. No new job alerts.']; }
+function mk_h_online_toggle() { mk_profile_online(mk_uid(), mk_in('online') === '1'); return [mk_safe_back(mk_page('provider_home.php')), mk_in('online') === '1' ? 'You are online for new jobs.' : 'You are offline. No new job alerts.']; }
 function mk_h_premium_provider_toggle() {
     $en = mk_in('premium_provider') === '1';
     mk_set_premium_provider(mk_uid(), $en);
@@ -192,11 +200,21 @@ function mk_h_message_send() {
     $a = mk_task_access($tid);
     if (!$a || !in_array($a[1], ['client', 'contractor', 'bidder', 'staff'], true)) throw new MkError('That job was not found.', 404);
     [$t, $rel] = $a;
+    $preview = mk_clean(mk_in('body'), 100);
     mk_message_send($tid, mk_uid(), mk_in('body'));
-    $to = $rel === 'client' ? ($t['contractor_id'] ?: null) : $t['client_id'];
-    if ($rel === 'client' && !$to) { // no contractor yet: tell every bidder
-        foreach (mk_db()->query('SELECT contractor_id FROM task_offers WHERE task_id = ' . (int) $tid)->fetchAll(PDO::FETCH_COLUMN) as $cid) mk_notify($cid, $tid, 'message', 'New message', mk_clean(mk_in('body'), 100), mk_job_link($t, 'contractor'));
-    } else { mk_notify($to, $tid, 'message', 'New message', mk_clean(mk_in('body'), 100), mk_job_link($t, $rel === 'client' ? 'contractor' : 'client')); }
+    if ($rel === 'staff') {
+        mk_notify($t['client_id'], $tid, 'message', 'Message from Nuahn Support', $preview, mk_job_link($t, 'client'));
+        if (!empty($t['contractor_id'])) {
+            mk_notify($t['contractor_id'], $tid, 'message', 'Message from Nuahn Support', $preview, mk_job_link($t, 'contractor'));
+        }
+    } elseif ($rel === 'client' && empty($t['contractor_id'])) {
+        foreach (mk_db()->query('SELECT contractor_id FROM task_offers WHERE task_id = ' . (int) $tid)->fetchAll(PDO::FETCH_COLUMN) as $cid) {
+            mk_notify($cid, $tid, 'message', 'New message', $preview, mk_job_link($t, 'contractor'));
+        }
+    } else {
+        $to = $rel === 'client' ? ($t['contractor_id'] ?: null) : $t['client_id'];
+        mk_notify($to, $tid, 'message', 'New message', $preview, mk_job_link($t, $rel === 'client' ? 'contractor' : 'client'));
+    }
     return [mk_safe_back(mk_page('track.php') . '?id=' . $tid), 'Message sent.'];
 }
 function mk_h_notif_read() {
@@ -259,7 +277,9 @@ function mk_h_nudge() {
     return [mk_page('operations.php') . '?view=open', $n . ' nearby contractor' . ($n === 1 ? ' was' : 's were') . ' alerted.'];
 }
 function mk_h_settings_save() {
-    mk_require_staff();
+    if (mk_role() !== 'superadmin') {
+        throw new MkError('Only superadmins may modify payment and integration settings.', 403);
+    }
     require_once __DIR__ . '/../settings.php';
     $group = (string) mk_in('group', 'all');
     $uid = mk_uid();
@@ -283,6 +303,9 @@ function mk_h_settings_save() {
         $val = trim((string) ($_POST[$k] ?? ''));
         if ($isSec && $val === '') continue; // blank secret input preserves existing saved secret
         if ($k === 'payments_mode' && !in_array($val, ['', 'sandbox', 'stripe'], true)) $val = '';
+        if ($k === 'azure_face_endpoint' && $val !== '' && !preg_match('#^https://[a-z0-9-]+\.(cognitiveservices\.azure\.com|api\.cognitive\.microsoft\.com)/?$#i', $val)) {
+            throw new MkError('Azure Face endpoint must be a valid https://*.cognitiveservices.azure.com URL.');
+        }
         nu_setting_set($k, $val, $isSec, $uid);
         $changed[] = $k;
     }

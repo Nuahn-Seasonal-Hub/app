@@ -8,29 +8,59 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $role    = $_SESSION['role'] ?? 'client';
+$uid     = (int) $_SESSION['user_id'];
 $isStaff = in_array($role, ['superadmin', 'manager', 'admin'], true);
 
 $jobs   = [];
 $alerts = [];
 
 try {
-    $stmt = $pdo->query("
-        SELECT
-            j.id, j.title, j.city,
-            COALESCE(j.latitude, j.location_lat) AS lat,
-            COALESCE(j.longitude, j.location_lng) AS lng,
-            j.location_address, j.job_date, j.status,
-            wf.temperature, wf.rain_probability, wf.wind_speed, wf.weather_description
-        FROM jobs j
-        LEFT JOIN weather_forecasts wf
-            ON LOWER(wf.city) = LOWER(j.city)
-           AND wf.forecast_date = DATE(COALESCE(j.job_date, CURDATE()))
-        WHERE COALESCE(j.latitude, j.location_lat) IS NOT NULL
-          AND COALESCE(j.longitude, j.location_lng) IS NOT NULL
-        ORDER BY j.created_at DESC
-        LIMIT 200
-    ");
-    $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if ($isStaff) {
+        $stmt = $pdo->query("
+            SELECT
+                j.id, j.title, j.city,
+                COALESCE(j.latitude, j.location_lat) AS lat,
+                COALESCE(j.longitude, j.location_lng) AS lng,
+                j.location_address, j.job_date, j.status,
+                wf.temperature, wf.rain_probability, wf.wind_speed, wf.weather_description
+            FROM jobs j
+            LEFT JOIN weather_forecasts wf
+                ON LOWER(wf.city) = LOWER(j.city)
+               AND wf.forecast_date = DATE(COALESCE(j.job_date, CURDATE()))
+            WHERE COALESCE(j.latitude, j.location_lat) IS NOT NULL
+              AND COALESCE(j.longitude, j.location_lng) IS NOT NULL
+            ORDER BY j.created_at DESC
+            LIMIT 200
+        ");
+        $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        // Non-staff users only see their own posted jobs or jobs they are approved to work on (no cross-user address/GPS leak)
+        $stmt = $pdo->prepare("
+            SELECT
+                j.id, j.title, j.city,
+                COALESCE(j.latitude, j.location_lat) AS lat,
+                COALESCE(j.longitude, j.location_lng) AS lng,
+                j.location_address, j.job_date, j.status,
+                wf.temperature, wf.rain_probability, wf.wind_speed, wf.weather_description
+            FROM jobs j
+            LEFT JOIN weather_forecasts wf
+                ON LOWER(wf.city) = LOWER(j.city)
+               AND wf.forecast_date = DATE(COALESCE(j.job_date, CURDATE()))
+            WHERE COALESCE(j.latitude, j.location_lat) IS NOT NULL
+              AND COALESCE(j.longitude, j.location_lng) IS NOT NULL
+              AND (
+                  j.client_id = ?
+                  OR EXISTS (
+                      SELECT 1 FROM applications a
+                      WHERE a.job_id = j.id AND a.provider_id = ? AND a.status IN ('approved', 'accepted')
+                  )
+              )
+            ORDER BY j.created_at DESC
+            LIMIT 100
+        ");
+        $stmt->execute([$uid, $uid]);
+        $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 } catch (Throwable $e) {
     $jobs = [];
 }
@@ -68,7 +98,7 @@ foreach ($jobs as $j) {
 
 include_once("../includes/header.php");
 ?>
-<main class="nu-wrap">
+<div class="nu-wrap">
   <?php
     $heroActs = '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/weather_jobs_report.php')) . '">' . nu_lucide('cloud-rain', 14) . ' Weather Report</a>'
               . '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/calendar.php')) . '">' . nu_lucide('calendar', 14) . ' Weather Calendar</a>';
@@ -101,11 +131,12 @@ include_once("../includes/header.php");
   <div class="nu-map-frame">
     <div id="nuWeatherMap" style="height:540px;width:100%"></div>
   </div>
-</main>
+</div>
 
 <script>
 (function () {
-  var markers = <?= json_encode($markers, JSON_UNESCAPED_SLASHES) ?>;
+  var markers = <?= json_encode($markers, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;
+  var csrfToken = <?= json_encode(nu_csrf_token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   var map = L.map('nuWeatherMap').setView([53.5461, -113.4938], 5);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
@@ -117,6 +148,20 @@ include_once("../includes/header.php");
     if (!m.lat || !m.lng) return;
     bounds.push([m.lat, m.lng]);
     var c = colors[m.risk] || '#0f766e';
+    var pop = document.createElement('div');
+    var strong = document.createElement('strong');
+    strong.textContent = m.title || 'Job';
+    pop.appendChild(strong);
+    pop.appendChild(document.createElement('br'));
+    pop.appendChild(document.createTextNode(m.city || ''));
+    pop.appendChild(document.createElement('br'));
+    pop.appendChild(document.createTextNode('Risk: '));
+    var b = document.createElement('b');
+    b.textContent = String(m.risk || 'low').toUpperCase();
+    pop.appendChild(b);
+    pop.appendChild(document.createElement('br'));
+    var stats = 'Precip: ' + Number(m.rain || 0) + '% · Wind: ' + Number(m.wind || 0) + ' km/h' + (m.temp !== null && m.temp !== '' ? ' · Temp: ' + m.temp + '°C' : '');
+    pop.appendChild(document.createTextNode(stats));
     L.circleMarker([m.lat, m.lng], {
       radius: 9,
       fillColor: c,
@@ -124,13 +169,7 @@ include_once("../includes/header.php");
       weight: 2,
       opacity: 1,
       fillOpacity: 0.9
-    }).addTo(map).bindPopup(
-      '<strong>' + (m.title || 'Job') + '</strong><br>' +
-      (m.city || '') + '<br>' +
-      'Risk: <b>' + m.risk.toUpperCase() + '</b><br>' +
-      'Precip: ' + m.rain + '% · Wind: ' + m.wind + ' km/h' +
-      (m.temp !== null ? ' · Temp: ' + m.temp + '°C' : '')
-    );
+    }).addTo(map).bindPopup(pop);
   });
   if (bounds.length) {
     map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
@@ -141,7 +180,9 @@ include_once("../includes/header.php");
     btn.addEventListener('click', function () {
       btn.disabled = true;
       btn.textContent = 'Syncing…';
-      fetch('weather_sync.php', { credentials: 'same-origin' })
+      var fd = new FormData();
+      fd.append('_csrf', csrfToken);
+      fetch('weather_sync.php', { method: 'POST', body: fd, credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (d) { alert(d.message || 'Done'); location.reload(); })
         .catch(function () { alert('Sync failed.'); btn.disabled = false; btn.textContent = 'Sync Forecasts Now'; });

@@ -54,7 +54,7 @@ $wizSteps = [
 ];
 include_once("../includes/header.php");
 ?>
-<main class="screen pt pt--wiz">
+<div class="screen pt pt--wiz">
   <p class="crumbs"><a href="<?= nu_e(nu_url('public/plans.php')) ?>">Plans</a> / Premium Snow Contract</p>
   <div class="screen__head">
     <div>
@@ -265,7 +265,7 @@ include_once("../includes/header.php");
       <p class="msheet__fine"><?= nu_icon('lock-fill') ?> Nothing is charged when you submit. Funds are held only after you accept an offer.</p>
     </div>
   </dialog>
-</main>
+</div>
 <script src="<?= nu_e(nu_asset('public/assets/map-picker.js')) ?>" defer></script>
 <script>
 (function () {

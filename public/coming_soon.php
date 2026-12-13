@@ -254,7 +254,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
   <a class="scroll" href="#launch" aria-label="See what launches first"><svg class="i" aria-hidden="true"><use href="#arrow-right"/></svg></a>
 </header>
 
-<main>
+<div>
   <section class="sec" id="launch" aria-labelledby="l-h">
     <div class="wrap">
       <h2 class="sec__h rv" id="l-h">Launching first</h2>
@@ -322,7 +322,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
       </div>
     </div>
   </section>
-</main>
+</div>
 
 <footer>
   <div class="wrap">

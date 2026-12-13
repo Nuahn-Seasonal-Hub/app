@@ -1,5 +1,5 @@
-import requests, re, sys
-BASE='http://127.0.0.1:8091'
+import os, requests, re, sys
+BASE = os.environ.get('E2E_BASE_URL', 'http://127.0.0.1:8091').rstrip('/')
 class C:
     def __init__(s, email=None, pw='password123', role=None):
         s.s=requests.Session(); s.s.headers['User-Agent']='flows'

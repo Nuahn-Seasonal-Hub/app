@@ -1,19 +1,23 @@
 <?php
 // Launch gate: public domain shows only the Coming Soon page until launch (includes/gate.php).
 require_once __DIR__ . '/../includes/gate.php';
+require_once __DIR__ . '/../config/init.php';
 // public/logout.php
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 // Unset all session variables
 $_SESSION = [];
 
-// Destroy the session cookie if it exists
+// Destroy the session cookie if it exists (preserving SameSite/Secure/HttpOnly flags)
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
-    setcookie(session_name(), '', time() - 42000,
-        $params["path"], $params["domain"],
-        $params["secure"], $params["httponly"]
-    );
+    setcookie(session_name(), '', [
+        'expires'  => time() - 42000,
+        'path'     => $params['path'] ?: '/',
+        'domain'   => $params['domain'] ?: '',
+        'secure'   => (bool) $params['secure'],
+        'httponly' => (bool) $params['httponly'],
+        'samesite' => $params['samesite'] ?? 'Lax',
+    ]);
 }
 
 // Destroy the session
@@ -23,10 +27,6 @@ session_destroy();
 require_once __DIR__ . '/../includes/ui.php';
 nu_mark_returning_visitor(5);
 
-// Regenerate session ID for security
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
-session_regenerate_id(true);
-
 // Redirect to login page
-header("Location: login.php?success=logged_out");
+header("Location: " . nu_url('public/login.php') . "?success=logged_out");
 exit;

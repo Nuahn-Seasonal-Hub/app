@@ -59,7 +59,7 @@ $svHero = nu_fixture('services')['snow-removal'] ?? null;
 $svHeroLocked = false;
 include __DIR__ . '/../includes/service_hero.php';
 ?>
-<main class="screen pt pt--wiz">
+<div class="screen pt pt--wiz">
   <div class="screen__head">
     <div>
       <h2>Post a snow task</h2>
@@ -225,7 +225,7 @@ include __DIR__ . '/../includes/service_hero.php';
       <p class="msheet__fine"><?= nu_icon('lock-fill') ?> Nothing is charged when you post. Funds are held only after you accept an offer.</p>
     </div>
   </dialog>
-</main>
+</div>
 <script src="<?= nu_e(nu_asset('public/assets/map-picker.js')) ?>" defer></script>
 <script>
 (function () {

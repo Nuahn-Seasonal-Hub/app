@@ -10,7 +10,7 @@ requireLogin('client');
 require_once("../includes/marketplace/view.php");
 $taskId = (int) ($_GET['task'] ?? 0);
 $a = mk_task_access($taskId);
-if (!$a || $a[1] !== 'client') { http_response_code(404); include_once("../includes/header.php"); echo '<main class="screen"><div class="sv-card"><h1>Task not found</h1><p><a href="' . nu_e(nu_url('public/bookings.php')) . '">Back to my bookings</a></p></div></main>'; include_once("../includes/footer.php"); exit; }
+if (!$a || $a[1] !== 'client') { http_response_code(404); include_once("../includes/header.php"); echo '<div class="screen"><div class="sv-card"><h1>Task not found</h1><p><a href="' . nu_e(nu_url('public/bookings.php')) . '">Back to my bookings</a></p></div></div>'; include_once("../includes/footer.php"); exit; }
 $task = $a[0];
 if ($task['status'] !== 'open_for_bids') { header('Location: ' . nu_booking_href(['id' => $taskId, 'status' => $task['status']])); exit; }
 $posted = !empty($_GET['posted']);
@@ -139,7 +139,7 @@ nu_workspace_open(nu_workspace_role(), 'bookings', ['content_class' => 'of']);
 <?php if ($cards): ?>
 <script>
 (function () {
-  var D = <?= json_encode($json) ?>, list = document.getElementById('ofList');
+  var D = <?= json_encode($json, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>, list = document.getElementById('ofList');
   function openD(d) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
   document.querySelectorAll('.msheet').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) { d.close ? d.close() : d.removeAttribute('open'); } }); });
   var sort = document.getElementById('ofSort');
@@ -157,11 +157,44 @@ nu_workspace_open(nu_workspace_role(), 'bookings', ['content_class' => 'of']);
   cks.forEach(function (c) { c.addEventListener('change', upd); });
   var labels = { b: { verified: 'Verified', insured: 'Insured', id_checked: 'ID checked', certified: 'Certified' } };
   document.getElementById('cmpGo').addEventListener('click', function () {
-    var ids = Array.prototype.map.call(document.querySelectorAll('[data-cmp]:checked'), function (c) { return D[c.dataset.cmp]; });
-    var rows = [['Price', function (d) { return '<b>$' + d.p + '</b>'; }], ['Arrives', function (d) { return d.eta; }], ['Rating', function (d) { return d.r.toFixed(1) + ' (' + d.rv + ')'; }], ['Jobs done', function (d) { return d.j; }], ['Checks', function (d) { return d.b.map(function (x) { return labels.b[x]; }).join(', '); }]];
-    var h = '<thead><tr><th></th>' + ids.map(function (d) { return '<th>' + d.n + '</th>'; }).join('') + '</tr></thead><tbody>';
-    rows.forEach(function (r) { h += '<tr><th scope="row">' + r[0] + '</th>' + ids.map(function (d) { return '<td>' + r[1](d) + '</td>'; }).join('') + '</tr>'; });
-    document.getElementById('cmpTbl').innerHTML = h + '</tbody>'; openD(document.getElementById('cmpSheet'));
+    var ids = Array.prototype.map.call(document.querySelectorAll('[data-cmp]:checked'), function (c) { return D[c.dataset.cmp]; }).filter(Boolean);
+    var rows = [
+      ['Price', function (d) { var b = document.createElement('b'); b.textContent = '$' + Number(d.p || 0).toFixed(2); return b; }],
+      ['Arrives', function (d) { return String(d.eta || ''); }],
+      ['Rating', function (d) { return Number(d.r || 0).toFixed(1) + ' (' + Number(d.rv || 0) + ')'; }],
+      ['Jobs done', function (d) { return String(d.j || 0); }],
+      ['Checks', function (d) { return (d.b || []).map(function (x) { return labels.b[x] || ''; }).filter(Boolean).join(', '); }]
+    ];
+    var tbl = document.getElementById('cmpTbl');
+    tbl.textContent = '';
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    htr.appendChild(document.createElement('th'));
+    ids.forEach(function (d) {
+      var th = document.createElement('th');
+      th.textContent = String(d.n || '');
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    tbl.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = r[0];
+      tr.appendChild(th);
+      ids.forEach(function (d) {
+        var td = document.createElement('td');
+        var val = r[1](d);
+        if (val instanceof Node) td.appendChild(val);
+        else td.textContent = String(val);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    openD(document.getElementById('cmpSheet'));
   });
 }());
 </script>

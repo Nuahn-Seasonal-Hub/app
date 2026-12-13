@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- database/migrations.sql
 -- Idempotent schema updates, applied on every container start (see docker-entrypoint.sh)
 -- and safe to run by hand on an existing database:
@@ -15,7 +16,7 @@ CREATE TABLE IF NOT EXISTS `notifications_log` (
   PRIMARY KEY (`id`),
   KEY `recipient_group` (`recipient_group`),
   KEY `sent_at` (`sent_at`)
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Per-user activity trail used by the admin dashboard, analytics and staff actions.
 CREATE TABLE IF NOT EXISTS `activity_logs` (
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `created_at` (`created_at`)
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Staff approve/reject writes 'approved' / 'rejected' (and the dashboard counts 'pending'),
 -- which the original enum did not allow; under MariaDB strict mode those updates failed.
@@ -918,14 +919,74 @@ CREATE TABLE IF NOT EXISTS `stripe_webhook_logs` (
   KEY `idx_swl_type` (`event_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Widen media columns and job_photos.storage ENUM for Cloudinary HTTPS URLs
-ALTER TABLE `job_photos`
-  MODIFY COLUMN `storage` enum('upload','asset','cloudinary') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'upload',
-  MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL;
-ALTER TABLE `contractor_documents`
-  MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL;
-ALTER TABLE `users`
-  MODIFY COLUMN `photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  MODIFY COLUMN `selfie_photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL;
-ALTER TABLE `jobs`
-  MODIFY COLUMN `image` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL;
+-- Idempotently widen media columns and job_photos.storage ENUM for Cloudinary HTTPS URLs
+SET @nu_widen_jp := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'job_photos' AND COLUMN_NAME = 'storage' AND COLUMN_TYPE NOT LIKE '%cloudinary%');
+SET @nu_sql := IF(@nu_widen_jp > 0, "ALTER TABLE `job_photos` MODIFY COLUMN `storage` enum('upload','asset','cloudinary') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'upload', MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_widen_cd := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_documents' AND COLUMN_NAME = 'path' AND CHARACTER_MAXIMUM_LENGTH < 512);
+SET @nu_sql := IF(@nu_widen_cd > 0, "ALTER TABLE `contractor_documents` MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_widen_up := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'photo' AND CHARACTER_MAXIMUM_LENGTH < 512);
+SET @nu_sql := IF(@nu_widen_up > 0, "ALTER TABLE `users` MODIFY COLUMN `photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_widen_us := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'selfie_photo' AND CHARACTER_MAXIMUM_LENGTH < 512);
+SET @nu_sql := IF(@nu_widen_us > 0, "ALTER TABLE `users` MODIFY COLUMN `selfie_photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_widen_ji := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME = 'image' AND CHARACTER_MAXIMUM_LENGTH < 512);
+SET @nu_sql := IF(@nu_widen_ji > 0, "ALTER TABLE `jobs` MODIFY COLUMN `image` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_widen_we := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'webhook_events' AND COLUMN_NAME = 'event_id' AND CHARACTER_MAXIMUM_LENGTH < 120);
+SET @nu_sql := IF(@nu_widen_we > 0, "ALTER TABLE `webhook_events` MODIFY COLUMN `event_id` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+-- Idempotently convert legacy MyISAM tables to InnoDB for transactional integrity and crash safety
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users') = 'MyISAM', "ALTER TABLE `users` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs') = 'MyISAM', "ALTER TABLE `jobs` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'applications') = 'MyISAM', "ALTER TABLE `applications` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'audit_logs') = 'MyISAM', "ALTER TABLE `audit_logs` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'saved_jobs') = 'MyISAM', "ALTER TABLE `saved_jobs` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subscriptions') = 'MyISAM', "ALTER TABLE `subscriptions` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'plans') = 'MyISAM', "ALTER TABLE `plans` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notifications_log') = 'MyISAM', "ALTER TABLE `notifications_log` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'activity_logs') = 'MyISAM', "ALTER TABLE `activity_logs` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'activities') = 'MyISAM', "ALTER TABLE `activities` ENGINE=InnoDB", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+-- Missing hot indexes & uniqueness constraints (idempotent)
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'quotes' AND INDEX_NAME = 'idx_quotes_offer') = 0, "ALTER TABLE `quotes` ADD KEY `idx_quotes_offer` (`offer_id`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'quotes' AND INDEX_NAME = 'idx_quotes_exp') = 0, "ALTER TABLE `quotes` ADD KEY `idx_quotes_exp` (`status`, `kind`, `expires_at`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'payments' AND INDEX_NAME = 'idx_payments_payout') = 0, "ALTER TABLE `payments` ADD KEY `idx_payments_payout` (`payout_status`, `state`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND INDEX_NAME = 'idx_tasks_search_exp') = 0, "ALTER TABLE `tasks` ADD KEY `idx_tasks_search_exp` (`status`, `search_expires_at`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND INDEX_NAME = 'idx_tasks_status_created') = 0, "ALTER TABLE `tasks` ADD KEY `idx_tasks_status_created` (`status`, `created_at`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND INDEX_NAME = 'uniq_tasks_parent_snow') = 0, "ALTER TABLE `tasks` ADD UNIQUE KEY `uniq_tasks_parent_snow` (`parent_id`, `snow_event_id`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_subscriptions' AND INDEX_NAME = 'uniq_usub_stripe_id') = 0, "ALTER TABLE `user_subscriptions` ADD UNIQUE KEY `uniq_usub_stripe_id` (`stripe_subscription_id`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subscription_payments' AND INDEX_NAME = 'uniq_subpay_pi') = 0, "ALTER TABLE `subscription_payments` ADD UNIQUE KEY `uniq_subpay_pi` (`stripe_payment_intent`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;

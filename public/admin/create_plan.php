@@ -7,9 +7,10 @@ include "../../includes/header.php";
 nu_band('award', 'Billing', 'Create Subscription Plan', 'Name the plan, set a price and how long it lasts.');
 ?>
 
-<main class="wrap-sm page-body">
+<div class="wrap-sm page-body">
   <div class="card card-pad" data-reveal>
     <form action="../../actions/create_plan.php" method="POST">
+      <?= nu_csrf_field() ?>
       <div class="form-grid">
         <label class="field span-2" for="name"><span class="label">Plan Name</span>
           <input type="text" class="input" id="name" name="name" placeholder="e.g. Seasonal Pro" required></label>
@@ -24,6 +25,6 @@ nu_band('award', 'Billing', 'Create Subscription Plan', 'Name the plan, set a pr
       </div>
     </form>
   </div>
-</main>
+</div>
 
 <?php include "../../includes/footer.php"; ?>

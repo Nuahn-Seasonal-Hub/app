@@ -44,7 +44,7 @@ $savedJobs = $savedStmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 </section>
 
-<main class="wrap page-body">
+<div class="wrap page-body">
     <!-- Applications Section -->
     <div class="section-title" style="margin-top:0"><h2>My Applications</h2><span class="chip chip--blue chip--plain"><?= count($applications) ?></span></div>
     <?php if (empty($applications)): ?>
@@ -67,9 +67,11 @@ $savedJobs = $savedStmt->fetchAll(PDO::FETCH_ASSOC);
         <div class="grid grid-2 grid-jobs">
             <?php foreach ($savedJobs as $n => $job):
                 $foot = '<form method="POST" action="../actions/remove_saved_job.php" class="inline-form">'
+                      . nu_csrf_field()
                       . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
                       . '<button type="submit" class="btn btn-danger-soft btn-sm">' . nu_icon('trash3') . ' Remove</button></form>'
                       . '<form method="POST" action="../actions/accept_job.php" class="inline-form">'
+                      . nu_csrf_field()
                       . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
                       . '<button type="submit" class="btn btn-primary btn-sm">Apply ' . nu_icon('arrow-right') . '</button></form>';
                 $job['created_at'] = $job['saved_at'] ?? ($job['created_at'] ?? null);
@@ -77,6 +79,6 @@ $savedJobs = $savedStmt->fetchAll(PDO::FETCH_ASSOC);
             endforeach; ?>
         </div>
     <?php endif; ?>
-</main>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>

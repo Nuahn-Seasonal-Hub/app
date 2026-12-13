@@ -18,9 +18,10 @@ include "../../includes/header.php";
 nu_band('award', 'Billing', 'Edit Subscription Plan', 'Changes apply to new subscriptions.');
 ?>
 
-<main class="wrap-sm page-body">
+<div class="wrap-sm page-body">
   <div class="card card-pad" data-reveal>
     <form action="../../actions/edit_plan.php" method="POST">
+      <?= nu_csrf_field() ?>
       <input type="hidden" name="id" value="<?= (int) $plan['id'] ?>">
       <div class="form-grid">
         <label class="field span-2" for="name"><span class="label">Plan Name</span>
@@ -36,6 +37,6 @@ nu_band('award', 'Billing', 'Edit Subscription Plan', 'Changes apply to new subs
       </div>
     </form>
   </div>
-</main>
+</div>
 
 <?php include "../../includes/footer.php"; ?>

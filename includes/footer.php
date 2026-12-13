@@ -17,7 +17,7 @@ $nuFootSeasons = $nuSeasons ?? [
 ];
 $nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
 ?>
-</div><!-- /.app-main -->
+</main><!-- /.app-main -->
 
 <?php if ($nuLogged): ?>
 <footer class="site-footer site-footer--minimal site-footer--app">
@@ -98,7 +98,6 @@ $nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
           <li><a href="<?= nu_e(nu_url('public/calendar.php')) ?>">Weather calendar</a></li>
           <li><a href="<?= nu_e(nu_url('public/plans.php')) ?>">Basic &amp; Premium</a></li>
           <li><a href="<?= nu_e(nu_url('public/mechanics.php')) ?>">Roadside help &amp; repairs</a></li>
-          <li><a href="<?= nu_e(nu_url('public/index.php#how')) ?>">How it works</a></li>
           <li><a href="<?= nu_e(nu_url('public/jobs.php')) ?>">Open jobs</a></li>
         </ul>
       </div>
@@ -135,49 +134,20 @@ $nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
 <div id="user-menu" class="sheet" popover>
   <div class="sheet__head">
     <span class="avatar"><?= nu_e(nu_initials($_SESSION['user_name'] ?? 'U')) ?></span>
-    <div><div class="sheet__name"><?= nu_e($_SESSION['user_name'] ?? 'Account') ?></div><div class="sheet__role"><?= nu_e($_SESSION['role'] ?? '') ?></div></div>
+    <div><div class="sheet__name"><?= nu_e($_SESSION['user_name'] ?? 'Account') ?></div><div class="sheet__role"><?= nu_e(ucfirst((string) ($_SESSION['role'] ?? ''))) ?></div></div>
   </div>
   <div class="menu-sep"></div>
-  <a class="menu-item" href="<?= nu_e(nu_home_url()) ?>"><?= nu_icon('house') ?> Home</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/profile.php')) ?>"><?= nu_icon('person') ?> Profile settings</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/inbox.php')) ?>"><?= nu_icon('chat-dots') ?> Inbox</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/notifications.php')) ?>"><?= nu_icon('bell') ?> Notifications</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/schedule.php')) ?>"><?= nu_icon('calendar3') ?> Schedule manager</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>"><?= nu_icon('people') ?> Provider directory</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/weather_map.php')) ?>"><?= nu_icon('cloud-sun') ?> Weather risk map</a>
+  <a class="menu-item" href="<?= nu_e(nu_home_url()) ?>"><?= nu_lucide('home', 16) ?> <span>Workspace home</span></a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/profile.php')) ?>"><?= nu_lucide('user', 16) ?> <span>Profile settings</span></a>
 <?php if (($_SESSION['role'] ?? '') === 'provider'): ?>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/provider_dashboard.php')) ?>"><?= nu_icon('calendar-check') ?> Today’s jobs</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/provider_route.php')) ?>"><?= nu_icon('signpost-split') ?> Today’s route</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/provider_home.php')) ?>"><?= nu_icon('briefcase') ?> Jobs hub</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/saved_jobs.php')) ?>"><?= nu_icon('bookmark') ?> Saved jobs</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/applications.php')) ?>"><?= nu_icon('clipboard-check') ?> My applications</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/my_activity.php')) ?>"><?= nu_icon('collection') ?> My activity</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/discover_Jobs.php')) ?>"><?= nu_icon('map') ?> Jobs map</a>
-<?php elseif (($_SESSION['role'] ?? '') === 'client'): ?>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/bookings.php')) ?>"><?= nu_icon('calendar-check') ?> My bookings</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/care_plans.php')) ?>"><?= nu_icon('arrow-repeat') ?> Care plans &amp; reminders</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/calendar.php')) ?>"><?= nu_icon('calendar-event') ?> Calendar</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/jobs.php#post')) ?>"><?= nu_icon('plus-lg') ?> Post a job</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/my_jobs.php')) ?>"><?= nu_icon('briefcase') ?> My posted jobs</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/client_applications.php')) ?>"><?= nu_icon('people') ?> Applicants</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/jobs.php')) ?>"><?= nu_icon('search') ?> Browse jobs</a>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/contractor_setup.php')) ?>"><?= nu_lucide('shield-check', 16) ?> <span>Contractor profile &amp; vetting</span></a>
 <?php endif; ?>
-<?php if (nu_is_staff()): ?>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/operations.php')) ?>"><?= nu_icon('speedometer2') ?> Operations overview</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/analytics_dashboard.php')) ?>"><?= nu_icon('graph-up') ?> Analytics dashboard</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/job_reports.php')) ?>"><?= nu_icon('file-earmark-bar-graph') ?> Job reports</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/weather_jobs_report.php')) ?>"><?= nu_icon('cloud-rain') ?> Weather jobs report</a>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/service_settings.php')) ?>"><?= nu_icon('sliders') ?> Service settings</a>
-<?php endif; ?>
-  <a class="menu-item" href="<?= nu_e(nu_url('public/status.php')) ?>"><?= nu_icon('list-check') ?> Job states</a>
-  <button type="button" class="menu-item" data-theme-toggle><?= nu_icon('moon-stars') ?> Toggle dark mode</button>
+  <a class="menu-item" href="<?= nu_e(nu_url('public/profile_notifications.php')) ?>"><?= nu_lucide('bell', 16) ?> <span>Alert preferences</span></a>
+  <button type="button" class="menu-item" data-theme-toggle><?= nu_lucide('moon', 16) ?> <span>Toggle dark mode</span></button>
   <div class="menu-sep"></div>
-  <a class="menu-item menu-item--danger" href="<?= nu_e(nu_url('public/logout.php')) ?>" data-no-prefetch><?= nu_icon('box-arrow-right') ?> Sign out</a>
+  <a class="menu-item menu-item--danger" href="<?= nu_e(nu_url('public/logout.php')) ?>" data-no-prefetch><?= nu_icon('box-arrow-right') ?> <span>Sign out</span></a>
 </div>
 <?php endif; ?>
 
-<?php if (!empty($nuPage['bsjs'])): ?>
-<script src="<?= nu_asset('public/assets/vendor/bootstrap/bootstrap.bundle.min.js') ?>"></script>
-<?php endif; ?>
 </body>
 </html>

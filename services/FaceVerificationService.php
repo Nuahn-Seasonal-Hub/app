@@ -5,25 +5,35 @@ declare(strict_types=1);
 // Reads credentials from AZURE_FACE_ENDPOINT / AZURE_FACE_KEY env vars or config/azure_face.php.
 class FaceVerificationService
 {
-    private string $endpoint = '';
-    private string $apiKey   = '';
+    private string $endpoint   = '';
+    private string $apiKey     = '';
+    private string $apiVersion = 'v1.0';
 
     public function __construct()
     {
         $endpoint = (string) (getenv('AZURE_FACE_ENDPOINT') ?: '');
         $key      = (string) (getenv('AZURE_FACE_KEY') ?: '');
+        $version  = (string) (getenv('AZURE_FACE_API_VERSION') ?: '');
 
         $localFile = __DIR__ . '/../config/azure_face.php';
-        if (($endpoint === '' || $key === '') && is_file($localFile)) {
+        if (($endpoint === '' || $key === '' || $version === '') && is_file($localFile)) {
             $cfg = require $localFile;
             if (is_array($cfg)) {
                 $endpoint = $endpoint ?: (string) ($cfg['endpoint'] ?? '');
                 $key      = $key ?: (string) ($cfg['key'] ?? '');
+                $version  = $version ?: (string) ($cfg['api_version'] ?? '');
             }
         }
 
-        $this->endpoint = rtrim($endpoint, '/');
-        $this->apiKey   = trim($key);
+        $cleanEnd = rtrim(trim($endpoint), '/');
+        // Validate strict Azure Cognitive Services host & HTTPS scheme to prevent SSRF
+        if ($cleanEnd !== '' && preg_match('#^https://[a-z0-9-]+\.(cognitiveservices\.azure\.com|api\.cognitive\.microsoft\.com)$#i', $cleanEnd)) {
+            $this->endpoint = $cleanEnd;
+        }
+        $this->apiKey = trim($key);
+        if (preg_match('/^v[0-9]+\.[0-9]+$/', trim($version))) {
+            $this->apiVersion = trim($version);
+        }
     }
 
     public function isConfigured(): bool
@@ -76,6 +86,7 @@ class FaceVerificationService
                 'message'       => $approved ? 'Identity verified.' : 'Manual review required.',
             ];
         } catch (Throwable $e) {
+            error_log('FaceVerificationService::verifyMechanic failed: ' . $e->getMessage());
             return [
                 'success'       => false,
                 'approved'      => false,
@@ -89,28 +100,34 @@ class FaceVerificationService
 
     private function detectFace(string $imagePath): ?string
     {
-        if (!is_file($imagePath)) {
+        $uploadsRoot = realpath(__DIR__ . '/../uploads');
+        $real = realpath($imagePath);
+        if ($uploadsRoot === false || $real === false || strpos($real, $uploadsRoot . DIRECTORY_SEPARATOR) !== 0 || !is_file($real)) {
             return null;
         }
-        $bytes = file_get_contents($imagePath);
+        $bytes = file_get_contents($real);
         if ($bytes === false) {
             return null;
         }
 
-        $ch = curl_init($this->endpoint . '/face/v1.0/detect?returnFaceId=true&recognitionModel=recognition_04');
+        $ch = curl_init($this->endpoint . '/face/' . $this->apiVersion . '/detect?returnFaceId=true&recognitionModel=recognition_04');
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => $bytes,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_HTTPHEADER     => [
                 'Content-Type: application/octet-stream',
                 'Ocp-Apim-Subscription-Key: ' . $this->apiKey,
             ],
         ]);
         $resp = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if (!$resp) {
+        if (!$resp || $code < 200 || $code >= 300) {
+            error_log('FaceVerificationService::detectFace HTTP ' . $code);
             return null;
         }
         $data = json_decode((string) $resp, true);
@@ -119,19 +136,26 @@ class FaceVerificationService
 
     private function verifyFaces(string $faceId1, string $faceId2): array
     {
-        $ch = curl_init($this->endpoint . '/face/v1.0/verify');
+        $ch = curl_init($this->endpoint . '/face/' . $this->apiVersion . '/verify');
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => json_encode(['faceId1' => $faceId1, 'faceId2' => $faceId2]),
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_HTTPHEADER     => [
                 'Content-Type: application/json',
                 'Ocp-Apim-Subscription-Key: ' . $this->apiKey,
             ],
         ]);
         $resp = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        return $resp ? (json_decode((string) $resp, true) ?: []) : [];
+        if (!$resp || $code < 200 || $code >= 300) {
+            error_log('FaceVerificationService::verifyFaces HTTP ' . $code);
+            return [];
+        }
+        return json_decode((string) $resp, true) ?: [];
     }
 }

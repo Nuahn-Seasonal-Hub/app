@@ -84,24 +84,24 @@ document.addEventListener('DOMContentLoaded', function () {
   <?= nu_chart_defaults_js() ?>
   var charts = [];
   function make(id, cfg) { var el = document.getElementById(id); if (el) charts.push(new Chart(el, cfg)); }
-  var groupLabels = <?= json_encode(array_keys($notifGroups)) ?>;
+  var groupLabels = <?= json_encode(array_keys($notifGroups), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
   // Notifications by group (click a slice to drill down)
   make('notifGroupChart', {
     type: 'pie',
-    data: { labels: groupLabels, datasets: [{ data: <?= json_encode(array_map('intval', array_values($notifGroups))) ?>, backgroundColor: PALETTE, borderWidth: 0 }] },
+    data: { labels: groupLabels, datasets: [{ data: <?= json_encode(array_map('intval', array_values($notifGroups)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: PALETTE, borderWidth: 0 }] },
     options: { plugins: { legend: { position: 'bottom' } }, onClick: function (evt, elements) { if (elements.length > 0) drillDown('notifications', groupLabels[elements[0].index]); } }
   });
   // Subscriptions by status
   make('subStatusChart', {
     type: 'doughnut',
-    data: { labels: <?= json_encode(array_keys($subStatus)) ?>, datasets: [{ data: <?= json_encode(array_map('intval', array_values($subStatus))) ?>, backgroundColor: PALETTE, borderWidth: 0 }] },
+    data: { labels: <?= json_encode(array_keys($subStatus), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ data: <?= json_encode(array_map('intval', array_values($subStatus)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: PALETTE, borderWidth: 0 }] },
     options: { cutout: '64%', plugins: { legend: { position: 'bottom' } } }
   });
   // Plan distribution
   make('planDistChart', {
     type: 'bar',
-    data: { labels: <?= json_encode(array_keys($planDist)) ?>, datasets: [{ label: 'Subscribers', data: <?= json_encode(array_map('intval', array_values($planDist))) ?>, backgroundColor: PALETTE[0], borderRadius: 10, maxBarThickness: 32 }] },
+    data: { labels: <?= json_encode(array_keys($planDist), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ label: 'Subscribers', data: <?= json_encode(array_map('intval', array_values($planDist)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: PALETTE[0], borderRadius: 10, maxBarThickness: 32 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
   // Override usage
@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // User activity trend
   make('activityTrendChart', {
     type: 'line',
-    data: { labels: <?= json_encode($actDates) ?>, datasets: [{ label: 'User Actions', data: <?= json_encode($actCounts) ?>, borderColor: PALETTE[0], backgroundColor: 'rgba(15,94,140,.12)', fill: true, tension: .35 }] },
+    data: { labels: <?= json_encode($actDates, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ label: 'User Actions', data: <?= json_encode($actCounts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, borderColor: PALETTE[0], backgroundColor: 'rgba(15,94,140,.12)', fill: true, tension: .35 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   });
   document.addEventListener('nuahn:theme', function () { tone(); charts.forEach(function (c) { c.update('none'); }); });

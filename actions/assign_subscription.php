@@ -1,10 +1,15 @@
 <?php
 require_once "../config/init.php";
-require_once "../includes/flash_helper.php";
+require_once __DIR__ . '/../includes/marketplace/core.php';
 // Staff only: superadmin, manager (and legacy admin).
 requireLogin(STAFF_ROLES);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.", "alert");
+        header("Location: ../public/admin/assign_subscription.php");
+        exit;
+    }
     $user_id = intval($_POST['user_id']);
     $plan_id = intval($_POST['plan_id']);
 
@@ -23,15 +28,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                    VALUES (?, ?, ?, ?, 'active')");
             $stmt->execute([$user_id, $plan['name'], $start_date, $expiry_date]);
 
-            setFlash("success", "Subscription assigned successfully!", "alert");
+            flashSuccess("Subscription assigned successfully!", "alert");
             header("Location: ../public/admin/subscriptions.php");
+            exit;
         } catch (Exception $e) {
-            setFlash("danger", "Failed to assign subscription.", "alert");
+            flashError("Failed to assign subscription.", "alert");
             header("Location: ../public/admin/assign_subscription.php");
+            exit;
         }
     } else {
-        setFlash("danger", "Invalid plan selected.", "alert");
+        flashError("Invalid plan selected.", "alert");
         header("Location: ../public/admin/assign_subscription.php");
+        exit;
     }
 }
-?>
+header("Location: ../public/admin/subscriptions.php");
+exit;

@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Group chart
   charts.push(new Chart(document.getElementById('groupChart'), {
     type: 'doughnut',
-    data: { labels: <?= json_encode(array_keys($groupCounts)) ?>, datasets: [{ data: <?= json_encode(array_map('intval', array_values($groupCounts))) ?>, backgroundColor: PALETTE, borderWidth: 0 }] },
+    data: { labels: <?= json_encode(array_keys($groupCounts), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ data: <?= json_encode(array_map('intval', array_values($groupCounts)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: PALETTE, borderWidth: 0 }] },
     options: { cutout: '64%', plugins: { legend: { position: 'bottom' } } }
   }));
   // Override chart
@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Trend chart
   charts.push(new Chart(document.getElementById('trendChart'), {
     type: 'line',
-    data: { labels: <?= json_encode($dates) ?>, datasets: [{ label: 'Notifications per day', data: <?= json_encode($counts) ?>, borderColor: '#1B5BEA', backgroundColor: 'rgba(27,91,234,.12)', fill: true, tension: .35 }] },
+    data: { labels: <?= json_encode($dates, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, datasets: [{ label: 'Notifications per day', data: <?= json_encode($counts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, borderColor: '#1B5BEA', backgroundColor: 'rgba(27,91,234,.12)', fill: true, tension: .35 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   }));
   document.addEventListener('nuahn:theme', function () { tone(); charts.forEach(function (c) { c.update('none'); }); });

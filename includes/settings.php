@@ -21,7 +21,44 @@ function nu_settings_ensure($pdo) {
     }
 }
 
-/** Load all settings from DB once per request. */
+/** Derive a 32-byte encryption key from NUAHN_APP_KEY when configured. */
+function nu_settings_cipher_key(): ?string {
+    $raw = trim((string) getenv('NUAHN_APP_KEY'));
+    if ($raw === '') return null;
+    return hash('sha256', $raw, true);
+}
+
+/** Encrypt secret values at rest using libsodium (AEAD) when NUAHN_APP_KEY is configured. */
+function nu_setting_encrypt(string $plain): string {
+    $key = nu_settings_cipher_key();
+    if ($key === null || !function_exists('sodium_crypto_secretbox')) {
+        return $plain;
+    }
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $ct = sodium_crypto_secretbox($plain, $nonce, $key);
+    return 'enc:v1:' . base64_encode($nonce . $ct);
+}
+
+/** Decrypt secret values transparently (backwards-compatible with existing plaintext rows). */
+function nu_setting_decrypt(string $stored): string {
+    if (strpos($stored, 'enc:v1:') !== 0) {
+        return $stored;
+    }
+    $key = nu_settings_cipher_key();
+    if ($key === null || !function_exists('sodium_crypto_secretbox_open')) {
+        return '';
+    }
+    $blob = base64_decode(substr($stored, 7), true);
+    if ($blob === false || strlen($blob) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+        return '';
+    }
+    $nonce = substr($blob, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $ct = substr($blob, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    $plain = @sodium_crypto_secretbox_open($ct, $nonce, $key);
+    return is_string($plain) ? $plain : '';
+}
+
+/** Load all settings from DB once per request (transparently decrypting encrypted secrets). */
 function nu_settings_all($refresh = false) {
     static $cache = null;
     if ($cache !== null && !$refresh) return $cache;
@@ -31,7 +68,11 @@ function nu_settings_all($refresh = false) {
     nu_settings_ensure($pdo);
     try {
         $rows = $pdo->query('SELECT setting_key, setting_value FROM app_settings')->fetchAll(PDO::FETCH_KEY_PAIR);
-        if (is_array($rows)) $cache = $rows;
+        if (is_array($rows)) {
+            foreach ($rows as $k => $v) {
+                $cache[$k] = nu_setting_decrypt((string) $v);
+            }
+        }
     } catch (Throwable $e) {
         error_log('nu_settings_all: ' . $e->getMessage());
     }
@@ -45,7 +86,7 @@ function nu_setting_get($key, $default = '') {
     return $v !== '' ? $v : $default;
 }
 
-/** Save or delete a setting in DB. */
+/** Save or delete a setting in DB (encrypting secrets at rest when NUAHN_APP_KEY is set). */
 function nu_setting_set($key, $value, $isSecret = false, $actorId = null) {
     global $pdo;
     if (!isset($pdo) || !($pdo instanceof PDO)) throw new RuntimeException('Database unavailable.');
@@ -56,10 +97,11 @@ function nu_setting_set($key, $value, $isSecret = false, $actorId = null) {
     if ($val === '') {
         $pdo->prepare('DELETE FROM app_settings WHERE setting_key = ?')->execute([$key]);
     } else {
+        $stored = $isSecret ? nu_setting_encrypt($val) : $val;
         $pdo->prepare('INSERT INTO app_settings (setting_key, setting_value, is_secret, updated_by, updated_at)
             VALUES (?, ?, ?, ?, NOW())
             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), is_secret = VALUES(is_secret), updated_by = VALUES(updated_by), updated_at = NOW()')
-            ->execute([$key, $val, $isSecret ? 1 : 0, $actorId ? (int) $actorId : null]);
+            ->execute([$key, $stored, $isSecret ? 1 : 0, $actorId ? (int) $actorId : null]);
     }
     nu_settings_all(true);
 }

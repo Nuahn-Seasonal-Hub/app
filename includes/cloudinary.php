@@ -24,19 +24,25 @@ if (!function_exists('nu_cloudinary_config')) {
             }
         }
 
+        $envCloud = trim((string) (getenv('CLOUDINARY_CLOUD_NAME') ?: '')) ?: $parsedCloud;
+        $envKey   = trim((string) (getenv('CLOUDINARY_API_KEY') ?: '')) ?: $parsedKey;
+        $envSec   = trim((string) (getenv('CLOUDINARY_API_SECRET') ?: '')) ?: $parsedSec;
+        $envFolder = trim((string) (getenv('CLOUDINARY_FOLDER') ?: ''), " \t\n\r\0\x0B/");
+
         $dbCloud  = function_exists('nu_setting_get') ? nu_setting_get('cloudinary_cloud_name') : '';
         $dbKey    = function_exists('nu_setting_get') ? nu_setting_get('cloudinary_api_key') : '';
         $dbSec    = function_exists('nu_setting_get') ? nu_setting_get('cloudinary_api_secret') : '';
         $dbFolder = function_exists('nu_setting_get') ? nu_setting_get('cloudinary_folder') : '';
 
-        $cloudName = $dbCloud !== '' ? $dbCloud : (trim((string) (getenv('CLOUDINARY_CLOUD_NAME') ?: '')) ?: $parsedCloud);
-        $apiKey    = $dbKey   !== '' ? $dbKey   : (trim((string) (getenv('CLOUDINARY_API_KEY') ?: ''))    ?: $parsedKey);
-        $apiSecret = $dbSec   !== '' ? $dbSec   : (trim((string) (getenv('CLOUDINARY_API_SECRET') ?: '')) ?: $parsedSec);
-        $folder    = $dbFolder !== '' ? trim($dbFolder, " \t\n\r\0\x0B/") : (trim((string) (getenv('CLOUDINARY_FOLDER') ?: ''), " \t\n\r\0\x0B/") ?: 'nuahn');
+        // Prefer immutable server environment variables over DB settings for secret credentials
+        $cloudName = $envCloud !== '' ? $envCloud : $dbCloud;
+        $apiKey    = $envKey   !== '' ? $envKey   : $dbKey;
+        $apiSecret = $envSec   !== '' ? $envSec   : $dbSec;
+        $folder    = $envFolder !== '' ? $envFolder : ($dbFolder !== '' ? trim($dbFolder, " \t\n\r\0\x0B/") : 'nuahn');
 
-        $source = ($dbCloud !== '' && $dbKey !== '' && $dbSec !== '')
-            ? 'db'
-            : (($cloudName !== '' && $apiKey !== '' && $apiSecret !== '') ? 'env' : 'none');
+        $source = ($envCloud !== '' && $envKey !== '' && $envSec !== '')
+            ? 'env'
+            : (($cloudName !== '' && $apiKey !== '' && $apiSecret !== '') ? 'db' : 'none');
 
         $cfg = [
             'cloud_name' => $cloudName,
@@ -53,23 +59,12 @@ if (!function_exists('nu_cloudinary_config')) {
         return $c['cloud_name'] !== '' && $c['api_key'] !== '' && $c['api_secret'] !== '';
     }
 
-    /** Ensure DB columns are widened for Cloudinary HTTPS URLs and `storage = 'cloudinary'` (idempotent, runs once). */
+    /**
+     * Schema column widening for Cloudinary is managed exclusively by database/migrations.sql.
+     * Kept as a no-op for backward compatibility so upload requests never execute runtime ALTER TABLE locks.
+     */
     function nu_cloudinary_ensure_schema(): void {
-        static $ensured = false;
-        if ($ensured) return;
-        $ensured = true;
-        global $pdo;
-        if (!isset($pdo) || !($pdo instanceof PDO)) return;
-        $stmts = [
-            "ALTER TABLE `job_photos` MODIFY COLUMN `storage` enum('upload','asset','cloudinary') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'upload', MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL",
-            "ALTER TABLE `contractor_documents` MODIFY COLUMN `path` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL",
-            "ALTER TABLE `users` MODIFY COLUMN `photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-            "ALTER TABLE `users` MODIFY COLUMN `selfie_photo` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-            "ALTER TABLE `jobs` MODIFY COLUMN `image` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-        ];
-        foreach ($stmts as $sql) {
-            try { $pdo->exec($sql); } catch (Throwable $e) {}
-        }
+        return;
     }
 
     /**
@@ -80,7 +75,7 @@ if (!function_exists('nu_cloudinary_config')) {
      * @param string $resourceType  'image', 'raw', or 'auto'.
      * @return array{ok:bool,url:string,public_id:string,bytes:int,width:int,height:int,format:string,error:string}
      */
-    function nu_cloudinary_upload(string $localFilePath, string $subFolder = 'uploads', string $resourceType = 'image'): array {
+    function nu_cloudinary_upload(string $localFilePath, string $subFolder = 'uploads', string $resourceType = 'image', bool $private = false): array {
         if (!nu_cloudinary_enabled()) {
             return ['ok' => false, 'url' => '', 'public_id' => '', 'bytes' => 0, 'width' => 0, 'height' => 0, 'format' => '', 'error' => 'Cloudinary is not configured.'];
         }
@@ -100,6 +95,9 @@ if (!function_exists('nu_cloudinary_config')) {
             'folder'    => $folder,
             'timestamp' => $timestamp,
         ];
+        if ($private) {
+            $signParams['type'] = 'authenticated';
+        }
         ksort($signParams);
         $toSignParts = [];
         foreach ($signParams as $k => $v) {
@@ -117,12 +115,16 @@ if (!function_exists('nu_cloudinary_config')) {
             'folder'    => $folder,
             'signature' => $signature,
         ];
+        if ($private) {
+            $postFields['type'] = 'authenticated';
+        }
 
         $ch = curl_init($endpoint);
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => $postFields,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_TIMEOUT        => 30,
             CURLOPT_CONNECTTIMEOUT => 8,
         ]);
@@ -188,10 +190,24 @@ if (!function_exists('nu_cloudinary_config')) {
         return ['ok' => false, 'message' => 'Cloudinary authentication failed: ' . $err];
     }
 
-    /** Whether a stored DB path is an external HTTPS URL (e.g. Cloudinary CDN). */
+    /** Whether a stored DB path is an external HTTPS URL (e.g. Cloudinary CDN). Rejects cleartext http://. */
     function nu_is_remote_url(?string $path): bool {
         $p = trim((string) $path);
-        return $p !== '' && (strpos($p, 'https://') === 0 || strpos($p, 'http://') === 0);
+        return $p !== '' && strpos($p, 'https://') === 0;
+    }
+
+    /** Sign an authenticated Cloudinary delivery URL (`.../authenticated/...`) for server-side media streaming. */
+    function nu_cloudinary_signed_url(string $url): string {
+        if (!preg_match('#^https://res\.cloudinary\.com/([^/]+)/(image|raw|video)/authenticated/(?:s--[^/]+--/)?(?:v\d+/)?(.+)$#i', $url, $m)) {
+            return $url;
+        }
+        $cfg = nu_cloudinary_config();
+        if ($cfg['api_secret'] === '') {
+            return $url;
+        }
+        $toSign = $m[3];
+        $sig = strtr(substr(base64_encode(sha1($toSign . $cfg['api_secret'], true)), 0, 8), '+/', '-_');
+        return 'https://res.cloudinary.com/' . $m[1] . '/' . $m[2] . '/authenticated/s--' . $sig . '--/' . $toSign;
     }
 
     /**
@@ -209,26 +225,28 @@ if (!function_exists('nu_cloudinary_config')) {
 
     /**
      * Check whether a stored upload (either a Cloudinary URL or a local file under uploads/) exists and is renderable.
-     *
-     * @param string|null $storedPath Value from DB (e.g. `https://res.cloudinary.com/...` or `profile_abc.jpg`).
-     * @param string      $localSub   Subfolder inside `/uploads` for legacy local files (e.g. `''` or `'jobs'`).
      */
     function nu_upload_exists(?string $storedPath, string $localSub = ''): bool {
         $p = trim((string) $storedPath);
-        if ($p === '') {
+        if ($p === '' || strpos($p, '..') !== false) {
             return false;
         }
         if (nu_is_remote_url($p)) {
             return true;
         }
+        $uploadsRoot = realpath(__DIR__ . '/../uploads');
+        if ($uploadsRoot === false) {
+            return false;
+        }
         $sub = trim($localSub, '/');
         $rel = ltrim($p, '/');
         if (strpos($rel, 'uploads/') === 0) {
-            $abs = __DIR__ . '/../' . $rel;
+            $cand = __DIR__ . '/../' . $rel;
         } else {
-            $abs = __DIR__ . '/../uploads/' . ($sub !== '' ? $sub . '/' : '') . basename($rel);
+            $cand = __DIR__ . '/../uploads/' . ($sub !== '' ? $sub . '/' : '') . basename($rel);
         }
-        return is_file($abs);
+        $real = realpath($cand);
+        return $real !== false && strpos($real, $uploadsRoot . DIRECTORY_SEPARATOR) === 0 && is_file($real);
     }
 
     /**

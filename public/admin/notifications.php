@@ -15,6 +15,7 @@ nu_workspace_open('admin', 'broadcasts');
   </header>
   <div class="card card-pad" data-reveal>
     <form action="../../actions/send_notification.php" method="POST">
+      <?= nu_csrf_field() ?>
       <div class="form-grid">
         <label class="field span-2" for="subject"><span class="label">Subject</span>
           <input type="text" class="input" id="subject" name="subject" required></label>

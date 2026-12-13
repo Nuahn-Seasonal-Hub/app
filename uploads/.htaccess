@@ -1,6 +1,9 @@
-# User uploads: no listings and never execute scripts here.
+# User uploads: no directory listings, never execute scripts, and allow only safe raster images.
 Options -Indexes
-<FilesMatch "\.(php|phtml|phar|php[0-9]|pl|py|cgi|sh)$">
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
+<FilesMatch "\.(php|phtml|phar|php[0-9]|pl|py|cgi|sh|html?|xhtml|svg|xml|js|mjs|css|swf|pdf)$">
   Require all denied
 </FilesMatch>
 <IfModule mod_php.c>

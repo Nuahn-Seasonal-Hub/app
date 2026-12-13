@@ -16,8 +16,26 @@ $isStaff = in_array($role, ['superadmin', 'manager', 'admin'], true);
 $selectedJob = null;
 if (!empty($_GET['job_id'])) {
     try {
-        $stmt = $pdo->prepare("SELECT id, title, location_address, city FROM jobs WHERE id = ? LIMIT 1");
-        $stmt->execute([(int) $_GET['job_id']]);
+        if ($isStaff) {
+            $stmt = $pdo->prepare("SELECT id, title, location_address, city FROM jobs WHERE id = ? LIMIT 1");
+            $stmt->execute([(int) $_GET['job_id']]);
+        } else {
+            // Enforce ownership or approved provider assignment to prevent cross-user address IDOR
+            $stmt = $pdo->prepare("
+                SELECT j.id, j.title, j.location_address, j.city
+                FROM jobs j
+                WHERE j.id = ?
+                  AND (
+                      j.client_id = ?
+                      OR EXISTS (
+                          SELECT 1 FROM applications a
+                          WHERE a.job_id = j.id AND a.provider_id = ? AND a.status IN ('approved', 'accepted')
+                      )
+                  )
+                LIMIT 1
+            ");
+            $stmt->execute([(int) $_GET['job_id'], $userId, $userId]);
+        }
         $selectedJob = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     } catch (Throwable $e) {
     }
@@ -38,9 +56,9 @@ try {
 }
 
 $csrf = csrf_token();
+$GLOBALS['nuPreload'] = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" crossorigin="anonymous">';
 include_once("../includes/header.php");
 ?>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
 <?php nu_workspace_open(nu_workspace_role(), 'calendar'); ?>
   <header class="pd-head">
     <div><h1>Schedule Manager</h1><p>Create, drag-to-reschedule, and track appointments with automatic weather-risk checks.</p></div>
@@ -49,13 +67,6 @@ include_once("../includes/header.php");
       <a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/weather_map.php')) ?>"><?= nu_lucide('map', 14) ?> Weather Map</a>
     </div>
   </header>
-
-  <?php if (!empty($_SESSION['flash_success'])): ?>
-    <div class="alert alert-success" style="margin-bottom:16px"><?= nu_e($_SESSION['flash_success']); unset($_SESSION['flash_success']); ?></div>
-  <?php endif; ?>
-  <?php if (!empty($_SESSION['flash_error'])): ?>
-    <div class="alert alert-danger" style="margin-bottom:16px"><?= nu_e($_SESSION['flash_error']); unset($_SESSION['flash_error']); ?></div>
-  <?php endif; ?>
 
   <div class="nu-split-aside">
     <div style="display:flex;flex-direction:column;gap:16px">
@@ -144,9 +155,9 @@ include_once("../includes/header.php");
   </div>
 <?php nu_workspace_close(); ?>
 
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" defer crossorigin="anonymous"></script>
 <script>
-const NU_SCHED_CSRF = <?= json_encode($csrf) ?>;
+const NU_SCHED_CSRF = <?= json_encode($csrf, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
 function saveEventDrag(info) {
   fetch('update_event.php', {

@@ -22,6 +22,7 @@ $spotJob = $mine[0] ?? null;
 ?>
 
 <?php nu_workspace_open('provider', 'home', ['has_spot' => true]); ?>
+    <h1 class="sr-only">Contractor Dashboard</h1>
     <?php if (!$approved): ?>
       <div class="nu-alert-strip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:10px;font-size:13px">

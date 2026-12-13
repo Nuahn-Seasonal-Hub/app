@@ -14,7 +14,7 @@ ob_ensure_users_schema();
 $uid    = mk_uid();
 if (!mk_ready()) {
     include_once("../includes/header.php");
-    echo '<main class="screen"><div class="sv-card"><h1>Verification hub is being set up</h1><p>Please refresh in a moment or ask an administrator to finish installing the marketplace tables.</p><p><a class="btn btn-primary" href="' . nu_e(nu_url('public/provider_home.php')) . '">Back to home</a></p></div></main>';
+    echo '<div class="screen"><div class="sv-card"><h1>Verification hub is being set up</h1><p>Please refresh in a moment or ask an administrator to finish installing the marketplace tables.</p><p><a class="btn btn-primary" href="' . nu_e(nu_url('public/provider_home.php')) . '">Back to home</a></p></div></div>';
     include_once("../includes/footer.php");
     exit;
 }
@@ -75,7 +75,6 @@ $grMessages = [
     'skipped'   => ['chip--plain',   'Skipped', 'Optional — link your Google Business anytime to display verified client reviews.'],
 ];
 
-$betaVerifyLink = $_SESSION['ob_last_verify_link'] ?? '';
 include_once("../includes/header.php");
 ?>
 <?php nu_workspace_open('provider', 'profile'); ?>
@@ -167,7 +166,7 @@ include_once("../includes/header.php");
                 <?= nu_csrf_field() ?>
                 <input type="hidden" name="do" value="verify_email_otp">
                 <input type="hidden" name="back" value="public/contractor_setup.php?tab=contact">
-                <input type="text" class="input input--sm" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" value="<?= nu_e($_SESSION['ob_last_email_otp'] ?? '') ?>" required>
+                <input type="text" class="input input--sm" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" value="" required>
                 <button type="submit" class="btn btn-primary btn-sm">Verify</button>
               </form>
             </div>
@@ -181,13 +180,6 @@ include_once("../includes/header.php");
           <span class="chip <?= $sum['phone_ok'] ? 'chip--success' : 'chip--warning' ?>"><?= $sum['phone_ok'] ? 'Verified' : 'Unverified' ?></span>
         </li>
       </ul>
-
-      <?php if (!$sum['email_ok'] && $betaVerifyLink !== ''): ?>
-        <div class="mk-note" style="margin-top:var(--s4)">
-          <?= nu_icon('envelope') ?>
-          <div><b>Beta email verification shortcut</b><p>If your server doesn't deliver outbound email yet, click here to confirm: <a href="<?= nu_e($betaVerifyLink) ?>">Verify my email now</a></p></div>
-        </div>
-      <?php endif; ?>
 
       <?php if (!$sum['phone_ok']): ?>
         <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mk-form" id="hubPhoneForm" style="margin-top:var(--s4)">

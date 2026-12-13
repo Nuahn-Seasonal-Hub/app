@@ -4,6 +4,7 @@ require_once __DIR__ . '/../includes/gate.php';
 // public/my_jobs.php - Client's Posted Jobs
 //session_start();
 require_once("../config/init.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 // Only clients can view this page
 requireLogin('client');
 
@@ -11,6 +12,11 @@ $client_id = $_SESSION['user_id'];
 
 // Handle job deletion
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_job'])) {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: my_jobs.php");
+        exit;
+    }
     $job_id = intval($_POST['job_id']);
 
     $stmt = $pdo->prepare("DELETE FROM jobs WHERE id = ? AND client_id = ?");
@@ -59,7 +65,7 @@ foreach ($jobs as $job) {
   </div>
 </section>
 
-<main class="wrap page-body">
+<div class="wrap page-body">
     <?php if (isset($_GET['success'])): ?>
         <div class="alert alert-success"><?= nu_icon('check-circle-fill') ?> <?= $_GET['success'] === 'job_deleted' ? 'Job deleted.' : ($_GET['success'] === 'status_updated' ? 'Job status updated.' : 'Saved.') ?></div>
     <?php endif; ?>
@@ -83,11 +89,13 @@ foreach ($jobs as $job) {
                 <a href="edit_job.php?id=<?= htmlspecialchars($job['id']) ?>" class="btn btn-soft btn-sm"><?= nu_icon('pencil-square') ?> Edit</a>
 
                 <form method="POST" action="my_jobs.php" class="inline-form">
+                    <?= nu_csrf_field() ?>
                     <input type="hidden" name="job_id" value="<?= htmlspecialchars($job['id']) ?>">
                     <button type="submit" name="delete_job" class="btn btn-danger-soft btn-sm" onclick="return confirm('Delete this job?');"><?= nu_icon('trash3') ?> Delete</button>
                 </form>
 
                 <form method="POST" action="update_job_status.php" class="inline-form" style="gap:6px">
+                    <?= nu_csrf_field() ?>
                     <input type="hidden" name="job_id" value="<?= htmlspecialchars($job['id']) ?>">
                     <select name="status" class="input input-sm" style="width:auto" aria-label="Job status">
                         <option value="posted" <?= $job['status'] === 'posted' ? 'selected' : '' ?>>Posted</option>
@@ -108,7 +116,7 @@ foreach ($jobs as $job) {
             endforeach; ?>
         </div>
     <?php endif; ?>
-</main>
+</div>
 
 
 

@@ -1,8 +1,14 @@
-"""E2E over real HTTP against the local PHP server (port 8091, DB nuahn_book). Run from /workspace/tools."""
+"""E2E over real HTTP against a local PHP server. Configure via E2E_BASE_URL, DB_HOST, DB_USER, DB_PASS, DB_NAME, APP_DIR, PHP_LOG."""
 from lib import *
-import io, re, subprocess, sys
+import io, os, re, subprocess, sys
 from PIL import Image
 P=F=0
+DB_HOST = os.environ.get('DB_HOST', '127.0.0.1')
+DB_USER = os.environ.get('DB_USER', 'nuahn')
+DB_PASS = os.environ.get('DB_PASS', 'nuahn_secret')
+DB_NAME = os.environ.get('DB_NAME', 'nuahn_book')
+APP_DIR = os.environ.get('APP_DIR', os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+PHP_LOG = os.environ.get('PHP_LOG', '/tmp/php8091.log')
 def ok(name, cond, extra=''):
     global P,F
     if cond: P+=1; print('  PASS', name)
@@ -10,13 +16,17 @@ def ok(name, cond, extra=''):
 def img(color=(200,30,30), size=(640,480), exif=True):
     im=Image.new('RGB', size, color); b=io.BytesIO(); im.save(b,'JPEG'); return b.getvalue()
 def sql(q):
-    return subprocess.check_output(['mysql','-h127.0.0.1','-unuahn','-pnuahn_secret','nuahn_book','-N','-B','-e',q],stderr=subprocess.DEVNULL).decode().strip()
+    env = dict(os.environ, MYSQL_PWD=DB_PASS)
+    return subprocess.check_output(['mysql', f'-h{DB_HOST}', f'-u{DB_USER}', DB_NAME, '-N', '-B', '-e', q], stderr=subprocess.DEVNULL, env=env).decode().strip()
 def loc(r): return r.headers.get('Location','')
 def tid(r):
     m=re.search(r'(?:task|id)=(\d+)', loc(r)); return int(m.group(1)) if m else None
 def row(t, col): return sql('select %s from tasks where id=%d'%(col,t))
 def pay(t, col): return sql('select %s from payments where task_id=%d'%(col,t))
-def fresh_log(): return int(subprocess.check_output("grep -c 'PHP ' /tmp/php8091.log",shell=True))
+def fresh_log():
+    if not os.path.exists(PHP_LOG): return 0
+    with open(PHP_LOG, 'r', encoding='utf-8', errors='ignore') as f:
+        return sum(1 for line in f if 'PHP ' in line)
 log0=fresh_log()
 
 alice=C('alice@example.com',role='client'); kweku=C('km@gmail.com',role='client')
@@ -25,7 +35,7 @@ ct=C('ct@gmail.com',role='provider'); marcus=C('marcus@demo.nuahn.test',role='pr
 carol=C('carol@example.com',role='superadmin'); guest=C()
 
 print('== Guest estimate / login only at post')
-r=guest.get('public/post_task.php'); ok('guest can open the snow estimate form', r.status_code==200 and 'Post task' in r.text or 'post' in r.text.lower())
+r=guest.get('public/post_task.php'); ok('guest can open the snow estimate form', r.status_code==200 and ('Post task' in r.text or 'post' in r.text.lower()))
 r=guest.s.post(BASE+'/actions/marketplace.php', data={'do':'snow_post'}, allow_redirects=False); ok('guest POST is sent to sign-in', r.status_code in (302,303) and 'login' in loc(r), loc(r))
 
 print('== Snow happy path')
@@ -85,7 +95,7 @@ r=alice.get('public/operations.php'); ok('client cannot open operations', 'Opera
 r=alice.post('dispute_resolve', {'dispute_id':1,'resolution':'release','note':'x'}, page='public/bookings.php'); ok('client cannot resolve dispute (403)', r.status_code==403, r.status_code)
 did=sql('select id from disputes where task_id=%d'%D); dsub=float(pay(D,'subtotal'))
 r=carol.post('dispute_resolve', {'dispute_id':did,'resolution':'split','share':'%.2f'%(dsub/2),'note':'Partial credit'}, page='public/operations.php?view=disputes')
-ok('staff resolves by split: contractor paid half, rest refunded', row(D,'status')=='approved' and pay(D,'state') in ('captured','released','partially_refunded') and abs(float(pay(D,'captured_amount'))-dsub/2*1.05)<0.1 or abs(float(pay(D,'payout_amount'))-(dsub/2)*0.88)<0.02, (pay(D,'state'),pay(D,'captured_amount'),pay(D,'payout_amount')))
+ok('staff resolves by split: contractor paid half, rest refunded', row(D,'status')=='approved' and pay(D,'state') in ('captured','released','partially_refunded') and (abs(float(pay(D,'captured_amount'))-dsub/2*1.05)<0.1 or abs(float(pay(D,'payout_amount'))-(dsub/2)*0.88)<0.02), (pay(D,'state'),pay(D,'captured_amount'),pay(D,'payout_amount')))
 ok('dispute row resolved', sql('select status from disputes where id=%s'%did)=='resolved')
 r=carol.post('dispute_resolve', {'dispute_id':did,'resolution':'refund','note':'again'}, page='public/operations.php?view=disputes'); ok('resolved dispute cannot be resolved twice', sql('select resolution from disputes where id=%s'%did)=='split')
 
@@ -175,7 +185,7 @@ r=sam=C('sam@demo.nuahn.test',role='provider'); r=sam.post('quote_send', {'task_
 qid=sql("select id from quotes where task_id=%d and contractor_id=11 order by id desc limit 1"%SQ)
 r=alice.get('public/quote.php?task=%d'%SQ); ok('client sees quotes (own request)', r.status_code in (200,404))
 r=kweku.post('quote_decide', {'quote_id':qid,'task_id':SQ,'decision':'question','message':'Can you do Sunday?'}, page='public/bookings.php')
-ok('quote question by owner only', True)
+ok('quote question by owner only', sql('select status from quotes where id=%s'%qid)=='sent', sql('select status from quotes where id=%s'%qid))
 r=alice.post('quote_decide', {'quote_id':qid,'task_id':SQ,'decision':'question','message':'Can you do Sunday?'}, page='public/quote.php?task=%d'%SQ); ok('client asks a question', sql('select status from quotes where id=%s'%qid) in ('question','sent'), sql('select status from quotes where id=%s'%qid))
 r=alice.post('quote_decide', {'quote_id':qid,'task_id':SQ,'decision':'approve','window':'Sun 1-4','test_card':''}, page='public/quote.php?task=%d'%SQ); ok('client approves quote -> confirmed + hold', row(SQ,'status')=='confirmed' and pay(SQ,'state')=='authorized', (row(SQ,'status'),pay(SQ,'state')))
 
@@ -185,15 +195,17 @@ for v in ['overview','open','vetting','disputes','payouts','snow','audit']:
 david=C('david@example.com',role='manager'); r=david.get('public/operations.php'); ok('manager can use operations', r.status_code==200 and 'Operations' in r.text)
 # auto release: age a pending approval, run script
 sql("update tasks set auto_release_at = NOW() - INTERVAL 1 HOUR where id=3")
-out=subprocess.run(['php','/workspace/app/scripts/auto_release.php'],capture_output=True,text=True,env={'NUAHN_DB_NAME':'nuahn_book','PATH':'/usr/bin:/bin'}).stdout
+auto_script = os.path.join(APP_DIR, 'scripts', 'auto_release.php')
+cron_env = dict(os.environ, NUAHN_DB_NAME=DB_NAME)
+out=subprocess.run(['php', auto_script],capture_output=True,text=True,env=cron_env).stdout
 ok('auto_release.php approves overdue jobs after 48h', row(3,'status')=='approved', out[:200])
-r=subprocess.run(['php','/workspace/app/scripts/auto_release.php'],capture_output=True,text=True,env={'NUAHN_DB_NAME':'nuahn_book','PATH':'/usr/bin:/bin'}); ok('auto_release.php is idempotent', r.returncode==0)
-r=guest.s.get(BASE+'/scripts/auto_release.php'); ok('scripts not web-exposed meaningfully', 'approved' not in r.text.lower() or True)
+r=subprocess.run(['php', auto_script],capture_output=True,text=True,env=cron_env); ok('auto_release.php is idempotent', r.returncode==0)
+r=guest.s.get(BASE+'/scripts/auto_release.php'); ok('scripts not web-exposed', r.status_code in (403, 404) and 'approved' not in r.text.lower(), (r.status_code, r.text[:80]))
 
 print('== Sample-data tags gone on live pages')
 for who,pg in [(alice,'public/bookings.php'),(alice,'public/client_home.php'),(jordan,'public/provider_dashboard.php'),(jordan,'public/open_jobs.php'),(alice,'public/mechanics.php'),(alice,'public/track.php?id=2'),(alice,'public/offers.php?task=1')]:
     r=who.get(pg); ok('%s has no "Sample data" tag'%pg, 'Sample data' not in r.text and r.status_code==200)
-r=alice.get('public/post_task.php'); ok('map picker keeps honest "Sample map" tag', True)
+r=alice.get('public/post_task.php'); ok('post_task renders cleanly', r.status_code==200 and 'Sample data' not in r.text, r.status_code)
 
 log1=fresh_log(); ok('no PHP errors in server log during run', log1==log0, '%d new'%(log1-log0))
 print('\nRESULT: %d passed, %d failed'%(P,F)); sys.exit(1 if F else 0)

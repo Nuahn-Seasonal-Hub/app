@@ -79,8 +79,11 @@ function mk_test_note() {
     return mk_pay_label_html();
 }
 
-/** Commission shown to a contractor for a pre-tax price. */
-function mk_you_get($price) { return round((float) $price * (100 - MK_COMMISSION_PCT) / 100, 2); }
+/** Commission shown to a contractor for a pre-tax price (supports standard 12% and Premium 15%). */
+function mk_you_get($price, $pct = null) {
+    $rate = $pct !== null ? (float) $pct : (float) MK_COMMISSION_PCT;
+    return mk_split((float) $price, $rate)['payout'];
+}
 
 /** One open-job card for the contractor board. $j = a row from mk_board(). Real forms; no fake accept. */
 function nu_open_job_card($j) {
@@ -112,7 +115,7 @@ function nu_open_job_card($j) {
         $o .= mk_form('roadside_accept', ['task_id' => $id], 'class="oj__acts"', $back) . '<label class="sr-only" for="eta-' . $id . '">Arrival time</label><select class="input input--sm" id="eta-' . $id . '" name="eta"><option value="15">ETA 15 min</option><option value="25" selected>ETA 25 min</option><option value="40">ETA 40 min</option><option value="60">ETA 60 min</option></select>'
             . '<button class="btn btn-primary btn-sm" type="submit">' . nu_icon('check2') . ' Accept and go</button><button class="btn btn-ghost btn-sm" type="button" data-oj-skip>Not for me</button></form>';
     } else {
-        $o .= '<div class="oj__bud"><span><small>Client target</small><b>$' . number_format($price, 2) . '</b></span><span class="oj__pay">You receive about <b data-oj-pay>$' . number_format(mk_you_get($price), 2) . '</b> before tax, after ' . (int) MK_COMMISSION_PCT . '% commission</span></div>';
+        $o .= '<div class="oj__bud"><span><small>Client target</small><b>$' . number_format($price, 2) . '</b></span><span class="oj__pay">You receive about <b data-oj-pay>$' . number_format(mk_you_get($price, $pct), 2) . '</b> before tax, after ' . $pct . '% commission</span></div>';
         if ($mine === 'sent') {
             $o .= mk_form('offer_withdraw', ['task_id' => $id], 'class="oj__acts"', $back) . '<span class="chip chip--success">' . nu_icon('check-circle-fill') . 'Offer sent</span><button class="btn btn-ghost btn-sm" type="submit">Withdraw offer</button></form>';
         } else {
@@ -120,10 +123,10 @@ function nu_open_job_card($j) {
                 . '<button class="btn btn-primary btn-sm" type="submit">' . nu_icon('check2') . ' Accept at $' . (int) $price . '</button></form>'
                 . '<button class="btn btn-outline btn-sm" type="button" data-oj-counter aria-expanded="false">' . nu_icon('arrow-left-right') . ' Counter-bid</button><button class="btn btn-ghost btn-sm" type="button" data-oj-skip>Not for me</button></div>';
             $o .= mk_form('offer_send', ['task_id' => $id, 'kind' => 'counter'], 'class="oj__cb" data-oj-form hidden', $back)
-                . '<div class="oj__cbrow"><label class="label" for="cb-' . $id . '">Your price</label><div class="oj__step"><button type="button" data-oj-step="-5" aria-label="Lower by $5">−</button><span><i>$</i><input class="input" id="cb-' . $id . '" name="amount" type="number" inputmode="numeric" min="10" max="999" data-oj-price value="' . ((int) $price + 10) . '" required></span><button type="button" data-oj-step="5" aria-label="Raise by $5">+</button></div></div>'
+                . '<div class="oj__cbrow"><label class="label" for="cb-' . $id . '">Your price</label><div class="oj__step"><button type="button" data-oj-step="-5" aria-label="Lower by $5">−</button><span><i>$</i><input class="input" id="cb-' . $id . '" name="amount" type="number" inputmode="numeric" min="10" max="' . (int) MK_MAX_PRICE . '" data-oj-price value="' . ((int) $price + 10) . '" required></span><button type="button" data-oj-step="5" aria-label="Raise by $5">+</button></div></div>'
                 . '<div class="oj__cbrow"><label class="label" for="cn-' . $id . '">Arrival</label><select class="input" id="cn-' . $id . '" name="eta"><option value="60">Within 1 hour</option><option value="120">Within 2 hours</option><option value="720">Tomorrow morning</option></select></div>'
                 . '<div class="oj__cbrow"><label class="label" for="cm-' . $id . '">Note to the client</label><input class="input" id="cm-' . $id . '" name="message" maxlength="120" placeholder="e.g. Ice melt included, equipment on site"></div>'
-                . '<p class="oj__pay">You receive about <b data-oj-cpay>$0.00</b> after ' . (int) MK_COMMISSION_PCT . '% commission · <span data-oj-vs></span></p>'
+                . '<p class="oj__pay">You receive about <b data-oj-cpay>$0.00</b> after ' . $pct . '% commission · <span data-oj-vs></span></p>'
                 . '<div class="oj__acts"><button class="btn btn-primary btn-sm" type="submit">Send offer</button><button class="btn btn-ghost btn-sm" type="button" data-oj-cancel>Cancel</button></div></form>';
         }
     }
@@ -132,7 +135,11 @@ function nu_open_job_card($j) {
 
 /** Sandbox-only "test card" chooser for the accept / approve / pay steps. Empty with live Stripe keys (card entry is Stripe's hosted field then). */
 function mk_test_card_field() {
-    if (mk_pay_mode() !== 'sandbox') return '';
+    try {
+        if (mk_pay_mode() !== 'sandbox') return '';
+    } catch (Throwable $e) {
+        return '';
+    }
     return '<label class="fld mk-testcard"><span class="label">' . nu_icon('credit-card') . ' Test card <span class="chip chip--warning">Test payments</span></span>'
          . '<select class="input" name="test_card"><option value="">Test card ending 4242 (approved)</option><option value="declined">Test card ending 0002 (declined)</option></select>'
          . '<small>Test payments only. No real money moves and no card number is collected.</small></label>';

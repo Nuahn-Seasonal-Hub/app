@@ -11,7 +11,6 @@ $backHref = $isStaffPortal
     : (nu_url('public/login.php') . ($next !== '' ? '?next=' . rawurlencode($next) : ''));
 
 $sentDone = false;
-$previewUrl = null;
 $errorMsg = '';
 $submittedEmail = '';
 
@@ -26,9 +25,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             if (!ob_rate_limit_check('pwreset_ip_1h:' . ob_client_ip(), 5, 3600)) {
                 throw new MkError('Too many password reset requests from this network. Please try again later.');
             }
-            $res = ob_password_reset_request($submittedEmail, $isStaffPortal);
+            ob_password_reset_request($submittedEmail, $isStaffPortal);
             $sentDone = true;
-            $previewUrl = $res['preview_url'] ?? null;
         } catch (MkError $e) {
             $errorMsg = $e->getMessage();
         } catch (Throwable $e) {
@@ -66,15 +64,6 @@ include_once __DIR__ . '/../includes/header.php';
           <?= nu_icon('check-circle-fill') ?>
           <span>If an account exists for <b><?= nu_e($submittedEmail) ?></b>, we’ve sent a password reset link that stays active for 30 minutes.</span>
         </div>
-
-        <?php if ($previewUrl): ?>
-          <div class="sv-card" style="margin-bottom:var(--s4);background:var(--blue-50);border-color:var(--blue-200)">
-            <p style="margin:0 0 10px;font-size:.86rem;color:var(--ink-2)">
-              <b>Preview mode (email delivery not yet connected in Admin Settings):</b> Use the button below to test resetting your password directly.
-            </p>
-            <a class="btn btn-primary btn-block" href="<?= nu_e($previewUrl) ?>">Choose new password <?= nu_icon('arrow-right') ?></a>
-          </div>
-        <?php endif; ?>
 
         <a class="btn btn-outline btn-lg btn-block" href="<?= nu_e($backHref) ?>"><?= nu_icon('chevron-left') ?> Back to sign in</a>
       <?php else: ?>

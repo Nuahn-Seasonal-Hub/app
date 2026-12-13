@@ -4,6 +4,7 @@ require_once "../config/init.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     require_once __DIR__ . '/../includes/marketplace/core.php';
+    require_once __DIR__ . '/../includes/onboarding.php';
     $isAdminPortal = (($_POST['portal'] ?? '') === 'admin');
     $errBase = $isAdminPortal ? nu_url('admin/') : '../public/login.php';
 
@@ -18,9 +19,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         header("Location: " . $errBase . "?error=invalid");
         exit;
     }
-    $email    = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
+    $email    = strtolower(trim((string) filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL)));
     $password = (string) ($_POST['password'] ?? '');
     $role     = $_POST['role'] ?? null;
+
+    // Brute-force protection: sliding-window rate limit per IP and per account email
+    $ip = ob_client_ip();
+    $emailKey = 'login_fail_em:' . hash('sha256', $email);
+    $ipKey = 'login_fail_ip:' . $ip;
+    if (!ob_rate_limit_check($ipKey, 20, 900, false) || ($email !== '' && !ob_rate_limit_check($emailKey, 10, 900, false))) {
+        flashError('Too many sign-in attempts. Please wait 15 minutes and try again.');
+        header("Location: " . $errBase . "?error=invalid");
+        exit;
+    }
 
     if ($role === 'admin') {
         // users.role stores Admin sign-ups as 'manager' (ENUM has superadmin, manager, client, provider)
@@ -64,6 +75,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         redirectByRole($user['role']);
     } else {
+        ob_rate_limit_check($ipKey, 20, 900, true);
+        if ($email !== '') {
+            ob_rate_limit_check($emailKey, 10, 900, true);
+        }
         flashError($isAdminPortal ? "Invalid staff credentials or role." : "Invalid email or password.");
         header("Location: " . $errBase . "?error=invalid");
         exit;

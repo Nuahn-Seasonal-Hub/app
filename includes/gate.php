@@ -61,10 +61,10 @@ if (PHP_SAPI === 'cli') { return; }
         $to = preg_replace('#/{2,}#', '/', $to);
         if ($q) { $to .= '?' . http_build_query($q); }
         if (!$https) {
-            // The cookie is Secure: only hand it out over HTTPS, so send the visitor to the HTTPS URL first.
-            header('Location: https://' . $host . $to . (strpos($to, '?') === false ? '?' : '&') . 'preview=' . rawurlencode($key), true, 302);
+            // The cookie is Secure: require HTTPS directly without re-emitting the preview secret in a redirect URL.
             header('Cache-Control: no-store');
-            exit;
+            http_response_code(400);
+            exit('Open the preview link over HTTPS.');
         }
         setcookie($cookie, $token, ['expires' => time() + 30 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
         header('Cache-Control: no-store');
@@ -81,10 +81,14 @@ if (PHP_SAPI === 'cli') { return; }
         return;
     }
 
-    // 3) The splash page itself (and its notify form post) is always allowed.
+    // 3) The splash page, Stripe webhook, and health check are always allowed through the launch gate.
     $script = isset($_SERVER['SCRIPT_FILENAME']) ? realpath((string) $_SERVER['SCRIPT_FILENAME']) : false;
-    $splash = realpath(__DIR__ . '/../public/coming_soon.php');
-    if ($script !== false && $splash !== false && $script === $splash) { return; }
+    $exempt = array_filter([
+        realpath(__DIR__ . '/../public/coming_soon.php'),
+        realpath(__DIR__ . '/../public/stripe_webhook.php'),
+        realpath(__DIR__ . '/../public/health.php'),
+    ]);
+    if ($script !== false && in_array($script, $exempt, true)) { return; }
 
     // 4) Home URL: show the splash right here (HTTP 200).
     if (in_array($path, ['/', '/index.php', '/public', '/public/', '/public/index.php'], true) && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {

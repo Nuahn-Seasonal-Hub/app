@@ -1,14 +1,19 @@
 <?php
 require_once "../config/init.php";
 require_once "../includes/notify.php";
-require_once "../includes/flash_helper.php";
+require_once __DIR__ . '/../includes/marketplace/core.php';
 // Staff only: superadmin, manager (and legacy admin).
 requireLogin(STAFF_ROLES);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $subject = htmlspecialchars($_POST['subject']);
-    $message = htmlspecialchars($_POST['message']);
-    $group   = $_POST['recipient_group'];
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.", "alert");
+        header("Location: ../public/admin/notifications.php");
+        exit;
+    }
+    $subject = trim((string) ($_POST['subject'] ?? ''));
+    $message = trim((string) ($_POST['message'] ?? ''));
+    $group   = (string) ($_POST['recipient_group'] ?? 'all');
     $override = isset($_POST['override']) ? true : false;
 
     // Build query based on recipient group
@@ -59,7 +64,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $nlog = $pdo->prepare("INSERT INTO notifications_log (subject, message, recipient_group, override, sent_by) VALUES (?, ?, ?, ?, ?)");
     $nlog->execute([$subject, $message, $group, $override ? 1 : 0, $_SESSION['user_id']]);
 
-    setFlash("success", "Notification sent successfully!", "alert");
+    flashSuccess("Notification sent successfully!", "alert");
     header("Location: ../public/admin/notifications.php");
+    exit;
 }
 ?>

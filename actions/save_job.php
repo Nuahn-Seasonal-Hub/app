@@ -1,11 +1,17 @@
 <?php
 // actions/save_job.php
 require_once("../config/init.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 requireLogin('provider');
 
 $provider_id = $_SESSION['user_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'])) {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: ../public/jobs.php");
+        exit;
+    }
     $job_id = (int)$_POST['job_id'];
 
     // Insert or ignore if already saved

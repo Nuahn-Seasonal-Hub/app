@@ -98,7 +98,7 @@ $initials = strtoupper(mb_substr(trim((string) $provider['display_name']), 0, 2)
 $csrf     = csrf_token();
 include_once("../includes/header.php");
 ?>
-<main class="nu-wrap">
+<div class="nu-wrap">
   <?php
     $heroActs = '<a class="btn btn-soft btn-sm" href="provider_directory.php">' . nu_lucide('chevron-left', 14) . ' Directory</a>';
     if (isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] !== $providerId) {
@@ -207,5 +207,5 @@ include_once("../includes/header.php");
       </div>
     </div>
   </div>
-</main>
+</div>
 <?php include_once("../includes/footer.php"); ?>

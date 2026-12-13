@@ -11,17 +11,25 @@ requireLogin(['manager', 'superadmin', 'admin']);
 require_once("../includes/marketplace/view.php");
 if (!mk_ready()) {
     include_once("../includes/header.php");
-    echo '<main class="screen"><div class="sv-card"><h1>Marketplace tables are not installed</h1><p>Click below to apply <code>database/migrations.sql</code> safely to this database.</p>'
+    echo '<div class="screen"><div class="sv-card"><h1>Marketplace tables are not installed</h1><p>Click below to apply <code>database/migrations.sql</code> safely to this database.</p>'
        . '<form action="' . nu_e(nu_url('actions/onboarding.php')) . '" method="POST">' . nu_csrf_field()
-       . '<input type="hidden" name="do" value="run_migrations"><button class="btn btn-primary" type="submit">Apply database migrations now</button></form></div></main>';
+       . '<input type="hidden" name="do" value="run_migrations"><button class="btn btn-primary" type="submit">Apply database migrations now</button></form></div></div>';
     include_once("../includes/footer.php");
     exit;
 }
 
+$isSuperadmin = (($_SESSION['role'] ?? '') === 'superadmin');
 $view = (string) ($_GET['view'] ?? 'overview');
-if (!in_array($view, ['overview', 'open', 'vetting', 'disputes', 'payouts', 'snow', 'settings', 'audit'], true)) $view = 'overview';
+$allowedViews = ['overview', 'open', 'vetting', 'disputes', 'payouts', 'snow', 'audit'];
+if ($isSuperadmin) {
+    $allowedViews[] = 'settings';
+}
+if (!in_array($view, $allowedViews, true)) $view = 'overview';
 $nav = nu_ops_nav();
-$titles = ['overview' => 'Operations overview', 'open' => 'Open jobs', 'vetting' => 'Vetting queue', 'disputes' => 'Disputes', 'payouts' => 'Payouts', 'snow' => 'Snow events', 'settings' => 'Integrations & Settings', 'audit' => 'Audit log'];
+$titles = ['overview' => 'Operations overview', 'open' => 'Open jobs', 'vetting' => 'Vetting queue', 'disputes' => 'Disputes', 'payouts' => 'Payouts', 'snow' => 'Snow events', 'audit' => 'Audit log'];
+if ($isSuperadmin) {
+    $titles = ['overview' => 'Operations overview', 'open' => 'Open jobs', 'vetting' => 'Vetting queue', 'disputes' => 'Disputes', 'payouts' => 'Payouts', 'snow' => 'Snow events', 'settings' => 'Integrations & Settings', 'audit' => 'Audit log'];
+}
 $cnt = mk_ops_counts();
 $chk = ['chk_identity' => 'Identity', 'chk_insurance' => 'Insurance', 'chk_licence' => 'Licence', 'chk_cert' => 'Mechanic certification'];
 $chkOpt = ['missing' => 'Missing', 'review' => 'Needs review', 'ok' => 'Verified', 'rejected' => 'Rejected', 'na' => 'Not required'];
@@ -108,7 +116,7 @@ include_once("../includes/header.php");
         <thead><tr><th>Task</th><th>Service</th><th>Area</th><th>Budget</th><th>Offers</th><th>Posted</th><th>Action</th></tr></thead>
         <tbody>
 <?php foreach ($openJobs as $j): ?>
-          <tr><td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $j['id'] ?>"><b><?= nu_e(mk_ref($j)) ?></b></a><small class="op-sm"><?= nu_e($j['title']) ?> · <?= nu_e($j['client_name']) ?></small></td><td><?= nu_e($svcName[$j['service']] ?? $j['service']) ?></td><td><?= nu_e(mk_area($j['address'])) ?></td><td><?= $j['target_budget'] ? '$' . (int) $j['target_budget'] : 'Quote' ?><?= (int) $j['boost'] ? ' <span class="chip chip--blue">+' . (int) $j['boost'] . '% boost</span>' : '' ?></td><td><?= (int) $j['offers'] ?> · <?= nu_booking_chip($j['status'], false) ?></td><td><?= nu_e(mk_ago($j['age_min'] * 60)) ?></td>
+          <tr><td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $j['id'] ?>"><b><?= nu_e(mk_ref($j)) ?></b></a><small class="op-sm"><?= nu_e($j['title']) ?> · <?= nu_e($j['client_name']) ?></small></td><td><?= nu_e($svcName[$j['service']] ?? $j['service']) ?></td><td><?= nu_e(mk_area($j['address'])) ?></td><td><?= $j['target_budget'] ? '$' . (int) $j['target_budget'] : 'Quote' ?><?= (int) $j['boost'] ? ' <span class="chip chip--blue">+$' . (int) $j['boost'] . ' boost</span>' : '' ?></td><td><?= (int) $j['offers'] ?> · <?= nu_booking_chip($j['status'], false) ?></td><td><?= nu_e(mk_ago($j['age_min'] * 60)) ?></td>
             <td><?= mk_form('nudge', ['task_id' => $j['id']], 'class="mk-inline"', 'operations.php?view=open') ?><button class="btn btn-outline btn-sm" type="submit">Nudge</button></form></td></tr>
 <?php endforeach; ?>
         </tbody>
@@ -271,11 +279,18 @@ include_once("../includes/header.php");
 <?php endif; ?>
     </section>
 
-<?php elseif ($view === 'settings'):
+<?php elseif ($view === 'settings' && $isSuperadmin):
     require_once("../includes/settings.php");
     require_once("../includes/onboarding.php");
     $payCfg = mk_pay_config(true);
-    $payMode = mk_pay_mode();
+    try {
+        $payMode = mk_pay_mode();
+    } catch (Throwable $e) {
+        $payMode = 'misconfigured';
+    }
+    $isStripeLive = ($payMode === 'stripe' && strpos((string) ($payCfg['secret'] ?? ''), 'sk_live_') === 0);
+    $payLabel = $payMode === 'stripe' ? ($isStripeLive ? 'Stripe Live' : 'Stripe Test') : ($payMode === 'misconfigured' ? 'Stripe Error' : 'Sandbox');
+    $payTone  = $payMode === 'stripe' ? ($isStripeLive ? 'success' : 'blue') : ($payMode === 'misconfigured' ? 'danger' : 'warning');
     $smsLive = ob_sms_live();
     $resendKey = ob_cfg('resend_api_key');
     $mailFrom = ob_cfg('mail_from', 'no-reply@nuahnseasonalhub.com');
@@ -284,16 +299,20 @@ include_once("../includes/header.php");
     $twFrom = ob_cfg('twilio_from');
     $gpKey = ob_cfg('google_places_key');
     $jawgTok = (nu_map_config()['jawg_token'] ?? '');
-    $azEnd = nu_setting_get('azure_face_endpoint') ?: (getenv('AZURE_FACE_ENDPOINT') ?: '');
-    $azKey = nu_setting_get('azure_face_key') ?: (getenv('AZURE_FACE_KEY') ?: '');
-    $webhookUrl = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'nuahnseasonalhub.com') . nu_url('public/stripe_webhook.php');
+    $azEnd = getenv('AZURE_FACE_ENDPOINT') ?: nu_setting_get('azure_face_endpoint');
+    $azKey = getenv('AZURE_FACE_KEY') ?: nu_setting_get('azure_face_key');
+    $webhookUrl = nu_app_url('public/stripe_webhook.php');
+    $cronLast = nu_setting_get('cron_last_run_at');
+    $cronTs = $cronLast !== '' ? strtotime($cronLast) : false;
+    $cronHealthy = ($cronTs !== false && (time() - $cronTs) <= 900);
+    $cronLabel = $cronTs ? ($cronHealthy ? 'Healthy' : 'Stale (' . mk_ago(time() - $cronTs) . ')') : 'Not recorded';
 ?>
     <!-- Live Status Overview -->
     <div class="op-kpis">
-      <div class="op-kpi op-kpi--<?= $payMode === 'stripe' ? 'success' : 'warning' ?>"><span class="op-kpi__ic"><?= nu_icon('credit-card') ?></span><span><b><?= $payMode === 'stripe' ? 'Stripe Live' : 'Sandbox' ?></b>Payments</span></div>
-      <div class="op-kpi op-kpi--<?= $smsLive ? 'success' : 'warning' ?>"><span class="op-kpi__ic"><?= nu_icon('phone') ?></span><span><b><?= $smsLive ? 'Twilio Live' : 'Sandbox' ?></b>SMS OTP</span></div>
+      <div class="op-kpi op-kpi--<?= $payTone ?>"><span class="op-kpi__ic"><?= nu_icon('credit-card') ?></span><span><b><?= nu_e($payLabel) ?></b>Payments</span></div>
+      <div class="op-kpi op-kpi--<?= $smsLive ? 'success' : 'warning' ?>"><span class="op-kpi__ic"><?= nu_icon('phone') ?></span><span><b><?= $smsLive ? 'Twilio Live' : 'Disabled' ?></b>SMS OTP</span></div>
       <div class="op-kpi op-kpi--<?= $resendKey !== '' ? 'success' : 'warning' ?>"><span class="op-kpi__ic"><?= nu_icon('envelope-check') ?></span><span><b><?= $resendKey !== '' ? 'Resend Live' : 'Fallback' ?></b>Email Delivery</span></div>
-      <div class="op-kpi op-kpi--blue"><span class="op-kpi__ic"><?= nu_icon('globe') ?></span><span><b>Active</b>5-min Auto-Release</span></div>
+      <div class="op-kpi op-kpi--<?= $cronHealthy ? 'success' : 'warning' ?>"><span class="op-kpi__ic"><?= nu_icon('globe') ?></span><span><b><?= nu_e($cronLabel) ?></b>Auto-Release Cron</span></div>
     </div>
 
     <!-- Stripe Payments -->
@@ -413,17 +432,10 @@ include_once("../includes/header.php");
       </form>
     </section>
 
-    <!-- Custom Domain DNS Reference -->
+    <!-- Custom Domain & Hosting Reference -->
     <section class="op-card" id="domain">
-      <h2 class="op-h2"><?= nu_icon('globe') ?> Custom Domain DNS (<code>nuahnseasonalhub.com</code>)</h2>
-      <p class="op-sub" style="margin-bottom:var(--s3)">Add these two records at your domain registrar to point <strong>nuahnseasonalhub.com</strong> to Railway with automatic HTTPS:</p>
-      <table class="op-tbl mk-tbl">
-        <thead><tr><th>Type</th><th>Host / Name</th><th>Value / Target</th></tr></thead>
-        <tbody>
-          <tr><td><code>CNAME</code></td><td><code>@</code> (<code>nuahnseasonalhub.com</code>)</td><td><code>o124b6w2.up.railway.app</code></td></tr>
-          <tr><td><code>TXT</code></td><td><code>_railway-verify</code></td><td><code>railway-verify=8e0c8bf3dce9b4a26c86adf43652acb26184a427f761ea91c76780e71aebded0</code></td></tr>
-        </tbody>
-      </table>
+      <h2 class="op-h2"><?= nu_icon('globe') ?> Custom Domain &amp; Environment</h2>
+      <p class="op-sub" style="margin-bottom:0">Manage DNS verification tokens and custom domain routing directly in your hosting provider dashboard (Hostinger / Fly.io / Railway). Set <code>NUAHN_APP_URL</code> and <code>APP_ENV=production</code> as server environment variables.</p>
     </section>
 
 <?php else: ?>

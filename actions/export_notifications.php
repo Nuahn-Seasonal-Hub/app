@@ -39,13 +39,21 @@ $output = fopen('php://output', 'w');
 // Write header row
 fputcsv($output, ['Subject', 'Recipients', 'Override', 'Sent At'], ',', '"', '\\');
 
+$csvSafe = function ($v): string {
+    $s = (string) ($v ?? '');
+    if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
+        return "'" . $s;
+    }
+    return $s;
+};
+
 // Write data rows
 foreach ($logs as $row) {
     fputcsv($output, [
-        $row['subject'],
-        $row['recipient_group'],
+        $csvSafe($row['subject']),
+        $csvSafe($row['recipient_group']),
         $row['override'] ? 'Yes' : 'No',
-        $row['sent_at']
+        $csvSafe($row['sent_at'])
     ], ',', '"', '\\');
 }
 

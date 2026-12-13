@@ -7,11 +7,16 @@ require_once __DIR__ . '/../includes/gate.php';
 //require_once("../includes/auth.php");
 
 require_once("../config/init.php");
-include_once("../includes/header.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 requireLogin('client');
 $client_id = $_SESSION['user_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'], $_POST['status'])) {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: my_jobs.php");
+        exit;
+    }
     $job_id = intval($_POST['job_id']);
     $status = $_POST['status'];
 

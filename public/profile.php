@@ -74,7 +74,7 @@ include "../includes/header.php";
       <div class="nu-verify-stack">
         <button type="button" class="btn btn-outline btn-sm" id="pr-get-ecode" data-email="<?= nu_e($displayEmail) ?>">Send email code</button>
         <div class="nu-input-group">
-          <input type="text" class="input" id="pr-eotp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit email code" value="<?= nu_e($_SESSION['ob_last_email_otp'] ?? '') ?>" required>
+          <input type="text" class="input" id="pr-eotp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit email code" value="" required>
           <button type="submit" class="btn btn-primary">Verify email</button>
         </div>
       </div>

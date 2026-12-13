@@ -143,26 +143,47 @@ function mk_quote_revise($taskId, $techId, array $items, $found) {
     if (mk_pending_revision($taskId)) throw new MkError('A revised quote is already waiting for the client.', 409);
     $found = mk_clean($found, 500); if ($found === '') throw new MkError('Say what you found on site.');
     [$lines, $sub] = mk_quote_lines($items);
+    if ($sub < 0.01 || $sub > MK_MAX_PRICE) {
+        throw new MkError('Extra work subtotal must be between $0.01 and $' . MK_MAX_PRICE . '.');
+    }
     $qid = mk_quote_insert($taskId, $t['accepted_offer_id'], $techId, 'revision', $lines, $sub, ['found' => $found]);
     if (!mk_transition($taskId, [$t['status']], 'paused', [], 'revised quote ' . $qid . ' awaiting client')) throw new MkError('That job changed. Refresh and try again.', 409);
     mk_notify($t['client_id'], $taskId, 'revision', 'Extra work needs your approval', 'Your mechanic found something on site. Work is paused until you decide.', nu_url('public/track.php') . '?id=' . (int) $taskId . '#revision');
     return $qid;
 }
 
-/** Client decides on the revision. Approve re-sizes the hold, then work resumes. Decline resumes the ORIGINAL scope only. */
+/** Client decides on the revision atomically. Resumes to arrived if no BEFORE photo exists yet (prevents photo-gate bypass). */
 function mk_revision_decide($quoteId, $clientId, $approve) {
-    $q = mk_quote($quoteId);
-    if (!$q || $q['kind'] !== 'revision') throw new MkError('That revised quote was not found.', 404);
-    $t = mk_task($q['task_id']);
-    if (!$t || (int) $t['client_id'] !== (int) $clientId) throw new MkError('That revised quote was not found.', 404);
-    if ($q['status'] !== 'sent' || $t['status'] !== 'paused') throw new MkError('This revised quote can no longer be changed.', 409);
-    if ($approve) {
-        mk_payment_adjust($t['id'], (float) $q['subtotal']);
-        mk_db()->prepare("UPDATE quotes SET status = 'approved', decided_at = NOW() WHERE id = ? AND status = 'sent'")->execute([(int) $quoteId]);
-    } else {
-        mk_db()->prepare("UPDATE quotes SET status = 'declined', decided_at = NOW() WHERE id = ? AND status = 'sent'")->execute([(int) $quoteId]);
+    $db = mk_db();
+    $db->beginTransaction();
+    try {
+        $qs = $db->prepare("SELECT * FROM quotes WHERE id = ? FOR UPDATE");
+        $qs->execute([(int) $quoteId]);
+        $q = $qs->fetch();
+        if (!$q || $q['kind'] !== 'revision') { $db->rollBack(); throw new MkError('That revised quote was not found.', 404); }
+
+        $ts = $db->prepare("SELECT * FROM tasks WHERE id = ? FOR UPDATE");
+        $ts->execute([(int) $q['task_id']]);
+        $t = $ts->fetch();
+        if (!$t || (int) $t['client_id'] !== (int) $clientId) { $db->rollBack(); throw new MkError('That revised quote was not found.', 404); }
+        if ($q['status'] !== 'sent' || $t['status'] !== 'paused') { $db->rollBack(); throw new MkError('This revised quote can no longer be changed.', 409); }
+
+        $newQuoteStatus = $approve ? 'approved' : 'declined';
+        $upd = $db->prepare("UPDATE quotes SET status = ?, decided_at = NOW() WHERE id = ? AND status = 'sent'");
+        $upd->execute([$newQuoteStatus, (int) $quoteId]);
+        if ($upd->rowCount() !== 1) { $db->rollBack(); throw new MkError('This revised quote was already decided.', 409); }
+
+        if ($approve) {
+            mk_payment_adjust($t['id'], (float) $q['subtotal']);
+        }
+        // Only resume directly into in_progress if at least one BEFORE photo has already been uploaded
+        $resumeTo = ((mk_photo_counts($t['id'])['before'] ?? 0) >= 1) ? 'in_progress' : 'arrived';
+        mk_transition($t['id'], ['paused'], $resumeTo, [], 'revision ' . ($approve ? 'approved' : 'declined'));
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
     }
-    mk_transition($t['id'], ['paused'], 'in_progress', [], 'revision ' . ($approve ? 'approved' : 'declined'));
     mk_audit('quote.revision_' . ($approve ? 'approved' : 'declined'), 'task', $t['id'], 'quote ' . $quoteId, (int) $clientId, 'client');
     mk_notify($t['contractor_id'], $t['id'], 'revision', $approve ? 'Extra work approved' : 'Extra work declined', $approve ? 'You can add it to the job now. The hold was increased.' : 'Finish the original scope only.', nu_url('public/track.php') . '?id=' . (int) $t['id']);
 }

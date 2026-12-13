@@ -45,17 +45,19 @@ if ($city !== '' || $postal !== '') {
     $fields['location'] = trim($city . ($city !== '' && $postal !== '' ? ' · ' : '') . $postal);
 }
 
-// Handle photo upload safely
+// Handle photo upload safely (no unsafe raw-file fallback)
 if (!empty($_FILES['photo']['name']) && (int) ($_FILES['photo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
     try {
         ob_avatar_store($user_id, 'photo');
+    } catch (MkError $e) {
+        flashError($e->getMessage());
+        header("Location: ../public/profile.php");
+        exit;
     } catch (Throwable $e) {
-        $targetDir = "../uploads/";
-        if (!is_dir($targetDir)) @mkdir($targetDir, 0755, true);
-        $photo = basename((string) $_FILES["photo"]["name"]);
-        if (move_uploaded_file($_FILES["photo"]["tmp_name"], $targetDir . $photo)) {
-            $fields['photo'] = $photo;
-        }
+        error_log('update_profile avatar upload failed: ' . $e->getMessage());
+        flashError('Could not save that profile photo. Upload a valid JPG, PNG, or WebP image under 10 MB.');
+        header("Location: ../public/profile.php");
+        exit;
     }
 }
 

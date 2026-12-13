@@ -15,7 +15,7 @@ require_once("../includes/marketplace/view.php");
 $id = (int) ($_GET['id'] ?? 0);
 $a = mk_task_access($id);
 if ($a && in_array($a[1], ['bidder', 'board'], true)) { header('Location: ' . nu_url('public/open_jobs.php')); exit; }
-if (!$a) { http_response_code(404); include_once("../includes/header.php"); echo '<main class="screen"><div class="sv-card"><h1>Job not found</h1><p><a href="' . nu_e(nu_url(isRole('provider') ? 'public/provider_dashboard.php' : 'public/bookings.php')) . '">Back</a></p></div></main>'; include_once("../includes/footer.php"); exit; }
+if (!$a) { http_response_code(404); include_once("../includes/header.php"); echo '<div class="screen"><div class="sv-card"><h1>Job not found</h1><p><a href="' . nu_e(nu_url(isRole('provider') ? 'public/provider_dashboard.php' : 'public/bookings.php')) . '">Back</a></p></div></div>'; include_once("../includes/footer.php"); exit; }
 [$t, $rel] = $a;
 $isClient = $rel === 'client'; $isCtr = $rel === 'contractor'; $isStaff = $rel === 'staff';
 $st = $t['status'];

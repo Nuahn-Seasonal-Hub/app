@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (!csrf_validate($_POST['_csrf'] ?? $_POST['csrf_token'] ?? null)) {
-    $_SESSION['flash_error'] = 'Invalid security token. Please try again.';
+    flashError('Invalid security token. Please try again.');
     header("Location: schedule.php");
     exit;
 }
@@ -48,16 +48,34 @@ if ($endDatetime !== '' && strtotime($endDatetime) < strtotime($startDatetime)) 
 }
 
 if ($errors) {
-    $_SESSION['flash_error'] = implode(' ', $errors);
+    flashError(implode(' ', $errors));
     header("Location: schedule.php");
     exit;
 }
 
-// Resolve city from job or location if not explicitly provided
+// Resolve city from job or location if not explicitly provided (with ownership/assignment check)
 if ($city === '' && $jobId) {
     try {
-        $stmt = $pdo->prepare("SELECT city, location_address FROM jobs WHERE id = ? LIMIT 1");
-        $stmt->execute([$jobId]);
+        $isStaff = in_array($_SESSION['role'] ?? '', ['superadmin', 'manager', 'admin'], true);
+        if ($isStaff) {
+            $stmt = $pdo->prepare("SELECT city, location_address FROM jobs WHERE id = ? LIMIT 1");
+            $stmt->execute([$jobId]);
+        } else {
+            $stmt = $pdo->prepare("
+                SELECT j.city, j.location_address
+                FROM jobs j
+                WHERE j.id = ?
+                  AND (
+                      j.client_id = ?
+                      OR EXISTS (
+                          SELECT 1 FROM applications a
+                          WHERE a.job_id = j.id AND a.provider_id = ? AND a.status IN ('approved', 'accepted')
+                      )
+                  )
+                LIMIT 1
+            ");
+            $stmt->execute([$jobId, $userId, $userId]);
+        }
         $j = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($j) {
             $city = trim((string) ($j['city'] ?: ''));
@@ -124,9 +142,9 @@ try {
         'end_datetime'   => $endDatetime !== '' ? date('Y-m-d H:i:s', strtotime($endDatetime)) : null,
         'weather_risk'   => $weatherRisk,
     ]);
-    $_SESSION['flash_success'] = 'Event scheduled successfully.';
+    flashSuccess('Event scheduled successfully.');
 } catch (Throwable $e) {
-    $_SESSION['flash_error'] = 'Could not save event. Please ensure database migrations have been applied.';
+    flashError('Could not save event. Please ensure database migrations have been applied.');
 }
 
 header("Location: schedule.php");

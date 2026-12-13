@@ -6,6 +6,8 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: " . nu_url("public/auth.php"));
     exit;
 }
+$uid = (int) $_SESSION['user_id'];
+$isStaff = in_array($_SESSION['role'] ?? '', STAFF_ROLES, true);
 
 function nu_calc_weather_risk(float $rain, float $wind, ?float $temp): string
 {
@@ -21,20 +23,43 @@ function nu_calc_weather_risk(float $rain, float $wind, ?float $temp): string
 $riskFilter = trim((string) ($_GET['risk'] ?? 'all'));
 $rows       = [];
 try {
-    $stmt = $pdo->query("
-        SELECT
-            j.id, j.title, j.city, j.job_date, j.status, j.payment_amount,
-            c.category_name,
-            wf.forecast_date, wf.temperature, wf.rain_probability, wf.wind_speed, wf.weather_description
-        FROM jobs j
-        LEFT JOIN job_categories c ON c.id = j.category_id
-        LEFT JOIN weather_forecasts wf
-            ON LOWER(wf.city) = LOWER(j.city)
-           AND wf.forecast_date = DATE(COALESCE(j.job_date, CURDATE()))
-        ORDER BY COALESCE(j.job_date, DATE(j.created_at)) DESC
-        LIMIT 200
-    ");
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if ($isStaff) {
+        $stmt = $pdo->query("
+            SELECT
+                j.id, j.title, j.city, j.job_date, j.status, j.payment_amount,
+                c.category_name,
+                wf.forecast_date, wf.temperature, wf.rain_probability, wf.wind_speed, wf.weather_description
+            FROM jobs j
+            LEFT JOIN job_categories c ON c.id = j.category_id
+            LEFT JOIN weather_forecasts wf
+                ON LOWER(wf.city) = LOWER(j.city)
+               AND wf.forecast_date = DATE(COALESCE(j.job_date, CURDATE()))
+            ORDER BY COALESCE(j.job_date, DATE(j.created_at)) DESC
+            LIMIT 200
+        ");
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        $stmt = $pdo->prepare("
+            SELECT
+                j.id, j.title, j.city, j.job_date, j.status, j.payment_amount,
+                c.category_name,
+                wf.forecast_date, wf.temperature, wf.rain_probability, wf.wind_speed, wf.weather_description
+            FROM jobs j
+            LEFT JOIN job_categories c ON c.id = j.category_id
+            LEFT JOIN weather_forecasts wf
+                ON LOWER(wf.city) = LOWER(j.city)
+               AND wf.forecast_date = DATE(COALESCE(j.job_date, CURDATE()))
+            WHERE j.client_id = ?
+               OR EXISTS (
+                   SELECT 1 FROM applications a
+                   WHERE a.job_id = j.id AND a.provider_id = ? AND a.status IN ('approved', 'accepted')
+               )
+            ORDER BY COALESCE(j.job_date, DATE(j.created_at)) DESC
+            LIMIT 100
+        ");
+        $stmt->execute([$uid, $uid]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 } catch (Throwable $e) {
     $rows = [];
 }

@@ -36,13 +36,18 @@ try {
     switch ($do) {
         // ---------- 1. Send SMS OTP (JSON) ----------
         case 'otp_send': {
+            $ip = ob_client_ip();
+            if (!ob_rate_limit_check('sotp_ip_1h:' . $ip, 5, 3600)) {
+                throw new MkError('Too many verification code requests from this network. Please try again later.');
+            }
             $purpose = in_array($_POST['purpose'] ?? 'signup', ['signup', 'login', 'verify'], true)
                 ? (string) $_POST['purpose'] : 'signup';
             $phone = ob_phone_normalize($_POST['phone_code'] ?? '+1', $_POST['phone'] ?? '');
             if ($purpose === 'login') {
                 $existing = ob_find_user_by_phone($phone);
-                if (!$existing) {
-                    throw new MkError('No account is registered with that phone number yet.');
+                if (!$existing || in_array($existing['role'] ?? '', STAFF_ROLES, true) || ($existing['status'] ?? 'active') === 'suspended') {
+                    // Uniform response prevents account enumeration and keeps staff off passwordless login.
+                    ob_json(['ok' => true, 'sent' => true, 'sandbox' => false, 'phone' => $phone]);
                 }
             }
             $res = ob_otp_send($phone, $purpose);
@@ -56,8 +61,8 @@ try {
             $code  = (string) ($_POST['otp'] ?? '');
             ob_otp_verify($phone, $code, 'login');
             $user = ob_find_user_by_phone($phone);
-            if (!$user) {
-                throw new MkError('No account was found for that phone number.');
+            if (!$user || in_array($user['role'] ?? '', STAFF_ROLES, true)) {
+                throw new MkError('Invalid phone number or verification code.');
             }
             if (($user['status'] ?? 'active') === 'suspended') {
                 throw new MkError('Your account has been suspended. Please contact support.');
@@ -92,14 +97,15 @@ try {
                 throw new MkError('Enter a valid email address.');
             }
             if (!ob_rate_limit_check('eotp_em_30s:' . hash('sha256', $email), 1, 30)
-                || !ob_rate_limit_check('eotp_em_1h:' . hash('sha256', $email), 4, 3600)) {
+                || !ob_rate_limit_check('eotp_em_1h:' . hash('sha256', $email), 3, 3600)) {
                 throw new MkError('Please wait before requesting another code for this email address.');
             }
             $userName = trim((string) ($_POST['name'] ?? ''));
             if ($purpose === 'login') {
                 $existing = ob_find_user_by_email($email);
-                if (!$existing) {
-                    throw new MkError('No account is registered with that email address yet.');
+                if (!$existing || in_array($existing['role'] ?? '', STAFF_ROLES, true) || ($existing['status'] ?? 'active') === 'suspended') {
+                    // Uniform response prevents account enumeration and blocks staff passwordless OTP.
+                    ob_json(['ok' => true, 'sent' => true, 'sandbox' => false, 'email' => $email]);
                 }
                 $userName = (string) ($existing['name'] ?? '');
             } elseif ($purpose === 'verify' && isset($_SESSION['user_id'])) {
@@ -117,8 +123,8 @@ try {
             $code  = (string) ($_POST['otp'] ?? '');
             ob_email_otp_verify($email, $code, 'login');
             $user = ob_find_user_by_email($email);
-            if (!$user) {
-                throw new MkError('No account was found for that email address.');
+            if (!$user || in_array($user['role'] ?? '', STAFF_ROLES, true)) {
+                throw new MkError('Invalid email address or verification code.');
             }
             if (($user['status'] ?? 'active') === 'suspended') {
                 throw new MkError('Your account has been suspended. Please contact support.');

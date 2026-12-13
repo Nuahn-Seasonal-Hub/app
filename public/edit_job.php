@@ -1,10 +1,11 @@
 <?php
 // public/edit_job.php
 require_once("../config/init.php");
-include_once("../includes/header.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
+require_once __DIR__ . '/../includes/marketplace/photos.php';
 requireLogin('client');
 
-$client_id = $_SESSION['user_id'];
+$client_id = (int) $_SESSION['user_id'];
 
 if (!isset($_GET['id'])) {
     header("Location: my_jobs.php?error=missing_id");
@@ -25,9 +26,14 @@ if (!$job) {
 
 // Handle update
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_job'])) {
-    $title          = trim($_POST['title']);
-    $description    = trim($_POST['description']);
-    $payment_amount = isset($_POST['payment_amount']) ? (float) $_POST['payment_amount'] : (float) ($job['payment_amount'] ?? 0);
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: edit_job.php?id=$job_id");
+        exit;
+    }
+    $title          = trim((string) ($_POST['title'] ?? ''));
+    $description    = trim((string) ($_POST['description'] ?? ''));
+    $payment_amount = isset($_POST['payment_amount']) ? max(0.0, (float) $_POST['payment_amount']) : (float) ($job['payment_amount'] ?? 0);
     $lat            = $_POST['location_lat'] ?? null;
     $lng            = $_POST['location_lng'] ?? null;
     $address        = $_POST['location_address'] ?? null;
@@ -39,40 +45,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_job'])) {
         exit;
     }
 
-    // Handle optional image update
+    // Handle optional image update strictly via GD re-encoding
     $imagePath = $job['image'];
-    if (!empty($_FILES['job_image']['name'])) {
-        $allowedTypes = ['image/jpeg', 'image/png'];
-        $maxSize = 2 * 1024 * 1024; // 2MB
-
-        $fileType = $_FILES['job_image']['type'];
-        $fileSize = $_FILES['job_image']['size'];
-
-        if (!in_array($fileType, $allowedTypes)) {
-            flashError("Only JPG and PNG images are allowed.");
+    if (!empty($_FILES['job_image']['name']) && (int) ($_FILES['job_image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+        try {
+            $uploadDir = __DIR__ . '/../uploads/jobs';
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0755, true);
+            }
+            $re = mk_image_reencode($_FILES['job_image'], $uploadDir);
+            if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
+                $up = nu_cloudinary_upload($re['path'], 'jobs', 'image');
+                if (!empty($up['ok']) && $up['url'] !== '') {
+                    @unlink($re['path']);
+                    $imagePath = $up['url'];
+                } else {
+                    $imagePath = $re['name'];
+                }
+            } else {
+                $imagePath = $re['name'];
+            }
+        } catch (Throwable $e) {
+            flashError($e instanceof MkError ? $e->getMessage() : "Only valid JPG, PNG, or WebP images are allowed.");
             header("Location: edit_job.php?id=$job_id&error=invalid_image");
-            exit;
-        }
-
-        if ($fileSize > $maxSize) {
-            flashError("Image must be smaller than 2MB.");
-            header("Location: edit_job.php?id=$job_id&error=image_too_large");
-            exit;
-        }
-
-        $uploadDir = "../uploads/jobs/";
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
-        }
-
-        $filename = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "_", basename($_FILES['job_image']['name']));
-        $targetFile = $uploadDir . $filename;
-
-        if (move_uploaded_file($_FILES['job_image']['tmp_name'], $targetFile)) {
-            $imagePath = $filename;
-        } else {
-            flashError("Failed to upload image.");
-            header("Location: edit_job.php?id=$job_id&error=upload_failed");
             exit;
         }
     }
@@ -80,27 +75,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_job'])) {
     $update = $pdo->prepare("UPDATE jobs 
     SET title = ?, description = ?, location_lat = ?, location_lng = ?, location_address = ?, image = ?, payment_amount = ? 
     WHERE id = ? AND client_id = ?");
-$update->execute([$title, $description, $lat, $lng, $address, $imagePath, $payment_amount, $job_id, $client_id]);
-
+    $update->execute([$title, $description, $lat, $lng, $address, $imagePath, $payment_amount, $job_id, $client_id]);
 
     // Audit log
     $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at) 
                           VALUES (?, ?, ?, NOW())");
     $log->execute(["Job updated", $client_id, $job_id]);
 
+    flashSuccess("Job updated successfully.");
     header("Location: my_jobs.php?success=job_updated");
     exit;
 }
+
+include_once("../includes/header.php");
 ?>
 
-<main class="nu-wrap">
+<div class="nu-wrap">
   <?php
     $heroActs = '<a class="btn btn-soft btn-sm" href="my_jobs.php">' . nu_lucide('chevron-left', 14) . ' Back to My Jobs</a>';
     nu_page_hero('Manage Listing', 'Edit <span>Job</span>', 'Update details, payout budget, location pin, or job photo.', $heroActs);
   ?>
 
   <div class="nu-bento">
-    <form method="POST" action="edit_job.php?id=<?= htmlspecialchars($job_id) ?>" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:16px">
+    <form method="POST" action="edit_job.php?id=<?= htmlspecialchars((string) $job_id) ?>" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:16px">
+      <?= nu_csrf_field() ?>
       <div class="nu-grid-2">
         <label class="field">
           <span class="label">Job Title</span>
@@ -144,7 +142,7 @@ $update->execute([$title, $description, $lat, $lng, $address, $imagePath, $payme
       </div>
     </form>
   </div>
-</main>
+</div>
 
 <script>
   // Initialize map with existing coordinates

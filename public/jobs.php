@@ -1,10 +1,8 @@
 <?php
 // public/jobs.php - Seasonal Jobs Page
 require_once("../config/init.php");
-include_once("../includes/header.php");
-
-$isClient   = isRole('client');
-$isProvider = isRole('provider');
+require_once __DIR__ . '/../includes/marketplace/core.php';
+require_once __DIR__ . '/../includes/marketplace/photos.php';
 
 $isClient   = isRole('client');
 $isProvider = isRole('provider');
@@ -14,74 +12,57 @@ if ($isProvider && isset($_SESSION['user_id'])) {
     $provider_id = $_SESSION['user_id'];
 }
 
-
 // Handle job posting (Clients only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['post_job'])) {
     if (!$isClient) {
-        header("Location: ../login.php?error=unauthorized");
+        header("Location: " . nu_url('public/login.php') . "?error=unauthorized");
+        exit;
+    }
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: jobs.php");
         exit;
     }
 
-    $title       = trim($_POST['title']);
-    $description = trim($_POST['description']);
-    $lat         = $_POST['location_lat'];
-    $lng         = $_POST['location_lng'];
-    $address     = $_POST['location_address'] ?? null;
-    $client_id   = $_SESSION['user_id'];
-	$payment_amount = $_POST['payment_amount'];
+    $title          = trim((string) ($_POST['title'] ?? ''));
+    $description    = trim((string) ($_POST['description'] ?? ''));
+    $lat            = $_POST['location_lat'] ?? null;
+    $lng            = $_POST['location_lng'] ?? null;
+    $address        = $_POST['location_address'] ?? null;
+    $client_id      = (int) $_SESSION['user_id'];
+    $payment_amount = max(0.0, (float) ($_POST['payment_amount'] ?? 0));
 
-
-   
-   // Handle image upload with validation
-$imagePath = null;
-if (!empty($_FILES['job_image']['name'])) {
-    $allowedTypes = ['image/jpeg', 'image/png'];
-    $maxSize = 2 * 1024 * 1024; // 2MB
-
-    $fileType = $_FILES['job_image']['type'];
-    $fileSize = $_FILES['job_image']['size'];
-
-    if (!in_array($fileType, $allowedTypes)) {
-        flashError("Only JPG and PNG images are allowed.");
-        header("Location: jobs.php?error=invalid_image");
-        exit;
-    }
-
-    if ($fileSize > $maxSize) {
-        flashError("Image must be smaller than 2MB.");
-        header("Location: jobs.php?error=image_too_large");
-        exit;
-    }
-
-    if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
-        nu_cloudinary_ensure_schema();
-        $up = nu_cloudinary_upload($_FILES['job_image']['tmp_name'], 'jobs', 'image');
-        if (!empty($up['ok']) && $up['url'] !== '') {
-            $imagePath = $up['url'];
-        }
-    }
-    if ($imagePath === null) {
-        $uploadDir = "../uploads/jobs/";
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0755, true);
-        }
-        $filename = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "_", basename($_FILES['job_image']['name']));
-        $targetFile = $uploadDir . $filename;
-        if (move_uploaded_file($_FILES['job_image']['tmp_name'], $targetFile)) {
-            $imagePath = $filename;
-        } else {
-            flashError("Failed to upload image.");
-            header("Location: jobs.php?error=upload_failed");
+    // Handle image upload strictly via GD re-encoding
+    $imagePath = null;
+    if (!empty($_FILES['job_image']['name']) && (int) ($_FILES['job_image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+        try {
+            $uploadDir = __DIR__ . '/../uploads/jobs';
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0755, true);
+            }
+            $re = mk_image_reencode($_FILES['job_image'], $uploadDir);
+            if (function_exists('nu_cloudinary_enabled') && nu_cloudinary_enabled()) {
+                $up = nu_cloudinary_upload($re['path'], 'jobs', 'image');
+                if (!empty($up['ok']) && $up['url'] !== '') {
+                    @unlink($re['path']);
+                    $imagePath = $up['url'];
+                } else {
+                    $imagePath = $re['name'];
+                }
+            } else {
+                $imagePath = $re['name'];
+            }
+        } catch (Throwable $e) {
+            flashError($e instanceof MkError ? $e->getMessage() : "Only valid JPG, PNG, or WebP images are allowed.");
+            header("Location: jobs.php?error=invalid_image");
             exit;
         }
     }
-}
 
-
-$stmt = $pdo->prepare("INSERT INTO jobs 
-    (client_id, title, description, location_lat, location_lng, location_address, image, payment_amount, status, created_at) 
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())");
-$stmt->execute([$client_id, $title, $description, $lat, $lng, $address, $imagePath, $payment_amount]);
+    $stmt = $pdo->prepare("INSERT INTO jobs 
+        (client_id, title, description, location_lat, location_lng, location_address, image, payment_amount, status, created_at) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())");
+    $stmt->execute([$client_id, $title, $description, $lat, $lng, $address, $imagePath, $payment_amount]);
 
     $job_id = $pdo->lastInsertId();
 
@@ -89,9 +70,12 @@ $stmt->execute([$client_id, $title, $description, $lat, $lng, $address, $imagePa
     $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at) VALUES (?, ?, ?, NOW())");
     $log->execute(["Job posted", $client_id, $job_id]);
 
+    flashSuccess("Job posted successfully.");
     header("Location: jobs.php?success=job_posted");
     exit;
 }
+
+include_once("../includes/header.php");
 
 
 // Available jobs (same query as before, executed before rendering)
@@ -142,7 +126,7 @@ $filtered = !empty($_GET['keyword']) || !empty($_GET['location']);
   </div>
 </section>
 
-<main class="wrap page-body">
+<div class="wrap page-body">
 <?php if (isset($_GET['error'])): ?>
   <div class="alert alert-danger">
     <?= nu_icon('x-circle') ?>
@@ -195,6 +179,7 @@ $filtered = !empty($_GET['keyword']) || !empty($_GET['location']);
         </summary>
         <div class="panel__body">
 <form method="POST" action="jobs.php" enctype="multipart/form-data" id="postJobForm">
+  <?= nu_csrf_field() ?>
   <div class="form-grid">
     <label class="field span-2"><span class="label">Job title</span>
         <input type="text" name="title" class="input" placeholder="e.g. Harvest helpers for the weekend" required>
@@ -301,9 +286,11 @@ $filtered = !empty($_GET['keyword']) || !empty($_GET['location']);
                     $foot = '<span class="chip chip--success chip--plain">' . nu_icon('check2') . ' Applied</span>';
                 } else {
                     $foot = '<form method="POST" action="../actions/save_job.php" class="inline-form">'
+                          . nu_csrf_field()
                           . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
                           . '<button type="submit" class="btn btn-outline btn-sm">' . nu_icon('bookmark') . ' Save</button></form>'
                           . '<form method="POST" action="../actions/accept_job.php" class="inline-form">'
+                          . nu_csrf_field()
                           . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
                           . '<button type="submit" class="btn btn-primary btn-sm">Apply ' . nu_icon('arrow-right') . '</button></form>';
                 }
@@ -314,6 +301,6 @@ $filtered = !empty($_GET['keyword']) || !empty($_GET['location']);
         endforeach; ?>
     </div>
     <?php endif; ?>
-</main>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>

@@ -96,7 +96,10 @@
     setCookie('nuahn_theme', t, 365);
     var ep = d.body.getAttribute('data-theme-endpoint');
     if (ep && window.fetch) {
-      var fd = new FormData(); fd.append('theme', t);
+      var fd = new FormData();
+      fd.append('theme', t);
+      var csrf = d.body.getAttribute('data-csrf') || '';
+      if (csrf) fd.append('_csrf', csrf);
       fetch(ep, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
     }
     var curSeason = SEASON_META[root.getAttribute('data-season')] || SEASON_META.winter;
@@ -197,7 +200,7 @@
     if (back && history.length > 1 && d.referrer && d.referrer.indexOf(location.origin) === 0) {
       e.preventDefault(); history.back(); return;
     }
-    /* Password reveal */
+    /* Password reveal (supports both SVG sprite <use> and inline Lucide SVGs) */
     var rv = e.target.closest('[data-reveal-for]');
     if (rv) {
       var inp = d.getElementById(rv.getAttribute('data-reveal-for'));
@@ -205,8 +208,18 @@
         var show = inp.type === 'password';
         inp.type = show ? 'text' : 'password';
         rv.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        rv.setAttribute('aria-pressed', show ? 'true' : 'false');
         var use = rv.querySelector('use');
-        if (use) use.setAttribute('href', use.getAttribute('href').replace(/#.*$/, show ? '#eye-slash' : '#eye'));
+        if (use) {
+          use.setAttribute('href', use.getAttribute('href').replace(/#.*$/, show ? '#eye-slash' : '#eye'));
+        } else {
+          var svg = rv.querySelector('svg');
+          if (svg) {
+            svg.innerHTML = show
+              ? '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>'
+              : '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
+          }
+        }
       }
       return;
     }
@@ -388,7 +401,18 @@
             if (cEl) cEl.textContent = w.city || '';
             if (dEl && w.now) dEl.textContent = 'Feels like ' + Math.round(w.now.feels) + '°C';
             if (iEl && w.now && w.now.icon && wxSprite) {
-              iEl.innerHTML = '<svg class="ic" aria-hidden="true" focusable="false"><use href="' + wxSprite + '#' + w.now.icon + '"></use></svg>';
+              var safeIcon = String(w.now.icon).replace(/[^a-z0-9-]/gi, '');
+              if (safeIcon) {
+                var svg = d.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', 'ic');
+                svg.setAttribute('aria-hidden', 'true');
+                svg.setAttribute('focusable', 'false');
+                var use = d.createElementNS('http://www.w3.org/2000/svg', 'use');
+                use.setAttribute('href', wxSprite + '#' + safeIcon);
+                svg.appendChild(use);
+                iEl.textContent = '';
+                iEl.appendChild(svg);
+              }
             }
             if (pEl) pEl.classList.toggle('is-live', !!w.live);
             if (lEl) lEl.textContent = w.live ? 'Live' : 'Forecast';
@@ -398,9 +422,10 @@
     } catch (_) {}
   }
 
-  /* Global sculpted custom dropdown enhancer for all <select> elements */
+  /* Global sculpted custom dropdown enhancer for all <select> elements with WAI-ARIA Listbox keyboard navigation */
   var activeNuSel = null;
   var nuSelMenu = d.createElement('div');
+  nuSelMenu.id = 'nu-select-listbox';
   nuSelMenu.className = 'nu-select-menu';
   nuSelMenu.setAttribute('role', 'listbox');
   nuSelMenu.hidden = true;
@@ -409,10 +434,22 @@
   var CHEV_SVG = '<svg class="nu-select__chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   var CHECK_SVG = '<svg class="nu-select-opt__chk" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
+  function getEnabledMenuOpts() {
+    return Array.prototype.slice.call(nuSelMenu.querySelectorAll('.nu-select-opt:not([disabled])'));
+  }
+
+  function focusMenuOpt(item) {
+    if (!item || !activeNuSel) return;
+    item.focus();
+    if (item.id) activeNuSel.btn.setAttribute('aria-activedescendant', item.id);
+    if (item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+  }
+
   function closeNuSelect() {
     if (!activeNuSel) return;
     activeNuSel.wrap.classList.remove('is-open');
     activeNuSel.btn.setAttribute('aria-expanded', 'false');
+    activeNuSel.btn.removeAttribute('aria-activedescendant');
     nuSelMenu.hidden = true;
     nuSelMenu.classList.remove('is-open');
     activeNuSel = null;
@@ -435,7 +472,7 @@
     nuSelMenu.style.top = Math.round(Math.max(12, top)) + 'px';
   }
 
-  function openNuSelect(ctx) {
+  function openNuSelect(ctx, focusFirst) {
     if (activeNuSel === ctx) { closeNuSelect(); return; }
     closeNuSelect();
     activeNuSel = ctx;
@@ -446,6 +483,7 @@
         if (o.hidden) return;
         var item = d.createElement('button');
         item.type = 'button';
+        item.id = 'nu-sel-opt-' + idx;
         item.className = 'nu-select-opt' + (idx === ctx.sel.selectedIndex ? ' is-selected' : '');
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', idx === ctx.sel.selectedIndex ? 'true' : 'false');
@@ -478,8 +516,9 @@
     requestAnimationFrame(function () {
       positionNuMenu();
       nuSelMenu.classList.add('is-open');
-      var selEl = nuSelMenu.querySelector('.is-selected');
-      if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
+      var selEl = nuSelMenu.querySelector('.is-selected:not([disabled])') || getEnabledMenuOpts()[0];
+      if (focusFirst && selEl) focusMenuOpt(selEl);
+      else if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
     });
   }
 
@@ -497,6 +536,7 @@
     btn.className = 'nu-select__btn';
     btn.setAttribute('aria-haspopup', 'listbox');
     btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'nu-select-listbox');
     if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
     if (sel.disabled) btn.disabled = true;
 
@@ -508,6 +548,18 @@
     sel.parentNode.insertBefore(wrap, sel);
     wrap.appendChild(sel);
     wrap.appendChild(btn);
+
+    // Forward <label for="selectId"> focus onto the visible trigger button
+    if (sel.id) {
+      sel.addEventListener('focus', function () { btn.focus(); });
+      var extLabel = d.querySelector('label[for="' + sel.id.replace(/"/g, '\\"') + '"]');
+      if (extLabel) {
+        extLabel.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          btn.focus();
+        });
+      }
+    }
 
     function sync() {
       var opt = sel.options[sel.selectedIndex];
@@ -523,12 +575,12 @@
     btn.addEventListener('click', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
-      if (!sel.disabled) openNuSelect(ctx);
+      if (!sel.disabled) openNuSelect(ctx, false);
     });
     btn.addEventListener('keydown', function (ev) {
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
-        if (activeNuSel !== ctx) openNuSelect(ctx);
+        if (activeNuSel !== ctx) openNuSelect(ctx, true);
       }
     });
   }
@@ -546,9 +598,41 @@
   });
   d.addEventListener('keydown', function (ev) {
     if (!activeNuSel) return;
+    var items = getEnabledMenuOpts();
     if (ev.key === 'Escape') {
       var b = activeNuSel.btn;
       closeNuSelect();
+      if (b) b.focus();
+      return;
+    }
+    if (!items.length) return;
+    var idx = items.indexOf(d.activeElement);
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      focusMenuOpt(items[idx < 0 ? 0 : (idx + 1) % items.length]);
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      focusMenuOpt(items[idx <= 0 ? items.length - 1 : idx - 1]);
+    } else if (ev.key === 'Home') {
+      ev.preventDefault();
+      focusMenuOpt(items[0]);
+    } else if (ev.key === 'End') {
+      ev.preventDefault();
+      focusMenuOpt(items[items.length - 1]);
+    } else if (ev.key === 'Tab') {
+      closeNuSelect();
+    } else if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      var ch = ev.key.toLowerCase();
+      var start = idx >= 0 ? idx + 1 : 0;
+      for (var k = 0; k < items.length; k++) {
+        var cand = items[(start + k) % items.length];
+        if ((cand.textContent || '').trim().toLowerCase().indexOf(ch) === 0) {
+          focusMenuOpt(cand);
+          break;
+        }
+      }
+    }
+  });
       b.focus();
     }
   });
@@ -719,7 +803,8 @@
           syncActiveChrome(nextShell.getAttribute('data-nu-active') || '', nextDoc);
 
           if (push) history.pushState({ nuSpa: true, url: payload.finalUrl }, '', payload.finalUrl);
-          // Reveal any [data-reveal] elements inside swapped content immediately
+          // Re-enhance custom selects and reveal elements inside swapped workspace content
+          if (typeof window.nuEnhanceSelects === 'function') window.nuEnhanceSelects(shell);
           shell.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('is-in'); });
           window.scrollTo({ top: 0, behavior: 'smooth' });
           busy = false;

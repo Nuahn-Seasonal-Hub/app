@@ -13,9 +13,6 @@ $postedJobs    = $pdo->query("SELECT COUNT(*) FROM jobs WHERE status = 'posted'"
 $pendingApps   = $pdo->query("SELECT COUNT(*) FROM applications WHERE status = 'pending'")->fetchColumn();
 $approvedApps  = $pdo->query("SELECT COUNT(*) FROM applications WHERE status = 'approved'")->fetchColumn();
 $rejectedApps  = $pdo->query("SELECT COUNT(*) FROM applications WHERE status = 'rejected'")->fetchColumn();
-$totalClients  = $pdo->query("SELECT COUNT(*) FROM applications WHERE status = 'rejeckted'")->fetchColumn();
-$totalProviders  = $pdo->query("SELECT COUNT(*) FROM applications WHERE status = 'rejected'")->fetchColumn();
-
 
 $totalUsers     = $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $totalClients   = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'client'")->fetchColumn();
@@ -68,6 +65,7 @@ $approvalRate = $totalApps > 0 ? round(($approvedApps / $totalApps) * 100) : 0;
 ?>
 
 <?php nu_workspace_open('admin', 'home', ['has_spot' => true]); ?>
+          <h1 class="sr-only">Admin Dashboard</h1>
           <div class="nu-dash-kpi-row nu-dash-kpi-row--4">
             <div class="nu-dash-kpi">
               <div class="nu-dash-kpi__lbl"><span>Total Jobs</span><span class="nu-pill"><?= nu_lucide('briefcase', 12) ?></span></div>
@@ -120,8 +118,8 @@ $approvalRate = $totalApps > 0 ? round(($approvedApps / $totalApps) * 100) : 0;
             <?php else: ?>
               <div class="grid grid-2">
               <?php foreach ($pendingJobs as $n => $job):
-                  $foot = '<form method="POST" action="../actions/approve_job.php" class="inline-form"><input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '"><button type="submit" class="btn btn-success-soft btn-sm">Approve</button></form>'
-                        . '<form method="POST" action="../actions/reject_job.php" class="inline-form"><input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '"><button type="submit" class="btn btn-danger-soft btn-sm">Reject</button></form>';
+                  $foot = '<form method="POST" action="../actions/approve_job.php" class="inline-form">' . nu_csrf_field() . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '"><button type="submit" class="btn btn-success-soft btn-sm">Approve</button></form>'
+                        . '<form method="POST" action="../actions/reject_job.php" class="inline-form">' . nu_csrf_field() . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '"><button type="submit" class="btn btn-danger-soft btn-sm">Reject</button></form>';
                   nu_job_card($job, ['footer' => $foot, 'i' => $n]);
               endforeach; ?>
               </div>
@@ -182,8 +180,8 @@ document.addEventListener('DOMContentLoaded', function () {
   charts.push(new Chart(document.getElementById('jobsChart'), {
     type: 'bar',
     data: {
-      labels: <?= json_encode(array_reverse(array_column($jobsPerMonth, 'month'))) ?>,
-      datasets: [{ label: 'Jobs Posted', data: <?= json_encode(array_map('intval', array_reverse(array_column($jobsPerMonth, 'count')))) ?>, backgroundColor: accent, borderRadius: 10, maxBarThickness: 32 }]
+      labels: <?= json_encode(array_reverse(array_column($jobsPerMonth, 'month')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+      datasets: [{ label: 'Jobs Posted', data: <?= json_encode(array_map('intval', array_reverse(array_column($jobsPerMonth, 'count'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: accent, borderRadius: 10, maxBarThickness: 32 }]
     },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
   }));
@@ -191,8 +189,8 @@ document.addEventListener('DOMContentLoaded', function () {
   charts.push(new Chart(document.getElementById('appsChart'), {
     type: 'doughnut',
     data: {
-      labels: <?= json_encode(array_map(function ($s) { return $s === '' || $s === null ? 'pending' : $s; }, array_column($appStatus, 'status'))) ?>,
-      datasets: [{ label: 'Applications', data: <?= json_encode(array_map('intval', array_column($appStatus, 'count'))) ?>, backgroundColor: [accent, slate, '#157A54', '#B76E08', '#DC3248'], borderWidth: 0, hoverOffset: 6 }]
+      labels: <?= json_encode(array_map(function ($s) { return $s === '' || $s === null ? 'pending' : $s; }, array_column($appStatus, 'status')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+      datasets: [{ label: 'Applications', data: <?= json_encode(array_map('intval', array_column($appStatus, 'count')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: [accent, slate, '#157A54', '#B76E08', '#DC3248'], borderWidth: 0, hoverOffset: 6 }]
     },
     options: { cutout: '68%', plugins: { legend: { position: 'bottom' } } }
   }));
@@ -200,10 +198,10 @@ document.addEventListener('DOMContentLoaded', function () {
   charts.push(new Chart(document.getElementById('userGrowthChart'), {
     type: 'line',
     data: {
-      labels: <?= json_encode(array_reverse(array_column($userGrowth, 'month'))) ?>,
+      labels: <?= json_encode(array_reverse(array_column($userGrowth, 'month')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
       datasets: [
-        { label: 'Clients', data: <?= json_encode(array_map('intval', array_reverse(array_column($userGrowth, 'clients')))) ?>, borderColor: accent, backgroundColor: 'rgba(15,94,140,.12)', fill: true, tension: 0.35, pointRadius: 3 },
-        { label: 'Providers', data: <?= json_encode(array_map('intval', array_reverse(array_column($userGrowth, 'providers')))) ?>, borderColor: soft, backgroundColor: 'rgba(100,116,139,.08)', fill: true, tension: 0.35, pointRadius: 3 }
+        { label: 'Clients', data: <?= json_encode(array_map('intval', array_reverse(array_column($userGrowth, 'clients'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, borderColor: accent, backgroundColor: 'rgba(15,94,140,.12)', fill: true, tension: 0.35, pointRadius: 3 },
+        { label: 'Providers', data: <?= json_encode(array_map('intval', array_reverse(array_column($userGrowth, 'providers'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, borderColor: soft, backgroundColor: 'rgba(100,116,139,.08)', fill: true, tension: 0.35, pointRadius: 3 }
       ]
     },
     options: { plugins: { legend: { position: 'top', align: 'end' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
@@ -212,8 +210,8 @@ document.addEventListener('DOMContentLoaded', function () {
   charts.push(new Chart(document.getElementById('jobsPerClientChart'), {
     type: 'bar',
     data: {
-      labels: <?= json_encode(array_map(function ($id) { return 'Client #' . $id; }, array_column($jobsPerClient, 'client_id'))) ?>,
-      datasets: [{ label: 'Jobs Posted', data: <?= json_encode(array_map('intval', array_column($jobsPerClient, 'job_count'))) ?>, backgroundColor: accent, borderRadius: 10, maxBarThickness: 28 }]
+      labels: <?= json_encode(array_map(function ($id) { return 'Client #' . $id; }, array_column($jobsPerClient, 'client_id')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+      datasets: [{ label: 'Jobs Posted', data: <?= json_encode(array_map('intval', array_column($jobsPerClient, 'job_count')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: accent, borderRadius: 10, maxBarThickness: 28 }]
     },
     options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } }
   }));

@@ -12,7 +12,7 @@ $own = $c && isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] === $id;
 if (!$c || ($c['vetting'] !== 'approved' && !$own && !mk_is_staff())) {
     http_response_code(404);
     include_once("../includes/header.php");
-    echo '<main class="screen"><div class="sv-card"><h1>Contractor not found</h1><p><a href="' . nu_e(nu_url('public/index.php')) . '">Home</a></p></div></main>';
+    echo '<div class="screen"><div class="sv-card"><h1>Contractor not found</h1><p><a href="' . nu_e(nu_url('public/index.php')) . '">Home</a></p></div></div>';
     include_once("../includes/footer.php");
     exit;
 }
@@ -29,7 +29,7 @@ $ver = [
 ];
 include_once("../includes/header.php");
 ?>
-<main class="screen">
+<div class="screen">
   <section class="sv-card ctr-hero">
     <p class="crumbs" style="margin:0 0 12px"><a href="<?= nu_e(nu_url('public/index.php')) ?>">Home</a> / Contractor</p>
     <div class="ctr-hero__top">
@@ -85,5 +85,5 @@ include_once("../includes/header.php");
     <?php endforeach; ?>
     <?php if (!$reviews): ?><p class="muted">No reviews yet. Reviews appear after a client approves a finished job.</p><?php endif; ?>
   </section>
-</main>
+</div>
 <?php include_once("../includes/footer.php"); ?>

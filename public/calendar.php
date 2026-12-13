@@ -78,7 +78,7 @@ $bookLabel = $isProvider ? 'Open provider workspace' : 'Book a service';
 
 include_once("../includes/header.php");
 ?>
-<main class="wrap wxcal-page" id="main"
+<div class="wrap wxcal-page"
       data-wx-api="<?= nu_e($apiUrl) ?>"
       data-icon-sprite="<?= nu_e($iconSprite) ?>"
       data-role="<?= nu_e($role ?: 'guest') ?>">
@@ -336,13 +336,13 @@ include_once("../includes/header.php");
       <?php endif; ?>
     </aside>
   </div>
-</main>
+</div>
 
 <script id="wx-initial-data" type="application/json"><?= json_encode([
     'weather' => $wx,
     'events'  => $events,
     'today'   => $wx['days'][0]['date'] ?? date('Y-m-d'),
-], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
 
 <script>
 (function () {

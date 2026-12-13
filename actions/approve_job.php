@@ -2,9 +2,15 @@
 // actions/approve_job.php — staff decision on a job waiting for approval.
 // New jobs are created with status 'pending'; approve sets it to 'posted'.
 require_once("../config/init.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 requireLogin(STAFF_ROLES);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'])) {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.", 'toast');
+        header("Location: ../public/dashboard.php");
+        exit;
+    }
     $job_id = intval($_POST['job_id']);
 
     $stmt = $pdo->prepare("UPDATE jobs SET status = 'posted' WHERE id = ? AND status = 'pending'");

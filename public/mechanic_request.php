@@ -17,7 +17,7 @@ $taskId = (int) ($_GET['task'] ?? 0);
 $task = null;
 if ($taskId) {
     $acc = mk_task_access($taskId);
-    if (!$acc || $acc[1] !== 'client' || $acc[0]['service'] !== 'mobile-mechanics') { http_response_code(404); include_once("../includes/header.php"); echo '<main class="mr"><div class="mr-app"><section class="mr-state"><h1>Request not found</h1><p><a href="' . nu_e(nu_url('public/bookings.php')) . '">My bookings</a></p></section></div></main>'; include_once("../includes/footer.php"); exit; }
+    if (!$acc || $acc[1] !== 'client' || $acc[0]['service'] !== 'mobile-mechanics') { http_response_code(404); include_once("../includes/header.php"); echo '<div class="mr"><div class="mr-app"><section class="mr-state"><h1>Request not found</h1><p><a href="' . nu_e(nu_url('public/bookings.php')) . '">My bookings</a></p></section></div></div>'; include_once("../includes/footer.php"); exit; }
     $task = $acc[0];
     $svc = $task['category'];
 } else {
@@ -58,7 +58,7 @@ if ($prefillAddr === '' && $isClient) {
 }
 include_once("../includes/header.php");
 ?>
-<main class="mr" id="request">
+<div class="mr" id="request">
   <div class="mr-app">
     <a class="mr-back" href="<?= nu_e(nu_url('public/mechanics.php')) ?>"><?= nu_icon('chevron-left') ?> All mechanic services</a>
     <?= nu_steps($steps, $at, 'mr-steps') ?>
@@ -203,7 +203,7 @@ include_once("../includes/header.php");
       <p class="msheet__fine"><?= nu_icon('lock-fill') ?> <?= $road ? 'Cancel any time before a technician accepts.' : 'Nothing is booked or charged until you approve a quote.' ?></p>
     </div>
   </dialog>
-</main>
+</div>
 <script src="<?= nu_e(nu_asset('public/assets/map-picker.js')) ?>" defer></script>
 <script src="<?= nu_e(nu_asset('public/assets/mech.js')) ?>" defer></script>
 <?php if ($state === ''): ?>

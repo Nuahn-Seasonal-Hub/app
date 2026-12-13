@@ -73,14 +73,9 @@ if (!function_exists('nu_recaptcha_config')) {
             ];
         }
 
-        $remoteIp = '';
-        if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-            $remoteIp = trim((string) $_SERVER['HTTP_CF_CONNECTING_IP']);
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $remoteIp = trim(explode(',', (string) $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
-        } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-            $remoteIp = trim((string) $_SERVER['REMOTE_ADDR']);
-        }
+        $remoteIp = function_exists('nu_trusted_client_ip')
+            ? nu_trusted_client_ip()
+            : trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
 
         $postData = http_build_query([
             'secret'   => $cfg['secret_key'],
@@ -134,10 +129,19 @@ if (!function_exists('nu_recaptcha_config')) {
             ];
         }
 
-        $score = isset($json['score']) ? (float) $json['score'] : 1.0;
+        if (!isset($json['score']) || !is_numeric($json['score'])) {
+            error_log('nu_recaptcha missing score for action=' . $expectedAction);
+            return [
+                'ok'      => false,
+                'score'   => null,
+                'error'   => 'Security check did not return a valid score. Please refresh and try again.',
+                'skipped' => false,
+            ];
+        }
+        $score = (float) $json['score'];
         $gotAction = (string) ($json['action'] ?? '');
 
-        if ($expectedAction !== '' && $gotAction !== '' && $gotAction !== $expectedAction) {
+        if ($expectedAction !== '' && $gotAction !== $expectedAction) {
             error_log('nu_recaptcha action mismatch: expected=' . $expectedAction . ' got=' . $gotAction);
             return [
                 'ok'      => false,

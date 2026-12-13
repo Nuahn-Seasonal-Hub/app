@@ -59,7 +59,14 @@ class StripeProvider implements PaymentProvider {
         $ch = curl_init('https://api.stripe.com/v1' . $path);
         $headers = ['Authorization: Bearer ' . $this->secret, 'Stripe-Version: 2024-06-20'];
         if ($idem) $headers[] = 'Idempotency-Key: ' . $idem;
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers]);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CUSTOMREQUEST  => $method,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
         if ($method === 'POST') curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($params));
         $raw = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -82,7 +89,12 @@ class StripeProvider implements PaymentProvider {
         [$c, $b] = $this->call('GET', '/payment_intents/' . rawurlencode($ref));
         if ($c !== 200) return ['status' => 'failed', 'message' => $this->err($b)];
         $map = ['requires_capture' => 'authorized', 'succeeded' => 'captured', 'canceled' => 'canceled'];
-        return ['status' => $map[$b['status'] ?? ''] ?? 'requires_action', 'client_secret' => $b['client_secret'] ?? null];
+        return [
+            'status'            => $map[$b['status'] ?? ''] ?? 'requires_action',
+            'client_secret'     => $b['client_secret'] ?? null,
+            'amount_capturable' => isset($b['amount_capturable']) ? (int) $b['amount_capturable'] : null,
+            'currency'          => isset($b['currency']) ? strtolower((string) $b['currency']) : null,
+        ];
     }
     public function capture($ref, $amountCents, $idem) {
         [$c, $b] = $this->call('POST', '/payment_intents/' . rawurlencode($ref) . '/capture', ['amount_to_capture' => (int) $amountCents], $idem);
@@ -121,15 +133,15 @@ class StripeProvider implements PaymentProvider {
     }
 }
 
-/** Keys from Admin DB settings -> env -> config/payments.local.php. Never logged or echoed. */
+/** Keys from immutable env vars -> config/payments.local.php -> Admin DB settings. Never logged or echoed. */
 function mk_pay_config($refresh = false) {
     static $cfg = null;
     if ($cfg !== null && !$refresh) return $cfg;
     $cfg = [
-        'secret'      => nu_setting_get('stripe_secret') ?: (string) getenv('STRIPE_SECRET_KEY'),
-        'publishable' => nu_setting_get('stripe_publishable') ?: (string) getenv('STRIPE_PUBLISHABLE_KEY'),
-        'webhook'     => nu_setting_get('stripe_webhook_secret') ?: (string) getenv('STRIPE_WEBHOOK_SECRET'),
-        'force'       => nu_setting_get('payments_mode') ?: (string) getenv('NUAHN_PAYMENTS'),
+        'secret'      => trim((string) getenv('STRIPE_SECRET_KEY')) ?: nu_setting_get('stripe_secret'),
+        'publishable' => trim((string) getenv('STRIPE_PUBLISHABLE_KEY')) ?: nu_setting_get('stripe_publishable'),
+        'webhook'     => trim((string) getenv('STRIPE_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_webhook_secret'),
+        'force'       => trim((string) getenv('NUAHN_PAYMENTS')) ?: nu_setting_get('payments_mode'),
     ];
     $file = __DIR__ . '/../../config/payments.local.php';
     if (($cfg['secret'] === '' || $cfg['publishable'] === '') && is_file($file)) {
@@ -145,21 +157,41 @@ function mk_pay_config($refresh = false) {
 }
 function mk_pay_mode() {
     $c = mk_pay_config();
+    $isProd = strtolower(trim((string) getenv('APP_ENV'))) === 'production';
+    $hasKeys = (bool) (preg_match('/^(sk|rk)_(test|live)_/', $c['secret']) && preg_match('/^pk_(test|live)_/', $c['publishable']));
+    $hasLiveKeys = (bool) (preg_match('/^(sk|rk)_live_/', $c['secret']) && preg_match('/^pk_live_/', $c['publishable']));
+
+    if ($isProd) {
+        if ($c['force'] === 'sandbox' || !$hasLiveKeys) {
+            throw new MkError('Live card payments are required in production but are not properly configured.', 503);
+        }
+        return 'stripe';
+    }
+    if ($c['force'] === 'stripe') {
+        if (!$hasKeys) {
+            throw new MkError('Stripe payments are forced on, but valid Stripe keys are not configured.', 503);
+        }
+        return 'stripe';
+    }
     if ($c['force'] === 'sandbox') return 'sandbox';
-    return (preg_match('/^sk_(test|live)_/', $c['secret']) && preg_match('/^pk_(test|live)_/', $c['publishable'])) ? 'stripe' : 'sandbox';
+    return $hasKeys ? 'stripe' : 'sandbox';
 }
 function mk_pay_provider($name = null) {
     $name = $name ?: mk_pay_mode();
     if ($name === 'stripe') {
         $c = mk_pay_config();
-        if (!preg_match('/^sk_/', $c['secret'])) throw new MkError('Card payments are not configured.', 409);
+        if (!preg_match('/^(sk|rk)_/', $c['secret'])) throw new MkError('Card payments are not configured.', 503);
         return new StripeProvider($c['secret'], $c['publishable']);
     }
     return new SandboxProvider();
 }
 /** HTML label shown wherever payment is collected while the sandbox is active. */
 function mk_pay_label_html() {
-    if (mk_pay_mode() !== 'sandbox') return '';
+    try {
+        if (mk_pay_mode() !== 'sandbox') return '';
+    } catch (Throwable $e) {
+        return '<span class="chip chip--danger">Payments unavailable</span>';
+    }
     return '<span class="chip chip--warning">Test payments</span>';
 }
 
@@ -173,33 +205,59 @@ function mk_payment_event($paymentId, $event, $amount = null, $ref = null, $idem
     mk_db()->prepare('INSERT INTO payment_events (payment_id, event, amount, ref, idem_key, note) VALUES (?,?,?,?,?,?)')
         ->execute([(int) $paymentId, substr($event, 0, 40), $amount, $ref, $idem, substr((string) $note, 0, 255)]);
 }
-/** Single place that changes payments.state; mirrors it to tasks.payment_status. */
-function mk_payment_set(array $pay, $state, array $set = []) {
+/** Single place that changes payments.state; mirrors it to tasks.payment_status. Supports atomic expected-state guard. */
+function mk_payment_set(array $pay, $state, array $set = [], ?array $expectedStates = null) {
+    static $allowedCols = [
+        'processor_ref', 'authorized_at', 'captured_amount', 'refunded_amount', 'commission',
+        'commission_pct', 'payout_amount', 'captured_at', 'payout_status', 'payout_ref',
+        'released_at', 'refunded_at', 'contractor_id',
+    ];
     $cols = ['state = ?']; $args = [$state];
     foreach ($set as $c => $v) {
-        if (!preg_match('/^[a-z_]+$/', $c)) continue;
-        if ($v === '@now') $cols[] = "$c = NOW()"; else { $cols[] = "$c = ?"; $args[] = $v; }
+        if (!in_array($c, $allowedCols, true)) continue;
+        if ($v === '@now') $cols[] = "$c = NOW()";
+        elseif ($v === null) $cols[] = "$c = NULL";
+        else { $cols[] = "$c = ?"; $args[] = $v; }
     }
     $args[] = (int) $pay['id'];
-    mk_db()->prepare('UPDATE payments SET ' . implode(', ', $cols) . ' WHERE id = ?')->execute($args);
+    $where = 'WHERE id = ?';
+    if ($expectedStates !== null && $expectedStates !== []) {
+        $where .= ' AND state IN (' . implode(',', array_fill(0, count($expectedStates), '?')) . ')';
+        foreach ($expectedStates as $es) $args[] = $es;
+    }
+    $st = mk_db()->prepare('UPDATE payments SET ' . implode(', ', $cols) . ' ' . $where);
+    $st->execute($args);
+    if ($expectedStates !== null && $st->rowCount() !== 1) {
+        return false;
+    }
     mk_db()->prepare('UPDATE tasks SET payment_status = ? WHERE id = ?')->execute([$state, (int) $pay['task_id']]);
+    return true;
 }
 
 /** Create or refresh the (unauthorised) payment row for a task at the given pre-tax subtotal. */
-function mk_payment_prepare($taskId, $clientId, $contractorId, $subtotal, $tax) {
+function mk_payment_prepare($taskId, $clientId, $contractorId, $subtotal, $tax, $commissionPct = null) {
     $subtotal = mk_money($subtotal); $tax = mk_money($tax);
-    $sp = mk_split($subtotal);
+    if ($commissionPct === null) {
+        $tRow = mk_task($taskId);
+        $commissionPct = ($tRow && ($tRow['mode'] ?? '') === 'seasonal') ? MK_PREMIUM_COMMISSION_PCT : MK_COMMISSION_PCT;
+    }
+    $sp = mk_split($subtotal, (float) $commissionPct);
     $provider = mk_pay_mode();
     $cur = mk_payment($taskId);
     if ($cur && in_array($cur['state'], ['authorized', 'captured', 'released', 'partially_refunded', 'disputed'], true)) {
         throw new MkError('This job already has funds held.', 409);
     }
+    // Cancel any orphaned unpaid Stripe PaymentIntent before replacing processor_ref
+    if ($cur && $cur['provider'] === 'stripe' && !empty($cur['processor_ref'])) {
+        try { mk_pay_provider('stripe')->void($cur['processor_ref'], 'void-' . $cur['processor_ref']); } catch (Throwable $e) { error_log('cancel superseded PI: ' . $e->getMessage()); }
+    }
+    $total = (mk_cents($subtotal) + mk_cents($tax)) / 100;
     if ($cur) {
         mk_db()->prepare("UPDATE payments SET contractor_id = ?, provider = ?, state = 'unpaid', subtotal = ?, tax = ?, total = ?, commission_pct = ?, commission = ?, payout_amount = ?, processor_ref = NULL WHERE id = ?")
-            ->execute([$contractorId, $provider, $subtotal, $tax, mk_money($subtotal + $tax), $sp['pct'], $sp['commission'], $sp['payout'], $cur['id']]);
+            ->execute([$contractorId, $provider, $subtotal, $tax, $total, $sp['pct'], $sp['commission'], $sp['payout'], $cur['id']]);
     } else {
         mk_db()->prepare("INSERT INTO payments (task_id, client_id, contractor_id, provider, state, subtotal, tax, total, commission_pct, commission, payout_amount) VALUES (?,?,?,?, 'unpaid', ?,?,?,?,?,?)")
-            ->execute([(int) $taskId, (int) $clientId, $contractorId, $provider, $subtotal, $tax, mk_money($subtotal + $tax), $sp['pct'], $sp['commission'], $sp['payout']]);
+            ->execute([(int) $taskId, (int) $clientId, $contractorId, $provider, $subtotal, $tax, $total, $sp['pct'], $sp['commission'], $sp['payout']]);
     }
     return mk_payment($taskId);
 }
@@ -213,7 +271,8 @@ function mk_payment_authorize($taskId, array $opts = []) {
     $pay = mk_payment($taskId);
     if (!$pay) throw new MkError('No payment is prepared for this job.', 409);
     $prov = mk_pay_provider($pay['provider']);
-    $idem = 'auth-' . $pay['id'] . '-' . bin2hex(random_bytes(4));
+    $offerSeed = (int) ($opts['offer_id'] ?? 0);
+    $idem = 'auth-' . $pay['id'] . '-' . $offerSeed . '-' . mk_cents($pay['total']);
     $r = $prov->authorize(['amount_cents' => mk_cents($pay['total']), 'currency' => $pay['currency'], 'task_id' => $taskId, 'idem' => $idem, 'test_card' => $opts['test_card'] ?? '', 'description' => 'Nuahn job ' . $taskId]);
     if ($r['status'] === 'authorized') {
         mk_payment_set($pay, 'authorized', ['processor_ref' => $r['ref'], 'authorized_at' => '@now']);
@@ -230,7 +289,7 @@ function mk_payment_authorize($taskId, array $opts = []) {
     return $r;
 }
 
-/** Stripe only: after the client confirms the card (return URL) or the webhook fires, check the PaymentIntent and mark the hold. */
+/** Stripe only: after the client confirms the card (return URL) or the webhook fires, check the PaymentIntent and mark the hold atomically. */
 function mk_payment_confirm($taskId) {
     $pay = mk_payment($taskId);
     if (!$pay || !$pay['processor_ref']) return false;
@@ -238,9 +297,22 @@ function mk_payment_confirm($taskId) {
     if ($pay['state'] !== 'unpaid' && $pay['state'] !== 'failed') return false;
     $s = mk_pay_provider($pay['provider'])->status($pay['processor_ref']);
     if (($s['status'] ?? '') === 'authorized') {
-        mk_payment_set($pay, 'authorized', ['authorized_at' => '@now']);
-        mk_payment_event($pay['id'], 'authorized', $pay['total'], $pay['processor_ref'], null, 'confirmed');
-        mk_audit('payment.authorized', 'payment', $pay['id'], 'stripe hold confirmed', null, 'system');
+        // Verify Stripe's capturable amount and currency match our DB record
+        if ($pay['provider'] === 'stripe') {
+            if (isset($s['amount_capturable']) && $s['amount_capturable'] !== null && (int) $s['amount_capturable'] !== mk_cents($pay['total'])) {
+                error_log('mk_payment_confirm amount mismatch on task ' . $taskId . ': expected ' . mk_cents($pay['total']) . ', got ' . $s['amount_capturable']);
+                return false;
+            }
+            if (!empty($s['currency']) && strtolower((string) $s['currency']) !== strtolower((string) $pay['currency'])) {
+                error_log('mk_payment_confirm currency mismatch on task ' . $taskId);
+                return false;
+            }
+        }
+        $moved = mk_payment_set($pay, 'authorized', ['authorized_at' => '@now'], ['unpaid', 'failed']);
+        if ($moved) {
+            mk_payment_event($pay['id'], 'authorized', $pay['total'], $pay['processor_ref'], 'conf-' . $pay['processor_ref'], 'confirmed');
+            mk_audit('payment.authorized', 'payment', $pay['id'], 'stripe hold confirmed', null, 'system');
+        }
         return true;
     }
     return false;
@@ -248,26 +320,30 @@ function mk_payment_confirm($taskId) {
 
 /**
  * Capture the held funds. $shareSubtotal = the pre-tax amount the contractor is paid for (default: everything).
- * Commission is 12% of the captured pre-tax share; tax is captured pro rata; anything not captured is released back.
- * Sandbox: payout is simulated as paid at once (state 'released'). Stripe: payout stays 'pending' until Ops marks it paid
- * (Connect transfers are pending work).
+ * Uses integer cents to eliminate float rounding drift and processor_ref-scoped idempotency keys.
  */
 function mk_payment_capture($taskId, $shareSubtotal = null, $why = 'approved') {
     $pay = mk_payment($taskId);
     if (!$pay) throw new MkError('No payment exists for this job.', 409);
     if (!in_array($pay['state'], ['authorized', 'disputed'], true)) throw new MkError('Funds are not held for this job.', 409);
-    $sub = (float) $pay['subtotal'];
-    $share = $shareSubtotal === null ? $sub : max(0.0, min($sub, (float) $shareSubtotal));
-    $tax = $sub > 0 ? mk_money((float) $pay['tax'] * $share / $sub) : 0.0;
-    $capture = mk_money($share + $tax);
+    $subCents = mk_cents($pay['subtotal']);
+    $taxTotalCents = mk_cents($pay['tax']);
+    $totalCents = mk_cents($pay['total']);
+    $shareCents = $shareSubtotal === null ? $subCents : max(0, min($subCents, mk_cents($shareSubtotal)));
+    $taxCents = $subCents > 0 ? (int) round($taxTotalCents * $shareCents / $subCents) : 0;
+    $captureCents = min($totalCents, $shareCents + $taxCents);
+    $share = $shareCents / 100;
+    $capture = $captureCents / 100;
     $prov = mk_pay_provider($pay['provider']);
-    $idem = 'cap-' . $pay['id'];
-    if ($capture <= 0) { return mk_payment_void($taskId, $why); }
-    $r = $prov->capture($pay['processor_ref'], mk_cents($capture), $idem);
+    $refKey = $pay['processor_ref'] ?: ('p' . $pay['id']);
+    $idem = 'cap-' . $refKey . '-' . $captureCents;
+    if ($captureCents <= 0) { return mk_payment_void($taskId, $why); }
+    $r = $prov->capture($pay['processor_ref'], $captureCents, $idem);
     if (empty($r['ok'])) throw new MkError('The payment could not be captured: ' . ($r['message'] ?? 'processor error') . ' Ops has been notified.', 409);
     $sp = mk_split($share, (float) $pay['commission_pct']);
-    $refunded = mk_money((float) $pay['total'] - $capture);
-    $partial = $refunded > 0.004;
+    $refundedCents = max(0, $totalCents - $captureCents);
+    $refunded = $refundedCents / 100;
+    $partial = $refundedCents > 0;
     $sandbox = $prov->isSandbox();
     mk_payment_set($pay, $sandbox ? ($partial ? 'partially_refunded' : 'released') : ($partial ? 'partially_refunded' : 'captured'), [
         'captured_amount' => $capture, 'refunded_amount' => $refunded, 'commission' => $sp['commission'], 'payout_amount' => $sp['payout'],
@@ -279,20 +355,21 @@ function mk_payment_capture($taskId, $shareSubtotal = null, $why = 'approved') {
     return mk_payment($taskId);
 }
 
-/** Cancel an unused hold; the client is not charged. */
+/** Cancel an unused hold; the client is not charged. Idempotency key is tied to processor_ref so reopened jobs never collide. */
 function mk_payment_void($taskId, $why = 'cancelled') {
     $pay = mk_payment($taskId);
     if (!$pay) return null;
     if (!in_array($pay['state'], ['authorized', 'disputed', 'unpaid', 'failed'], true)) return $pay;
+    $refKey = $pay['processor_ref'] ?: ('p' . $pay['id']);
+    $idem = 'void-' . $refKey;
     if (in_array($pay['state'], ['authorized', 'disputed'], true) && $pay['processor_ref']) {
-        $r = mk_pay_provider($pay['provider'])->void($pay['processor_ref'], 'void-' . $pay['id']);
+        $r = mk_pay_provider($pay['provider'])->void($pay['processor_ref'], $idem);
         if (empty($r['ok'])) throw new MkError('The hold could not be released: ' . ($r['message'] ?? 'processor error'), 409);
     } elseif ($pay['processor_ref'] && $pay['provider'] === 'stripe') {
-        // intent was created but the card step never finished: cancel it quietly
-        try { mk_pay_provider('stripe')->void($pay['processor_ref'], 'void-' . $pay['id']); } catch (Throwable $e) {}
+        try { mk_pay_provider('stripe')->void($pay['processor_ref'], $idem); } catch (Throwable $e) {}
     }
     mk_payment_set($pay, 'refunded', ['refunded_amount' => $pay['state'] === 'authorized' || $pay['state'] === 'disputed' ? $pay['total'] : 0, 'refunded_at' => '@now', 'payout_status' => 'none', 'payout_amount' => 0, 'commission' => 0]);
-    mk_payment_event($pay['id'], 'voided', $pay['total'], null, 'void-' . $pay['id'], $why);
+    mk_payment_event($pay['id'], 'voided', $pay['total'], null, $idem, $why);
     mk_audit('payment.voided', 'payment', $pay['id'], $why);
     return mk_payment($taskId);
 }
@@ -301,23 +378,48 @@ function mk_payment_void($taskId, $why = 'cancelled') {
 function mk_payment_adjust($taskId, $deltaSubtotal) {
     $pay = mk_payment($taskId);
     if (!$pay || $pay['state'] !== 'authorized') throw new MkError('There is no active hold to adjust.', 409);
-    $sub = mk_money((float) $pay['subtotal'] + $deltaSubtotal);
-    [$gst, $pst] = mk_tax($sub); $tax = mk_money($gst + $pst);
-    $total = mk_money($sub + $tax);
-    $r = mk_pay_provider($pay['provider'])->adjust($pay['processor_ref'], mk_cents($total), 'adj-' . $pay['id'] . '-' . mk_cents($total));
+    $subCents = mk_cents($pay['subtotal']) + mk_cents($deltaSubtotal);
+    $sub = $subCents / 100;
+    if ($sub <= 0 || $sub > (MK_MAX_PRICE * 2)) throw new MkError('Adjusted total is out of allowed bounds.', 400);
+    [$gst, $pst] = mk_tax($sub); $tax = (mk_cents($gst) + mk_cents($pst)) / 100;
+    $total = (mk_cents($sub) + mk_cents($tax)) / 100;
+    $refKey = $pay['processor_ref'] ?: ('p' . $pay['id']);
+    $idem = 'adj-' . $refKey . '-' . mk_cents($total);
+    $r = mk_pay_provider($pay['provider'])->adjust($pay['processor_ref'], mk_cents($total), $idem);
     if (empty($r['ok'])) throw new MkError('The held amount could not be increased: ' . ($r['message'] ?? 'processor error') . ' Ask the client to pay the extra separately, or decline the extra work.', 409);
     $sp = mk_split($sub, (float) $pay['commission_pct']);
     mk_db()->prepare('UPDATE payments SET subtotal = ?, tax = ?, total = ?, commission = ?, payout_amount = ? WHERE id = ?')->execute([$sub, $tax, $total, $sp['commission'], $sp['payout'], $pay['id']]);
     mk_db()->prepare('UPDATE tasks SET agreed_amount = ?, tax_amount = ? WHERE id = ?')->execute([$sub, $tax, (int) $taskId]);
-    mk_payment_event($pay['id'], 'adjusted', $total, null, 'adj-' . $pay['id'], 'hold re-sized for approved extra work');
+    mk_payment_event($pay['id'], 'adjusted', $total, null, $idem, 'hold re-sized for approved extra work');
     mk_audit('payment.adjusted', 'payment', $pay['id'], 'new total ' . number_format($total, 2));
 }
 
 function mk_payout_mark_paid($taskId, $ref = '') {
-    $pay = mk_payment($taskId);
-    if (!$pay || $pay['payout_status'] !== 'pending') throw new MkError('There is no pending payout for this job.', 409);
-    $newState = $pay['state'] === 'captured' ? 'released' : $pay['state'];
-    mk_payment_set($pay, $newState, ['payout_status' => 'paid', 'payout_ref' => mk_clean($ref, 100) ?: 'manual', 'released_at' => '@now']);
-    mk_payment_event($pay['id'], 'payout_paid', $pay['payout_amount'], mk_clean($ref, 100), null, 'marked paid by ops');
+    if (!mk_is_staff()) throw new MkError('Operations access is for Nuahn staff.', 403);
+    $db = mk_db();
+    $db->beginTransaction();
+    try {
+        $st = $db->prepare("SELECT * FROM payments WHERE task_id = ? FOR UPDATE");
+        $st->execute([(int) $taskId]);
+        $pay = $st->fetch();
+        if (!$pay || $pay['payout_status'] !== 'pending') {
+            $db->rollBack();
+            throw new MkError('There is no pending payout for this job.', 409);
+        }
+        $newState = $pay['state'] === 'captured' ? 'released' : $pay['state'];
+        $cleanRef = mk_clean($ref, 100) ?: 'manual';
+        $upd = $db->prepare("UPDATE payments SET state = ?, payout_status = 'paid', payout_ref = ?, released_at = NOW() WHERE id = ? AND payout_status = 'pending'");
+        $upd->execute([$newState, $cleanRef, (int) $pay['id']]);
+        if ($upd->rowCount() !== 1) {
+            $db->rollBack();
+            throw new MkError('This payout was already updated.', 409);
+        }
+        $db->prepare('UPDATE tasks SET payment_status = ? WHERE id = ?')->execute([$newState, (int) $pay['task_id']]);
+        mk_payment_event($pay['id'], 'payout_paid', $pay['payout_amount'], $cleanRef, 'po-' . $pay['id'], 'marked paid by ops');
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
     mk_audit('payout.paid', 'payment', $pay['id'], 'job ' . $taskId);
 }

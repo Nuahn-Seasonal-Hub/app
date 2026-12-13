@@ -1,10 +1,13 @@
 FROM php:8.2-apache
 
-# Install MariaDB server and client
-RUN apt-get update && apt-get install -y mariadb-server mariadb-client && rm -rf /var/lib/apt/lists/*
+# Install MariaDB server/client and image-processing libraries required by GD (JPEG/PNG/WebP) + EXIF
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends mariadb-server mariadb-client libpng-dev libjpeg62-turbo-dev libwebp-dev curl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install PDO MySQL extension and OPcache
-RUN docker-php-ext-install pdo pdo_mysql opcache
+# Install PDO MySQL, OPcache, GD (with JPEG + WebP), and EXIF extensions
+RUN docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo pdo_mysql opcache gd exif
 
 # Enable Apache mod_rewrite, plus compression and caching headers (ensure single prefork MPM)
 RUN rm -f /etc/apache2/mods-enabled/mpm_*.load /etc/apache2/mods-enabled/mpm_*.conf \
@@ -25,17 +28,22 @@ WORKDIR /var/www/html
 # Copy all app files
 COPY . .
 
-# Remove local db.php — generated at runtime
-RUN rm -f config/db.php
+# Remove any local secret files — configured strictly via runtime env vars
+RUN rm -f config/db.php config/*.local.php config/azure_face.php .mcp.json
 
-# Ensure uploads dir is writable (on Fly the entrypoint moves it onto the /data volume)
-RUN mkdir -p uploads/jobs && chown -R www-data:www-data /var/www/html
+# Keep application source read-only for www-data; only uploads/ is writable
+RUN mkdir -p uploads/jobs \
+    && chown -R root:root /var/www/html \
+    && chown -R www-data:www-data /var/www/html/uploads
 
 # Copy entrypoint (strip any CRLF line endings so Linux exec always succeeds)
 COPY docker-entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+  CMD curl -fsS http://127.0.0.1/public/health.php || exit 1
 
 # The entrypoint traps SIGTERM/SIGINT to stop Apache and shut MariaDB down cleanly
 # (the php:apache base image defaults to SIGWINCH, which would skip that).

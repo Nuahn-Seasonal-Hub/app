@@ -34,7 +34,7 @@ if (!csrf_validate($token)) {
         echo json_encode(['success' => false, 'message' => 'Invalid security token.']);
         exit;
     }
-    $_SESSION['flash_error'] = 'Invalid security token.';
+    flashError('Invalid security token.');
     header("Location: schedule.php");
     exit;
 }
@@ -50,7 +50,7 @@ $respond = function (bool $ok, string $msg) use ($isAjax) {
         echo json_encode(['success' => $ok, 'message' => $msg]);
         exit;
     }
-    $_SESSION[$ok ? 'flash_success' : 'flash_error'] = $msg;
+    if ($ok) { flashSuccess($msg); } else { flashError($msg); }
     header("Location: schedule.php");
     exit;
 };

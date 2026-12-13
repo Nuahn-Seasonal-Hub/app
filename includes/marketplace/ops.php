@@ -14,9 +14,13 @@ function mk_require_staff() {
 
 // ---------- contractor profile (provider side) ----------
 function mk_profile_save($uid, array $in) {
-    mk_profile_ensure($uid);
+    $p = mk_profile_ensure($uid);
     $trades = array_values(array_intersect(array_map('trim', (array) ($in['trades'] ?? [])), ['snow-removal', 'mobile-mechanics']));
     if (!$trades) throw new MkError('Choose at least one service you offer.');
+    // Prevent approved snow-removal contractors from adding mobile-mechanics without a verified trade licence
+    if (($p['vetting_status'] ?? '') === 'approved' && in_array('mobile-mechanics', $trades, true) && ($p['chk_licence'] ?? '') !== 'ok') {
+        throw new MkError('Upload and verify a mechanic trade licence before adding Mobile Mechanics to an approved profile.', 403);
+    }
     $addr = mk_clean($in['base_address'] ?? '', 255);
     if (mb_strlen($addr) < 5) throw new MkError('Enter your base address (where you start your jobs from).');
     $radius = max(1, min(100, (int) ($in['radius_km'] ?? MK_DEFAULT_RADIUS_KM)));
@@ -97,31 +101,58 @@ function mk_disputes_list($status = 'open') {
  */
 function mk_dispute_resolve($disputeId, $resolution, $share, $note) {
     mk_require_staff();
-    $st = mk_db()->prepare('SELECT * FROM disputes WHERE id = ?'); $st->execute([(int) $disputeId]);
-    $d = $st->fetch();
-    if (!$d) throw new MkError('That dispute was not found.', 404);
-    if ($d['status'] === 'resolved') throw new MkError('That dispute is already resolved.', 409);
-    $t = mk_task($d['task_id']);
-    $pay = mk_payment($d['task_id']);
-    if (!$t || $t['status'] !== 'disputed') throw new MkError('The job is not in dispute.', 409);
-    if (!$pay || !in_array($pay['state'], ['disputed', 'authorized'], true)) throw new MkError('No held funds to settle on this job.', 409);
     $note = mk_clean($note, 500);
     if ($note === '') throw new MkError('Add a short note explaining the decision.');
-    $shareAmt = null;
-    if ($resolution === 'release') {
-        mk_payment_capture($t['id'], null, 'dispute: release');
-        mk_transition($t['id'], ['disputed'], 'approved', ['approved_at' => '@now'], 'dispute released to contractor');
-    } elseif ($resolution === 'refund') {
-        mk_payment_void($t['id'], 'dispute: refund');
-        mk_transition($t['id'], ['disputed'], 'cancelled', ['cancelled_at' => '@now', 'cancel_reason' => 'Dispute resolved: refunded'], 'dispute refunded to client');
-    } elseif ($resolution === 'split') {
-        $shareAmt = mk_money($share);
-        if ($shareAmt <= 0 || $shareAmt >= (float) $pay['subtotal']) throw new MkError('For a split, the contractor share must be above $0 and below $' . number_format((float) $pay['subtotal'], 2) . '.');
-        mk_payment_capture($t['id'], $shareAmt, 'dispute: split');
-        mk_transition($t['id'], ['disputed'], 'approved', ['approved_at' => '@now'], 'dispute split');
-    } else throw new MkError('Choose release, refund or split.');
-    mk_db()->prepare("UPDATE disputes SET status = 'resolved', resolution = ?, contractor_share = ?, resolution_note = ?, resolved_by = ?, resolved_at = NOW() WHERE id = ?")
-        ->execute([$resolution, $shareAmt, $note, mk_uid(), (int) $disputeId]);
+    if (!in_array($resolution, ['release', 'refund', 'split'], true)) throw new MkError('Choose release, refund or split.');
+
+    $db = mk_db();
+    $db->beginTransaction();
+    try {
+        $st = $db->prepare('SELECT * FROM disputes WHERE id = ? FOR UPDATE');
+        $st->execute([(int) $disputeId]);
+        $d = $st->fetch();
+        if (!$d) { $db->rollBack(); throw new MkError('That dispute was not found.', 404); }
+        if ($d['status'] === 'resolved') { $db->rollBack(); throw new MkError('That dispute is already resolved.', 409); }
+
+        $ts = $db->prepare('SELECT * FROM tasks WHERE id = ? FOR UPDATE');
+        $ts->execute([(int) $d['task_id']]);
+        $t = $ts->fetch();
+        $ps = $db->prepare('SELECT * FROM payments WHERE task_id = ? FOR UPDATE');
+        $ps->execute([(int) $d['task_id']]);
+        $pay = $ps->fetch();
+
+        if (!$t || $t['status'] !== 'disputed') { $db->rollBack(); throw new MkError('The job is not in dispute.', 409); }
+        if (!$pay || !in_array($pay['state'], ['disputed', 'authorized'], true)) { $db->rollBack(); throw new MkError('No held funds to settle on this job.', 409); }
+
+        $shareAmt = null;
+        if ($resolution === 'split') {
+            $shareAmt = mk_money($share);
+            if ($shareAmt <= 0 || $shareAmt >= (float) $pay['subtotal']) {
+                $db->rollBack();
+                throw new MkError('For a split, the contractor share must be above $0 and below $' . number_format((float) $pay['subtotal'], 2) . '.');
+            }
+        }
+        // Claim dispute resolution atomically under FOR UPDATE lock before mutating Stripe
+        $upd = $db->prepare("UPDATE disputes SET status = 'resolved', resolution = ?, contractor_share = ?, resolution_note = ?, resolved_by = ?, resolved_at = NOW() WHERE id = ? AND status <> 'resolved'");
+        $upd->execute([$resolution, $shareAmt, $note, mk_uid(), (int) $disputeId]);
+        if ($upd->rowCount() !== 1) { $db->rollBack(); throw new MkError('That dispute was already resolved.', 409); }
+
+        if ($resolution === 'release') {
+            mk_payment_capture($t['id'], null, 'dispute: release');
+            mk_transition($t['id'], ['disputed'], 'approved', ['approved_at' => '@now'], 'dispute released to contractor');
+        } elseif ($resolution === 'refund') {
+            mk_payment_void($t['id'], 'dispute: refund');
+            mk_transition($t['id'], ['disputed'], 'cancelled', ['cancelled_at' => '@now', 'cancel_reason' => 'Dispute resolved: refunded'], 'dispute refunded to client');
+        } else {
+            mk_payment_capture($t['id'], $shareAmt, 'dispute: split');
+            mk_transition($t['id'], ['disputed'], 'approved', ['approved_at' => '@now'], 'dispute split');
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+
     mk_audit('dispute.resolved', 'task', $t['id'], $resolution . ($shareAmt !== null ? ' share ' . number_format($shareAmt, 2) : '') . ': ' . $note);
     if ($t['contractor_id']) mk_profile_refresh_stats($t['contractor_id']);
     $human = ['release' => 'released to the contractor', 'refund' => 'refunded to you in full', 'split' => 'split between you and the contractor'][$resolution];

@@ -38,7 +38,7 @@ if (!csrf_validate($token)) {
         echo json_encode(['success' => false, 'message' => 'Invalid security token.']);
         exit;
     }
-    $_SESSION['flash_error'] = 'Invalid security token.';
+    flashError('Invalid security token.');
     header("Location: schedule.php");
     exit;
 }
@@ -59,7 +59,7 @@ if ($eventId <= 0 || $startDatetime === '') {
         echo json_encode(['success' => false, 'message' => $msg]);
         exit;
     }
-    $_SESSION['flash_error'] = $msg;
+    flashError($msg);
     header("Location: schedule.php");
     exit;
 }
@@ -73,7 +73,7 @@ if (!$event) {
         echo json_encode(['success' => false, 'message' => 'Event not found.']);
         exit;
     }
-    $_SESSION['flash_error'] = 'Event not found.';
+    flashError('Event not found.');
     header("Location: schedule.php");
     exit;
 }
@@ -84,7 +84,7 @@ if (!$isStaff && (int) $event['user_id'] !== $userId) {
         echo json_encode(['success' => false, 'message' => 'Permission denied.']);
         exit;
     }
-    $_SESSION['flash_error'] = 'Permission denied.';
+    flashError('Permission denied.');
     header("Location: schedule.php");
     exit;
 }
@@ -137,6 +137,6 @@ if ($isJson) {
     exit;
 }
 
-$_SESSION[$ok ? 'flash_success' : 'flash_error'] = $ok ? 'Event updated successfully.' : 'Unable to update event.';
+if ($ok) { flashSuccess('Event updated successfully.'); } else { flashError('Unable to update event.'); }
 header("Location: schedule.php");
 exit;

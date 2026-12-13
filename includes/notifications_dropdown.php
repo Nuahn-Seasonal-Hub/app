@@ -5,20 +5,9 @@ if (!isset($_SESSION['user_id']) || !isset($pdo)) {
 }
 
 $ndUserId = (int) $_SESSION['user_id'];
-$ndItems  = [];
 $ndUnread = 0;
 
 try {
-    $stmt = $pdo->prepare("
-        SELECT id, title, message, type, is_read, related_job_id, created_at
-        FROM notifications
-        WHERE user_id = ?
-        ORDER BY created_at DESC
-        LIMIT 8
-    ");
-    $stmt->execute([$ndUserId]);
-    $ndItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
     $cStmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
     $cStmt->execute([$ndUserId]);
     $ndUnread = (int) $cStmt->fetchColumn();

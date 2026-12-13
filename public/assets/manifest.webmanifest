@@ -1,15 +1,15 @@
 {
   "name": "Nuahn Seasonal Hub",
   "short_name": "Nuahn",
-  "description": "Every season. One trusted hub. Verified local independent pros for Canadian seasonal care.",
-  "start_url": "/public/index.php",
-  "scope": "/",
+  "description": "Every season. One trusted hub. Canadian seasonal care by vetted local pros.",
+  "start_url": "./../index.php",
+  "scope": "./../",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#0A4D4A",
+  "background_color": "#F7F8F7",
+  "theme_color": "#0F5E8C",
+  "orientation": "portrait-primary",
   "icons": [
-    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

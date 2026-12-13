@@ -39,7 +39,7 @@ $checks = [
 ];
 include_once("../includes/header.php");
 ?>
-<main class="st" id="states">
+<div class="st" id="states">
   <header class="st-head">
     <h1>Job states &amp; rules</h1>
     <p>Clients, contractors and admins see the same job state, and payment is shown separately. Each rule links to the screen that shows it.</p>
@@ -82,5 +82,5 @@ include_once("../includes/header.php");
     <ol class="st-checks"><?php foreach ($checks as $c): ?><li><span><?= nu_e($c[0]) ?></span><a href="<?= nu_e($u($c[1])) ?>">See screen <?= nu_icon('arrow-right') ?></a></li><?php endforeach; ?></ol>
     <p class="op-mini"><?= nu_icon('info-circle') ?> Screens show the intended UI states with sample data. The behaviour behind each check is built separately.</p>
   </section>
-</main>
+</div>
 <?php include_once("../includes/footer.php"); ?>

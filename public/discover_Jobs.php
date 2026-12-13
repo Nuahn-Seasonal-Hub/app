@@ -18,7 +18,7 @@ $stmt->execute();
 $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
-<main class="nu-wrap">
+<div class="nu-wrap">
   <?php
     $heroActs = '<a class="btn btn-primary btn-sm" href="jobs.php">' . nu_lucide('layers', 14) . ' List View</a>';
     $cnt = count($jobs);
@@ -31,11 +31,11 @@ $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     <script>
       document.addEventListener('DOMContentLoaded', function () {
-        // Initialize map centered on Accra 
+        // Initialize map centered on Edmonton, AB
         const map = initMap('discoverMap', {
-            lat: 5.6037,
-            lng: -0.1870,
-            zoom: 12
+            lat: 53.5461,
+            lng: -113.4938,
+            zoom: 11
         });
         map.scrollWheelZoom.enable();
 
@@ -65,6 +65,6 @@ $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
         map.addLayer(markers);
       });
     </script>
-</main>
+</div>
 
 <?php include_once("../includes/footer.php"); ?>

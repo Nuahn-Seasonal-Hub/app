@@ -27,7 +27,7 @@ $terms = [
 ];
 include_once("../includes/header.php");
 ?>
-<main class="se" id="snow">
+<div class="se" id="snow">
   <div class="se-head">
     <div>
       <p class="crumbs" style="margin:0 0 8px"><a href="<?= nu_e(nu_service_page_url('snow-removal')) ?>">Winter Snow Removal</a> / Snow event</p>
@@ -134,7 +134,7 @@ include_once("../includes/header.php");
       </div>
     </aside>
   </div>
-</main>
+</div>
 <script>
 (function () {
   var f = document.querySelector('[data-later]'); if (!f) return;

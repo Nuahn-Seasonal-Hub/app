@@ -9,8 +9,51 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $userId      = (int) $_SESSION['user_id'];
+$isStaff     = in_array($_SESSION['role'] ?? '', STAFF_ROLES, true);
 $otherUserId = (int) ($_GET['user_id'] ?? $_POST['receiver_id'] ?? 0);
 $jobId       = (int) ($_GET['job_id'] ?? $_POST['job_id'] ?? 0);
+
+/** Check whether $userId is authorized to message $peerId (staff, prior thread, shared job/application, or shared marketplace task/offer). */
+$canMessagePeer = function (int $peerId) use ($pdo, $userId, $isStaff): bool {
+    if ($peerId <= 0 || $peerId === $userId) return false;
+    if ($isStaff) return true;
+    // Allow if a conversation already exists
+    try {
+        $s = $pdo->prepare("SELECT 1 FROM messages WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?) LIMIT 1");
+        $s->execute([$userId, $peerId, $peerId, $userId]);
+        if ($s->fetchColumn()) return true;
+    } catch (Throwable $e) {}
+    // Allow if linked via legacy jobs/applications
+    try {
+        $s = $pdo->prepare("
+            SELECT 1 FROM jobs j
+            JOIN applications a ON a.job_id = j.id
+            WHERE (j.client_id = ? AND a.provider_id = ?) OR (j.client_id = ? AND a.provider_id = ?)
+            LIMIT 1
+        ");
+        $s->execute([$userId, $peerId, $peerId, $userId]);
+        if ($s->fetchColumn()) return true;
+    } catch (Throwable $e) {}
+    // Allow if linked via marketplace tasks or task_offers
+    try {
+        $s = $pdo->prepare("
+            SELECT 1 FROM tasks t
+            LEFT JOIN task_offers o ON o.task_id = t.id
+            WHERE (t.client_id = ? AND (t.contractor_id = ? OR o.contractor_id = ?))
+               OR (t.client_id = ? AND (t.contractor_id = ? OR o.contractor_id = ?))
+            LIMIT 1
+        ");
+        $s->execute([$userId, $peerId, $peerId, $peerId, $userId, $userId]);
+        if ($s->fetchColumn()) return true;
+    } catch (Throwable $e) {}
+    // Allow contacting an approved vetted contractor
+    try {
+        $s = $pdo->prepare("SELECT 1 FROM contractor_profiles WHERE user_id = ? AND vetting_status = 'approved' LIMIT 1");
+        $s->execute([$peerId]);
+        if ($s->fetchColumn()) return true;
+    } catch (Throwable $e) {}
+    return false;
+};
 
 // Handle message POST (supports both JSON AJAX and normal form POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -32,12 +75,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['success' => false, 'message' => 'Invalid security token.']);
             exit;
         }
-        $_SESSION['flash_error'] = 'Invalid security token.';
+        flashError('Invalid security token.');
         header("Location: chat.php?user_id=" . $recvId . ($jId ? "&job_id=" . $jId : ""));
         exit;
     }
 
     if ($recvId > 0 && $recvId !== $userId && $content !== '') {
+        if (!$canMessagePeer($recvId)) {
+            if ($isAjax) {
+                header('Content-Type: application/json');
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'You can only message users you share an active job or booking with.']);
+                exit;
+            }
+            flashError('You can only message users you share an active job or booking with.');
+            header("Location: inbox.php");
+            exit;
+        }
         try {
             $ins = $pdo->prepare("
                 INSERT INTO messages (sender_id, receiver_id, content, job_id, message_type, is_read, created_at)
@@ -86,11 +140,17 @@ if ($otherUserId <= 0 || $otherUserId === $userId) {
     exit;
 }
 
+if (!$canMessagePeer($otherUserId)) {
+    flashError('You do not have an active conversation or job relationship with that user.');
+    header("Location: inbox.php");
+    exit;
+}
+
 $otherUser = null;
 try {
     $uStmt = $pdo->prepare("
-        SELECT id, role, photo, email,
-               COALESCE(NULLIF(TRIM(CONCAT(COALESCE(firstname, ''), ' ', COALESCE(lastname, ''))), ''), name, email) AS display_name
+        SELECT id, role, photo,
+               COALESCE(NULLIF(TRIM(CONCAT(COALESCE(firstname, ''), ' ', COALESCE(lastname, ''))), ''), NULLIF(TRIM(name), ''), 'Nuahn Member') AS display_name
         FROM users WHERE id = ? LIMIT 1
     ");
     $uStmt->execute([$otherUserId]);
@@ -106,8 +166,22 @@ if (!$otherUser) {
 $jobContext = null;
 if ($jobId > 0) {
     try {
-        $jStmt = $pdo->prepare("SELECT id, title, status FROM jobs WHERE id = ? LIMIT 1");
-        $jStmt->execute([$jobId]);
+        if ($isStaff) {
+            $jStmt = $pdo->prepare("SELECT id, title, status FROM jobs WHERE id = ? LIMIT 1");
+            $jStmt->execute([$jobId]);
+        } else {
+            $jStmt = $pdo->prepare("
+                SELECT j.id, j.title, j.status
+                FROM jobs j
+                WHERE j.id = ?
+                  AND (
+                      j.client_id = ?
+                      OR EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id AND a.provider_id = ?)
+                  )
+                LIMIT 1
+            ");
+            $jStmt->execute([$jobId, $userId, $userId]);
+        }
         $jobContext = $jStmt->fetch(PDO::FETCH_ASSOC) ?: null;
     } catch (Throwable $e) {
     }
@@ -118,6 +192,7 @@ $csrf     = csrf_token();
 include_once("../includes/header.php");
 nu_workspace_open(nu_workspace_role(), 'inbox');
 ?>
+  <h1 class="sr-only">Conversation with <?= nu_e($otherUser['display_name']) ?></h1>
   <div class="chat">
     <div class="chat__head">
       <a class="btn btn-soft btn-sm me-2" href="<?= nu_e(nu_url('public/inbox.php')) ?>">&larr; Inbox</a>

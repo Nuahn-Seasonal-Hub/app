@@ -28,7 +28,7 @@ $wins = [['9–11 AM', 'available'], ['1–3 PM', 'selected'], ['3–5 PM', 'ava
 $title = $sv['name'] . ($bk['service'] === 'mobile-mechanics' ? ' · Brake Pad Replacement' : '');
 include_once("../includes/header.php");
 ?>
-<main class="ch" id="change">
+<div class="ch" id="change">
   <div class="ch-head">
     <h1>Change your appointment</h1>
     <p>Choose a new available window for any booked service.</p>
@@ -111,7 +111,7 @@ include_once("../includes/header.php");
       </div>
     </aside>
   </div>
-</main>
+</div>
 <script>
 (function () {
   var f = document.querySelector('[data-change]'); if (!f) return;

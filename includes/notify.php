@@ -8,21 +8,27 @@ if (is_file(__DIR__ . '/../vendor/autoload.php')) {
 }
 
 function sendNotification($to, $subject, $body) {
-    if (!class_exists(PHPMailer::class)) {
-        error_log("Notification not emailed (PHPMailer not installed): $subject -> $to");
+    $host = trim((string) getenv('SMTP_HOST'));
+    $user = trim((string) getenv('SMTP_USER'));
+    $pass = (string) getenv('SMTP_PASS');
+    $port = (int) (getenv('SMTP_PORT') ?: 587);
+    $from = trim((string) (getenv('MAIL_FROM') ?: 'no-reply@nuahnseasonalhub.com'));
+
+    if (!class_exists(PHPMailer::class) || $host === '' || $user === '' || $pass === '') {
+        error_log("Notification not emailed (SMTP/PHPMailer not configured): $subject -> $to");
         return false;
     }
     $mail = new PHPMailer(true);
     try {
         $mail->isSMTP();
-        $mail->Host       = 'smtp.yourserver.com';
+        $mail->Host       = $host;
         $mail->SMTPAuth   = true;
-        $mail->Username   = 'noreply@yourdomain.com';
-        $mail->Password   = 'yourpassword';
+        $mail->Username   = $user;
+        $mail->Password   = $pass;
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = 587;
+        $mail->Port       = $port;
 
-        $mail->setFrom('noreply@yourdomain.com', 'Nuahn Seasonal Hub');
+        $mail->setFrom($from, 'Nuahn Seasonal Hub');
         $mail->addAddress($to);
 
         $mail->isHTML(true);
@@ -30,8 +36,10 @@ function sendNotification($to, $subject, $body) {
         $mail->Body    = $body;
 
         $mail->send();
+        return true;
     } catch (Exception $e) {
         error_log("Notification failed: {$mail->ErrorInfo}");
+        return false;
     }
 }
 ?>

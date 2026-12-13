@@ -34,27 +34,8 @@ if ($manualCity !== '' && ($ovLat === null || $ovLng === null)) {
     }
 }
 
-$jobs = $approved ? mk_board($uid) : [];
+$jobs = $approved ? mk_board($uid, null, ['city' => $manualCity, 'lat' => $ovLat, 'lng' => $ovLng]) : [];
 $show = array_values(array_filter($jobs, function ($j) use ($f) { return $f === 'all' || ($f === 'roadside' ? $j['mode'] === 'roadside' : $j['service'] === $f); }));
-
-// Re-sort nearest jobs first relative to active/manual city
-if ($show && ($ovLat !== null && $ovLng !== null || $manualCity !== '')) {
-    $cityNeedle = mb_strtolower(trim(explode(',', $manualCity)[0] ?? ''));
-    foreach ($show as &$jb) {
-        if ($ovLat !== null && $ovLng !== null && !empty($jb['lat']) && !empty($jb['lng'])) {
-            $dLat = deg2rad((float) $jb['lat'] - $ovLat);
-            $dLon = deg2rad((float) $jb['lng'] - $ovLng);
-            $a = sin($dLat / 2) ** 2 + cos(deg2rad($ovLat)) * cos(deg2rad((float) $jb['lat'])) * sin($dLon / 2) ** 2;
-            $jb['distance_km'] = round(6371 * 2 * atan2(sqrt($a), sqrt(1 - $a)), 1);
-        }
-        $jb['_city_match'] = ($cityNeedle !== '' && str_contains(mb_strtolower((string) ($jb['address'] ?? '')), $cityNeedle)) ? 1 : 0;
-    }
-    unset($jb);
-    usort($show, function ($a, $b) {
-        if (($a['_city_match'] ?? 0) !== ($b['_city_match'] ?? 0)) return ($b['_city_match'] ?? 0) <=> ($a['_city_match'] ?? 0);
-        return ($a['distance_km'] ?? 999999) <=> ($b['distance_km'] ?? 999999);
-    });
-}
 $trades = $prof ? mk_trades($prof) : [];
 $tradeNames = array_map(function ($t) { return $t === 'snow-removal' ? 'snow removal' : 'mobile mechanics'; }, $trades);
 include_once("../includes/header.php");

@@ -66,9 +66,27 @@ $bodyClass = [
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<?php
+  $nuMetaDesc = (string) ($nuPage['description'] ?? 'Every season. One trusted hub. Connect with vetted local independent pros for snow removal, mobile mechanics, and year-round Canadian home care.');
+  $nuCanonical = function_exists('nu_app_url') ? nu_app_url((string) ($nuPage['rel'] ?? 'public/index.php')) : '';
+  $nuPublicIndexable = in_array($nuPage['rel'] ?? '', ['public/index.php', 'public/service.php', 'public/plans.php', 'public/mechanics.php', 'public/calendar.php', 'public/provider_directory.php', 'public/status.php'], true);
+?>
   <title><?= nu_e($nuPage['title']) ?> · Nuahn Seasonal Hub</title>
-  <meta name="description" content="Every season. One trusted hub. Nuahn is a marketplace connecting homeowners with vetted local independent pros for Canadian seasonal care. Winter snow removal and mobile mechanics launch first, end of November 2026, with more services coming soon.">
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="description" content="<?= nu_e($nuMetaDesc) ?>">
+<?php if (!$nuPublicIndexable): ?>
+  <meta name="robots" content="noindex, nofollow">
+<?php elseif ($nuCanonical !== ''): ?>
+  <link rel="canonical" href="<?= nu_e($nuCanonical) ?>">
+<?php endif; ?>
+  <meta property="og:site_name" content="Nuahn Seasonal Hub">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="<?= nu_e($nuPage['title']) ?> · Nuahn Seasonal Hub">
+  <meta property="og:description" content="<?= nu_e($nuMetaDesc) ?>">
+<?php if ($nuCanonical !== ''): ?>
+  <meta property="og:url" content="<?= nu_e($nuCanonical) ?>">
+<?php endif; ?>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0F5E8C">
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -83,8 +101,6 @@ $bodyClass = [
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap">
-  <link rel="preload" href="<?= nu_url('public/assets/fonts/jakarta-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="<?= nu_url('public/assets/fonts/dmserif-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <?php if (!empty($GLOBALS['nuPreload'])): echo '  ' . $GLOBALS['nuPreload'] . "\n"; endif; ?>
   <script>
     (function (d) {
@@ -98,15 +114,9 @@ $bodyClass = [
         if (localStorage.getItem('nuahn-ws-collapsed') === '1') { e.setAttribute('data-ws-collapsed', '1'); }
       } catch (_) {}
     })(document);
-    window.NUAHN_MAP_CFG = <?= json_encode(nu_map_config(), JSON_UNESCAPED_SLASHES) ?>;
+    window.NUAHN_MAP_CFG = <?= json_encode(nu_map_config(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;
   </script>
-<?php if (!$nuPage['lean']): ?>
-  <link rel="stylesheet" href="<?= nu_asset('public/assets/vendor/bootstrap/bootstrap.min.css') ?>">
-<?php endif; ?>
   <link rel="stylesheet" href="<?= nu_asset('public/assets/app.css') ?>">
-<?php if ($nuPage['icons']): ?>
-  <link rel="stylesheet" href="<?= nu_asset('public/assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
-<?php endif; ?>
 <?php if ($nuPage['map'] && $nuPage['map'] !== 'lazy'): ?>
   <link rel="stylesheet" href="<?= nu_asset('public/assets/vendor/leaflet/leaflet.css') ?>">
 <?php if ($nuPage['cluster']): ?>
@@ -132,7 +142,7 @@ $bodyClass = [
   {"prefetch":[{"where":{"and":[{"href_matches":"<?= nu_base() ?>/*"},{"not":{"href_matches":"*logout*"}},{"not":{"href_matches":"<?= nu_base() ?>/actions/*"}},{"not":{"selector_matches":"[data-no-prefetch]"}}]},"eagerness":"moderate"}]}
   </script>
 </head>
-<body class="<?= nu_e(trim(implode(' ', array_filter($bodyClass)))) ?>"<?= $nuLogged ? ' data-theme-endpoint="' . nu_e(nu_url('actions/update_theme.php')) . '"' : '' ?><?php if ($nuPage['map'] === 'lazy'): ?> data-map-assets="<?= nu_e(json_encode(['css' => nu_asset('public/assets/vendor/leaflet/leaflet.css'), 'js' => nu_asset('public/assets/vendor/leaflet/leaflet.js'), 'helper' => nu_asset('assets/js/map.js')], JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>>
+<body class="<?= nu_e(trim(implode(' ', array_filter($bodyClass)))) ?>"<?= $nuLogged ? ' data-theme-endpoint="' . nu_e(nu_url('actions/update_theme.php')) . '" data-csrf="' . nu_e(nu_csrf_token()) . '"' : '' ?><?php if ($nuPage['map'] === 'lazy'): ?> data-map-assets="<?= nu_e(json_encode(['css' => nu_asset('public/assets/vendor/leaflet/leaflet.css'), 'js' => nu_asset('public/assets/vendor/leaflet/leaflet.js'), 'helper' => nu_asset('assets/js/map.js')], JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>>
 <a class="skip-link" href="#main">Skip to content</a>
 
 <header class="topnav" id="topnav">
@@ -172,6 +182,9 @@ $bodyClass = [
 <?php if ($nuLogged): ?>
       <button type="button" class="account-btn" popovertarget="user-menu"><span class="avatar"><?= nu_e(nu_initials($nuUser ?: 'U')) ?></span><span class="account-btn__label">Account</span></button>
 <?php else: $nuReturning = nu_is_returning_visitor(); ?>
+<?php if (!$nuReturning): ?>
+      <a class="navlink nav-cta-desktop" href="<?= nu_e(nu_url('public/login.php')) ?>">Sign in</a>
+<?php endif; ?>
       <a class="nu-cta-pill nav-cta-desktop" href="<?= nu_e(nu_url($nuReturning ? 'public/login.php' : 'public/register.php')) ?>">
         <span><?= $nuReturning ? 'Sign in' : 'Book a Pro' ?></span>
         <span class="nu-cta-pill__ic"><?= nu_lucide('arrow-right', 13) ?></span>
@@ -231,4 +244,4 @@ if ($nuFlashes): ?>
 </div>
 <?php endif; ?>
 
-<div class="app-main" id="main">
+<main class="app-main" id="main">

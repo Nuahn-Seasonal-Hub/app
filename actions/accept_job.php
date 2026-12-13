@@ -5,11 +5,16 @@ require_once __DIR__ . '/../includes/gate.php';
 //session_start();
 
 require_once("../config/init.php");
-include_once("../includes/header.php");
+require_once __DIR__ . '/../includes/marketplace/core.php';
 // Only providers can apply
 requireLogin('provider');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'])) {
+    if (!mk_csrf_ok()) {
+        flashError("Your session expired. Please refresh and try again.");
+        header("Location: ../public/jobs.php");
+        exit;
+    }
     $job_id = intval($_POST['job_id']);
     $provider_id = $_SESSION['user_id'];
 

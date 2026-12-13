@@ -23,17 +23,18 @@ if (!$pay) {
     $pay = ['state' => 'unpaid', 'provider' => 'sandbox', 'processor_ref' => '', 'subtotal' => $sub, 'tax' => $tax, 'total' => $sub + $tax];
 }
 
-if (!empty($_GET['return']) || $pay['state'] === 'authorized') {
-    if ($pay['state'] !== 'authorized') { try { mk_payment_confirm($taskId); } catch (Throwable $e) { error_log('pay return: ' . $e->getMessage()); } }
-    $pay = mk_payment($taskId);
-    if ($pay['state'] === 'authorized') {
+if (!empty($_GET['return']) || ($pay && ($pay['state'] ?? '') === 'authorized')) {
+    if (($pay['state'] ?? '') !== 'authorized') { try { mk_payment_confirm($taskId); } catch (Throwable $e) { error_log('pay return: ' . $e->getMessage()); } }
+    $fresh = mk_payment($taskId);
+    if ($fresh) $pay = $fresh;
+    if (($pay['state'] ?? '') === 'authorized') {
         try { mk_after_authorized($taskId); } catch (Throwable $e) { error_log('after authorized: ' . $e->getMessage()); }
         flashSuccess('Payment held securely. Funds are released only when you approve the finished work.');
         header('Location: ' . $track); exit;
     }
     flashError('We could not confirm your card yet. Please try again.');
 }
-if ($pay['state'] !== 'unpaid' && $pay['state'] !== 'failed') { header('Location: ' . $track); exit; }
+if (!in_array($pay['state'] ?? 'unpaid', ['unpaid', 'failed'], true)) { header('Location: ' . $track); exit; }
 
 $secret = ''; $pk = '';
 if ($pay['provider'] === 'stripe' && $pay['processor_ref']) {
@@ -67,7 +68,7 @@ nu_workspace_open(nu_workspace_role(), 'bookings', ['content_id' => 'pay']);
     <script src="https://js.stripe.com/v3/"></script>
     <script src="<?= nu_e(nu_asset('public/assets/pay.js')) ?>" defer></script>
 <?php else: ?>
-    <p class="ap-fine">Card payments are not available right now. Nothing was charged. <a href="<?= nu_e($track) ?>">Back to your job</a></p>
+    <p class="ap-fine">Card payments are not available right now. Nothing was charged. <a href="<?= nu_e(nu_url('public/bookings.php')) ?>">Back to your bookings</a></p>
 <?php endif; ?>
   </section>
 <?php nu_workspace_close(); ?>
