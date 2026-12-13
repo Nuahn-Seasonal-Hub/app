@@ -89,9 +89,12 @@ function ob_ensure_users_schema() {
         'verification_token'   => "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `identity_verified`",
         'verification_sent_at' => "datetime DEFAULT NULL AFTER `verification_token`",
         'email_verified_at'    => "datetime DEFAULT NULL AFTER `verification_sent_at`",
-        'license_photo'        => "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `email_verified_at`",
-        'selfie_photo'         => "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `license_photo`",
-        'face_verified'        => "enum('pending','verified','failed') COLLATE utf8mb4_unicode_ci DEFAULT 'pending' AFTER `selfie_photo`",
+        'license_photo'               => "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `email_verified_at`",
+        'selfie_photo'                => "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `license_photo`",
+        'face_verified'               => "enum('pending','verified','failed') COLLATE utf8mb4_unicode_ci DEFAULT 'pending' AFTER `selfie_photo`",
+        'stripe_identity_session_id'  => "varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `face_verified`",
+        'stripe_identity_status'      => "varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `stripe_identity_session_id`",
+        'stripe_identity_verified_at' => "datetime DEFAULT NULL AFTER `stripe_identity_status`",
     ];
 
     $db = mk_db();
@@ -118,14 +121,18 @@ function ob_ensure_users_schema() {
         }
     }
 
-    // Ensure idx_status index exists on users(status)
+    // Ensure idx_status and idx_users_stripe_identity indexes exist on users
     try {
         $hasIdx = (int) $db->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_status'")->fetchColumn();
         if ($hasIdx === 0) {
             $db->exec("ALTER TABLE `users` ADD KEY `idx_status` (`status`)");
         }
+        $hasIdvIdx = (int) $db->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_users_stripe_identity'")->fetchColumn();
+        if ($hasIdvIdx === 0 && isset($cols['stripe_identity_session_id'])) {
+            $db->exec("ALTER TABLE `users` ADD KEY `idx_users_stripe_identity` (`stripe_identity_session_id`)");
+        }
     } catch (Throwable $e) {
-        error_log('ob_ensure_users_schema idx_status: ' . $e->getMessage());
+        error_log('ob_ensure_users_schema indexes: ' . $e->getMessage());
     }
 
     if ($added > 0) ob_user_cols(true);
@@ -877,6 +884,18 @@ function ob_google_reviews_save($uid, $businessName, $mapsUrl, $placeId = '') {
     mk_audit('google_reviews.submitted', 'user', (int) $uid, $businessName, (int) $uid, 'provider');
 }
 
+/** True when a provider has completed identity verification (Stripe Identity biometric check or approved staff check). */
+function ob_provider_identity_verified($user, $profile = null) {
+    if (is_array($user)) {
+        if (!empty($user['identity_verified'])) return true;
+        if ((string) ($user['stripe_identity_status'] ?? '') === 'verified') return true;
+    }
+    if (is_array($profile) && (string) ($profile['chk_identity'] ?? '') === 'ok') {
+        return true;
+    }
+    return false;
+}
+
 /** Keep users.provider_status / verification_status / identity_verified in sync with contractor_profiles. */
 function ob_sync_provider_status($uid, $vettingStatus, array $checks = []) {
     $provMap = [
@@ -892,7 +911,16 @@ function ob_sync_provider_status($uid, $vettingStatus, array $checks = []) {
         'provider_status'     => $provMap[$vettingStatus] ?? 'pending',
     ];
     if (isset($checks['chk_identity'])) {
-        $fields['identity_verified'] = $checks['chk_identity'] === 'ok' ? 1 : 0;
+        if ($checks['chk_identity'] === 'ok') {
+            $fields['identity_verified'] = 1;
+        } elseif ($checks['chk_identity'] === 'rejected') {
+            $fields['identity_verified'] = 0;
+        } else {
+            // Preserve Stripe Identity verified status if staff only changed non-identity checks
+            $cur = ob_user_get($uid);
+            $stripeOk = is_array($cur) && (string) ($cur['stripe_identity_status'] ?? '') === 'verified';
+            $fields['identity_verified'] = $stripeOk ? 1 : 0;
+        }
     }
     ob_user_update($uid, $fields);
 }

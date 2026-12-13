@@ -338,9 +338,13 @@ CREATE TABLE IF NOT EXISTS `users` (
   `license_photo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `selfie_photo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `face_verified` enum('pending','verified','failed') COLLATE utf8mb4_unicode_ci DEFAULT 'pending',
+  `stripe_identity_session_id` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stripe_identity_status` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stripe_identity_verified_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
-  KEY `idx_status` (`status`)
+  KEY `idx_status` (`status`),
+  KEY `idx_users_stripe_identity` (`stripe_identity_session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 COMMIT;

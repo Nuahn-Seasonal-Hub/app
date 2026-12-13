@@ -931,9 +931,18 @@ function nu_avatar($c, $size = 'md') {
 }
 /** Trust badges. $compact = icons + short text only for the first three. */
 function nu_badges($c, $compact = false) {
-    $def = ['verified' => ['Verified', 'patch-check-fill'], 'insured' => ['Insured', 'shield-check'], 'id_checked' => ['ID checked', 'person-vcard'], 'certified' => ['Certified', 'award']];
+    $bioTitle = !empty($c['biometric_verified']) ? 'Biometric government ID and live selfie verified' : 'Government ID verified';
+    $def = [
+        'verified'   => ['Verified', 'patch-check-fill', 'Approved by Nuahn'],
+        'id_checked' => ['ID Verified', 'person-vcard', $bioTitle],
+        'insured'    => ['Insured', 'shield-check', 'Liability insurance on file'],
+        'certified'  => ['Certified', 'award', 'Trade certified'],
+    ];
     $o = '<span class="bdgs">';
-    foreach ($c['badges'] as $b) { if (!isset($def[$b])) continue; $o .= '<span class="bdg bdg--' . $b . '">' . nu_icon($def[$b][1]) . $def[$b][0] . '</span>'; }
+    foreach ($c['badges'] as $b) {
+        if (!isset($def[$b])) continue;
+        $o .= '<span class="bdg bdg--' . $b . '" title="' . nu_e($def[$b][2]) . '">' . nu_icon($def[$b][1]) . $def[$b][0] . '</span>';
+    }
     return $o . '</span>';
 }
 /** Star rating line, e.g. "★ 4.9 (212)". */

@@ -135,6 +135,10 @@ include_once("../includes/header.php");
           <div class="ob-vet-meta">
             <span class="chip <?= !empty($uRow['email_verified']) ? 'chip--success' : 'chip--plain' ?>">Email: <?= !empty($uRow['email_verified']) ? 'Verified' : 'Unverified' ?></span>
             <span class="chip <?= !empty($uRow['phone_verified']) ? 'chip--success' : 'chip--plain' ?>">Phone: <?= !empty($uRow['phone_verified']) ? nu_e($uRow['phone'] ?? 'Verified') : 'Unverified' ?></span>
+            <?php $stIdv = (string) ($uRow['stripe_identity_status'] ?? ''); ?>
+            <?php if ($stIdv !== ''): ?>
+              <span class="chip <?= $stIdv === 'verified' ? 'chip--success' : ($stIdv === 'processing' ? 'chip--warning' : ($stIdv === 'requires_input' ? 'chip--danger' : 'chip--plain')) ?>">Stripe Identity: <?= nu_e(ucfirst(str_replace('_', ' ', $stIdv))) ?></span>
+            <?php endif; ?>
             <?php if (!empty($uRow['license_number'])): ?><span class="chip chip--plain">Licence #: <?= nu_e($uRow['license_number']) ?><?= !empty($uRow['issuing_authority']) ? ' (' . nu_e($uRow['issuing_authority']) . ')' : '' ?></span><?php endif; ?>
             <?php if (!empty($uRow['insurance_number'])): ?><span class="chip chip--plain">Policy #: <?= nu_e($uRow['insurance_number']) ?></span><?php endif; ?>
             <?php if (!empty($uRow['selfie_photo'])): ?><a class="chip chip--blue" href="<?= nu_e(nu_url('public/media.php?selfie=' . (int) $a['user_id'])) ?>" target="_blank" rel="noopener">View selfie</a><?php endif; ?>
@@ -315,10 +319,10 @@ include_once("../includes/header.php");
       <div class="op-kpi op-kpi--<?= $cronHealthy ? 'success' : 'warning' ?>"><span class="op-kpi__ic"><?= nu_icon('globe') ?></span><span><b><?= nu_e($cronLabel) ?></b>Auto-Release Cron</span></div>
     </div>
 
-    <!-- Stripe Payments -->
+    <!-- Stripe Payments & Identity -->
     <section class="op-card" id="stripe">
-      <h2 class="op-h2"><?= nu_icon('credit-card') ?> Stripe Payments <span class="chip <?= $payMode === 'stripe' ? 'chip--success' : 'chip--warning' ?>"><?= $payMode === 'stripe' ? 'Connected' : 'Test sandbox mode' ?></span></h2>
-      <p class="op-sub" style="margin-bottom:var(--s4)">Enter your Stripe keys below to enable real card holds and escrow capture. Secret keys are stored securely in the database and never echoed back in plain text. Leave secret fields blank to keep existing keys.</p>
+      <h2 class="op-h2"><?= nu_icon('credit-card') ?> Stripe Payments &amp; Identity <span class="chip <?= $payMode === 'stripe' ? 'chip--success' : 'chip--warning' ?>"><?= $payMode === 'stripe' ? 'Connected' : 'Test sandbox mode' ?></span></h2>
+      <p class="op-sub" style="margin-bottom:var(--s4)">Enter your Stripe keys below to enable real card holds, escrow capture, and <b>Stripe Identity</b> biometric provider verification. Secret keys are stored securely in the database and never echoed back in plain text. Leave secret fields blank to keep existing keys.</p>
       <?= mk_form('settings_save', ['group' => 'stripe'], 'class="mk-form"', 'operations.php?view=settings#stripe') ?>
         <div class="fld-row">
           <label class="fld">
@@ -344,11 +348,18 @@ include_once("../includes/header.php");
             <input class="input" type="password" name="stripe_webhook_secret" autocomplete="new-password" placeholder="<?= $payCfg['webhook'] !== '' ? 'Leave blank to keep saved secret' : 'whsec_...' ?>">
           </label>
         </div>
-        <p class="op-mini"><?= nu_icon('info-circle') ?> Stripe Webhook endpoint URL: <code><?= nu_e($webhookUrl) ?></code></p>
-        <div class="row-flex mt-3" style="gap:12px;align-items:center">
+        <label class="fld">
+          <span class="label">Stripe Identity Webhook Secret <small>(optional — only if Identity events use a separate webhook endpoint)</small> <?php if (!empty($payCfg['identity_webhook'])): ?><span class="chip chip--success">Saved: <?= nu_e(nu_setting_mask($payCfg['identity_webhook'])) ?></span><?php endif; ?></span>
+          <input class="input" type="password" name="stripe_identity_webhook_secret" autocomplete="new-password" placeholder="<?= !empty($payCfg['identity_webhook']) ? 'Leave blank to keep saved secret' : 'whsec_... (optional)' ?>">
+        </label>
+        <p class="op-mini"><?= nu_icon('info-circle') ?> Stripe Webhook endpoint URL: <code><?= nu_e($webhookUrl) ?></code> — enable <code>identity.verification_session.verified</code>, <code>processing</code>, <code>requires_input</code>, and <code>canceled</code> events in Stripe Dashboard.</p>
+        <div class="row-flex mt-3" style="gap:12px;align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary" type="submit">Save Stripe settings</button>
 <?php if ($payCfg['secret'] !== ''): ?>
           <label class="check"><input type="checkbox" name="clear_stripe_secret" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear saved secret key</span></label>
+<?php endif; ?>
+<?php if (!empty($payCfg['identity_webhook'])): ?>
+          <label class="check"><input type="checkbox" name="clear_stripe_identity_webhook_secret" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Identity webhook secret</span></label>
 <?php endif; ?>
         </div>
       </form>

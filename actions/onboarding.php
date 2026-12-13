@@ -579,12 +579,117 @@ try {
             ob_redirect('public/contractor_setup.php?tab=' . $tab);
         }
 
-        // ---------- 9. Verification Hub: Upload Selfie Photo ----------
+        // ---------- 9. Verification Hub: Upload Selfie Photo (manual fallback) ----------
         case 'upload_selfie': {
             if (!isset($_SESSION['user_id']) || nu_role() !== 'provider') ob_redirect('public/login.php');
             $uid = mk_uid();
             ob_selfie_store($uid, 'selfie');
             flashSuccess('Selfie uploaded for identity verification.');
+            ob_redirect('public/contractor_setup.php?tab=identity');
+        }
+
+        // ---------- 9b. Verification Hub: Start Stripe Identity Biometric Verification ----------
+        case 'stripe_identity_start': {
+            if (!isset($_SESSION['user_id']) || nu_role() !== 'provider') ob_redirect('public/login.php');
+            require_once __DIR__ . '/../services/StripeIdentityService.php';
+            ob_ensure_users_schema();
+            $uid = mk_uid();
+            $u = ob_user_get($uid);
+            if (!$u) ob_redirect('public/login.php');
+
+            if (empty($_POST['biometric_consent'])) {
+                throw new MkError('Please confirm your consent for biometric ID and live selfie verification before continuing.');
+            }
+            if (!empty($u['identity_verified']) && (string) ($u['stripe_identity_status'] ?? '') === 'verified') {
+                flashSuccess('Your identity is already verified with Stripe Identity — your Verified badge is active.');
+                ob_redirect('public/contractor_setup.php?tab=identity');
+            }
+
+            $svc = new StripeIdentityService();
+            if (!$svc->isConfigured()) {
+                throw new MkError('Stripe Identity is not configured yet. Ask a superadmin to add Stripe API keys in Operations -> Settings, or upload your Government ID below for manual review.');
+            }
+
+            if (!ob_rate_limit_check('idv_u_1h:' . $uid, 5, 3600)) {
+                throw new MkError('Too many verification attempts in the last hour. Please wait a bit before starting a new session.');
+            }
+
+            // If a live session already exists and is still open without an error, reuse it instead of creating a duplicate billable session
+            $existingId = trim((string) ($u['stripe_identity_session_id'] ?? ''));
+            $forceNew   = !empty($_POST['force_new']);
+            if (!$forceNew && $existingId !== '' && StripeIdentityService::isValidSessionId($existingId)) {
+                $existing = $svc->retrieveVerificationSession($existingId);
+                if (!empty($existing['ok']) && is_array($existing['session'] ?? null)) {
+                    $sess = $existing['session'];
+                    $st = (string) ($sess['status'] ?? '');
+                    if ($st === 'verified') {
+                        StripeIdentityService::applySessionResult(mk_db(), $uid, $sess, 'return');
+                        flashSuccess('Your identity is verified! Your Verified badge is now live for clients.');
+                        ob_redirect('public/contractor_setup.php?tab=identity');
+                    }
+                    if ($st === 'processing') {
+                        StripeIdentityService::applySessionResult(mk_db(), $uid, $sess, 'return');
+                        flashSuccess('Your identity verification is currently processing with Stripe. Check back in a moment.');
+                        ob_redirect('public/contractor_setup.php?tab=identity');
+                    }
+                    if ($st === 'requires_input' && empty($sess['last_error']) && !empty($sess['url']) && StripeIdentityService::isSafeHostedUrl((string) $sess['url'])) {
+                        header('Location: ' . $sess['url'], true, 303);
+                        exit;
+                    }
+                }
+            }
+
+            $returnUrl = ob_abs_url('public/contractor_setup.php?tab=identity&identity_return=1');
+            $idem = 'idv-' . $uid . '-' . ($forceNew ? bin2hex(random_bytes(6)) : (string) floor(time() / 60));
+            $res = $svc->createVerificationSession($uid, $returnUrl, [
+                'email'           => (string) ($u['email'] ?? ''),
+                'idempotency_key' => $idem,
+            ]);
+            if (empty($res['ok']) || empty($res['url']) || !StripeIdentityService::isSafeHostedUrl((string) $res['url'])) {
+                throw new MkError((string) ($res['message'] ?? 'Unable to start Stripe Identity verification right now. Please try again.'));
+            }
+
+            ob_user_update($uid, [
+                'stripe_identity_session_id' => (string) $res['id'],
+                'stripe_identity_status'     => (string) ($res['status'] ?? 'requires_input'),
+            ]);
+            ob_prof_data_merge($uid, [
+                'stripe_identity_status'     => (string) ($res['status'] ?? 'requires_input'),
+                'stripe_identity_last_error' => '',
+                'stripe_identity_consent_at' => date('Y-m-d H:i:s'),
+            ]);
+            mk_audit('identity.stripe_started', 'user', $uid, (string) $res['id'], $uid, 'provider');
+
+            header('Location: ' . $res['url'], true, 303);
+            exit;
+        }
+
+        // ---------- 9c. Verification Hub: Refresh Stripe Identity Session Status ----------
+        case 'stripe_identity_refresh': {
+            if (!isset($_SESSION['user_id']) || nu_role() !== 'provider') ob_redirect('public/login.php');
+            require_once __DIR__ . '/../services/StripeIdentityService.php';
+            ob_ensure_users_schema();
+            $uid = mk_uid();
+            $u = ob_user_get($uid);
+            $sid = trim((string) ($u['stripe_identity_session_id'] ?? ''));
+            if ($sid === '' || !StripeIdentityService::isValidSessionId($sid)) {
+                throw new MkError('No Stripe Identity verification session found yet. Start verification below.');
+            }
+            $svc = new StripeIdentityService();
+            $res = $svc->retrieveVerificationSession($sid);
+            if (empty($res['ok']) || !is_array($res['session'] ?? null)) {
+                throw new MkError((string) ($res['message'] ?? 'Could not refresh verification status right now.'));
+            }
+            $sync = StripeIdentityService::applySessionResult(mk_db(), $uid, $res['session'], 'refresh');
+            if ($sync['status'] === 'verified') {
+                flashSuccess('Identity verified! Your Verified badge is now displayed to clients.');
+            } elseif ($sync['status'] === 'processing') {
+                flashSuccess('Stripe is still reviewing your live ID and selfie. Refresh again in a moment.');
+            } elseif ($sync['reason'] !== '') {
+                flashError($sync['reason']);
+            } else {
+                flashError('Verification is not complete yet. Click below to finish your ID and live selfie check.');
+            }
             ob_redirect('public/contractor_setup.php?tab=identity');
         }
 

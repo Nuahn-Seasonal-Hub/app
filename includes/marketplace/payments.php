@@ -138,18 +138,20 @@ function mk_pay_config($refresh = false) {
     static $cfg = null;
     if ($cfg !== null && !$refresh) return $cfg;
     $cfg = [
-        'secret'      => trim((string) getenv('STRIPE_SECRET_KEY')) ?: nu_setting_get('stripe_secret'),
-        'publishable' => trim((string) getenv('STRIPE_PUBLISHABLE_KEY')) ?: nu_setting_get('stripe_publishable'),
-        'webhook'     => trim((string) getenv('STRIPE_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_webhook_secret'),
-        'force'       => trim((string) getenv('NUAHN_PAYMENTS')) ?: nu_setting_get('payments_mode'),
+        'secret'           => trim((string) getenv('STRIPE_SECRET_KEY')) ?: nu_setting_get('stripe_secret'),
+        'publishable'      => trim((string) getenv('STRIPE_PUBLISHABLE_KEY')) ?: nu_setting_get('stripe_publishable'),
+        'webhook'          => trim((string) getenv('STRIPE_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_webhook_secret'),
+        'identity_webhook' => trim((string) getenv('STRIPE_IDENTITY_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_identity_webhook_secret'),
+        'force'            => trim((string) getenv('NUAHN_PAYMENTS')) ?: nu_setting_get('payments_mode'),
     ];
     $file = __DIR__ . '/../../config/payments.local.php';
-    if (($cfg['secret'] === '' || $cfg['publishable'] === '') && is_file($file)) {
+    if (($cfg['secret'] === '' || $cfg['publishable'] === '' || $cfg['identity_webhook'] === '') && is_file($file)) {
         $l = include $file;
         if (is_array($l)) {
             $cfg['secret'] = $cfg['secret'] ?: (string) ($l['stripe_secret'] ?? '');
             $cfg['publishable'] = $cfg['publishable'] ?: (string) ($l['stripe_publishable'] ?? '');
             $cfg['webhook'] = $cfg['webhook'] ?: (string) ($l['stripe_webhook_secret'] ?? '');
+            $cfg['identity_webhook'] = $cfg['identity_webhook'] ?: (string) ($l['stripe_identity_webhook_secret'] ?? '');
             $cfg['force'] = $cfg['force'] ?: (string) ($l['mode'] ?? '');
         }
     }

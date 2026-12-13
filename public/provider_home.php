@@ -6,9 +6,14 @@
 require_once("../config/init.php");
 requireLogin('provider');
 require_once("../includes/marketplace/view.php");
+require_once("../includes/onboarding.php");
+ob_ensure_users_schema();
 $uid = mk_uid();
+$meUser = ob_user_get($uid);
 $prof = mk_profile($uid);
 $approved = $prof && $prof['vetting_status'] === 'approved';
+$idVerified = ob_provider_identity_verified($meUser, $prof);
+$idvStatus = (string) ($meUser['stripe_identity_status'] ?? '');
 $ctr = mk_contractor_card($uid);
 $first = explode(' ', (string) ($ctr['name'] ?? ($_SESSION['user_name'] ?? 'there')))[0];
 $board = $approved ? mk_board($uid) : [];
@@ -30,6 +35,21 @@ $spotJob = $mine[0] ?? null;
           <span>Your application is <strong><?= nu_e(str_replace('_', ' ', $prof['vetting_status'] ?? 'draft')) ?></strong>. You can see and send offers on open jobs once Nuahn approves you.</span>
         </div>
         <a class="btn btn-primary btn-sm" href="contractor_setup.php" data-spa-link>Open application <?= nu_lucide('arrow-right', 13) ?></a>
+      </div>
+    <?php endif; ?>
+    <?php if (!$idVerified): ?>
+      <div class="nu-alert-strip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <?= nu_lucide('badge-check', 17) ?>
+          <span>
+            <?php if ($idvStatus === 'processing'): ?>
+              <strong>Stripe Identity check is processing.</strong> Your <strong>Verified</strong> badge will appear for clients as soon as verification completes.
+            <?php else: ?>
+              <strong>Unlock your Verified badge:</strong> complete a quick live government ID &amp; biometric selfie check with Stripe Identity so clients trust and book you faster.
+            <?php endif; ?>
+          </span>
+        </div>
+        <a class="btn btn-primary btn-sm" href="contractor_setup.php?tab=identity" data-spa-link><?= $idvStatus === 'processing' ? 'Check Status' : 'Verify Identity' ?> <?= nu_lucide('arrow-right', 13) ?></a>
       </div>
     <?php endif; ?>
 
@@ -128,8 +148,8 @@ $spotJob = $mine[0] ?? null;
           <div style="display:flex;align-items:center;gap:10px">
             <span style="width:42px;height:42px;border-radius:999px;background:rgba(255,255,255,.2);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700"><?= nu_e(nu_initials($ctr['name'] ?? $first)) ?></span>
             <div>
-              <div style="font-size:13.5px;font-weight:700"><?= nu_e($greet . ', ' . $first) ?></div>
-              <div style="font-size:11.5px;opacity:.82"><?= $approved ? (!empty($prof['is_online']) ? 'Online · receiving alerts' : 'Approved Pro') : 'Vetting in progress' ?></div>
+              <div style="font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:5px"><?= nu_e($greet . ', ' . $first) ?><?php if ($idVerified): ?> <span title="Identity Verified" style="display:inline-flex"><?= nu_lucide('badge-check', 15) ?></span><?php endif; ?></div>
+              <div style="font-size:11.5px;opacity:.82"><?= $approved ? (!empty($prof['is_online']) ? 'Online · receiving alerts' : 'Approved Pro') : 'Vetting in progress' ?><?= $idVerified ? ' · ID Verified' : '' ?></div>
             </div>
           </div>
           <a href="contractor_setup.php" data-spa-link style="width:36px;height:36px;border-radius:999px;background:#fff;color:#14171F;display:inline-flex;align-items:center;justify-content:center" title="Settings"><?= nu_lucide('settings', 15) ?></a>

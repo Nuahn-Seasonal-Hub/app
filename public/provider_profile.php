@@ -2,6 +2,8 @@
 // public/provider_profile.php — Detailed provider profile, skills, stats, and reviews.
 require_once("../config/init.php");
 require_once("../config/csrf.php");
+require_once("../includes/onboarding.php");
+ob_ensure_users_schema();
 
 $providerId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$providerId) {
@@ -95,6 +97,8 @@ try {
 }
 
 $initials = strtoupper(mb_substr(trim((string) $provider['display_name']), 0, 2));
+$isIdVerified = ob_provider_identity_verified($provider);
+$isStripeVerified = (string) ($provider['stripe_identity_status'] ?? '') === 'verified';
 $csrf     = csrf_token();
 include_once("../includes/header.php");
 ?>
@@ -105,12 +109,16 @@ include_once("../includes/header.php");
         $heroActs .= '<a class="btn btn-primary btn-sm" href="chat.php?user_id=' . (int) $providerId . '">' . nu_lucide('message-circle', 14) . ' Message Provider</a>';
     }
     $heroSub = ($provider['profession'] ?: 'Seasonal Service Provider') . (!empty($provider['location']) ? ' · ' . $provider['location'] : '');
+    $verBadgeHtml = $isIdVerified
+        ? '<span class="nu-pill nu-pill--ok" style="margin-top:6px;display:inline-flex;align-items:center;gap:4px" title="' . ($isStripeVerified ? 'Biometric government ID and live selfie verified via Stripe Identity' : 'Government ID verified') . '">' . nu_lucide('badge-check', 13) . ' ID Verified</span>'
+        : '';
     $asideHtml = '<div class="nu-glass-card" style="display:flex;align-items:center;gap:14px">'
                . '<span class="nu-dir-card__av" style="width:54px;height:54px;font-size:1.1rem">' . nu_e($initials) . '</span>'
                . '<div><div style="font-size:1.15rem;font-weight:800;color:var(--accent)" class="nu-tabnums">★ ' . number_format($avgRating, 1) . '</div>'
-               . '<div style="font-size:12px;color:var(--muted)">' . count($reviews) . ' client review' . (count($reviews) === 1 ? '' : 's') . ' · ' . (int) $completedJobs . ' completed</div></div>'
+               . '<div style="font-size:12px;color:var(--muted)">' . count($reviews) . ' client review' . (count($reviews) === 1 ? '' : 's') . ' · ' . (int) $completedJobs . ' completed</div>'
+               . $verBadgeHtml . '</div>'
                . '</div>';
-    nu_page_hero('Verified Pro Profile', nu_e($provider['display_name']), $heroSub, $heroActs, $asideHtml);
+    nu_page_hero($isIdVerified ? 'Identity Verified Pro' : 'Service Provider Profile', nu_e($provider['display_name']), $heroSub, $heroActs, $asideHtml);
   ?>
 
   <?php if (!empty($_SESSION['flash_success'])): ?>
@@ -133,6 +141,10 @@ include_once("../includes/header.php");
           <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16)">
             <span style="opacity:.82">Applications</span>
             <strong><?= (int) $totalApps ?></strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16)">
+            <span style="opacity:.82">Identity</span>
+            <strong><?= $isIdVerified ? ($isStripeVerified ? '✓ Biometric ID Verified' : '✓ ID Verified') : 'Pending' ?></strong>
           </div>
           <div style="display:flex;justify-content:space-between">
             <span style="opacity:.82">Completed Jobs</span>

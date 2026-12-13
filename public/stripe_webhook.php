@@ -7,13 +7,27 @@
 // webhook signing secret, 5 minute replay window) and event-id de-duplication. Without a configured secret it refuses everything.
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/marketplace/handlers.php';
+require_once __DIR__ . '/../includes/onboarding.php';
+require_once __DIR__ . '/../services/StripeIdentityService.php';
 
 header('Content-Type: text/plain; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); exit('POST only'); }
 $cfg = mk_pay_config();
 $payload = (string) file_get_contents('php://input');
 if (strlen($payload) > 262144) { http_response_code(413); exit('Too large'); }
-if ($cfg['webhook'] === '' || !StripeProvider::verifySignature($payload, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', $cfg['webhook'])) {
+$sigHeader = (string) ($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '');
+$secrets = array_values(array_unique(array_filter([
+    trim((string) ($cfg['webhook'] ?? '')),
+    trim((string) ($cfg['identity_webhook'] ?? '')),
+])));
+$sigValid = false;
+foreach ($secrets as $sec) {
+    if (StripeProvider::verifySignature($payload, $sigHeader, $sec)) {
+        $sigValid = true;
+        break;
+    }
+}
+if (!$sigValid) {
     http_response_code(400); exit('Bad signature');
 }
 $event = json_decode($payload, true);
@@ -138,6 +152,27 @@ try {
             $subId = (string) ($obj['id'] ?? '');
             if ($subId !== '') {
                 $pdo->prepare("UPDATE user_subscriptions SET status = 'canceled', end_date = NOW() WHERE stripe_subscription_id = ?")->execute([$subId]);
+            }
+            break;
+
+        // Stripe Identity provider verification events (ID + live biometric selfie)
+        case 'identity.verification_session.verified':
+        case 'identity.verification_session.processing':
+        case 'identity.verification_session.requires_input':
+        case 'identity.verification_session.canceled':
+            $meta = is_array($obj['metadata'] ?? null) ? $obj['metadata'] : [];
+            $uid  = (int) ($meta['user_id'] ?? 0);
+            $vsId = trim((string) ($obj['id'] ?? ''));
+            if ($uid <= 0 && $vsId !== '' && StripeIdentityService::isValidSessionId($vsId)) {
+                ob_ensure_users_schema();
+                if (ob_user_has('stripe_identity_session_id')) {
+                    $uLookup = $pdo->prepare('SELECT id FROM `users` WHERE `stripe_identity_session_id` = ? LIMIT 1');
+                    $uLookup->execute([$vsId]);
+                    $uid = (int) ($uLookup->fetchColumn() ?: 0);
+                }
+            }
+            if ($uid > 0) {
+                StripeIdentityService::applySessionResult($pdo, $uid, $obj, 'webhook');
             }
             break;
     }

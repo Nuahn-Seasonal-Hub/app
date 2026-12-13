@@ -301,13 +301,29 @@ function mk_initials($name) {
 /** Contractor card in the shape nu_contractor() returns for fixture contractors, built from live rows. */
 function mk_contractor_card($uid) {
     if (!mk_ready()) return null;
-    $st = mk_db()->prepare('SELECT u.id, u.name, p.* FROM users u LEFT JOIN contractor_profiles p ON p.user_id = u.id WHERE u.id = ?');
+    $hasStripeCol = false;
+    try {
+        static $uCols = null;
+        if ($uCols === null) {
+            $uCols = array_flip(mk_db()->query('SHOW COLUMNS FROM `users`')->fetchAll(PDO::FETCH_COLUMN));
+        }
+        $hasStripeCol = isset($uCols['stripe_identity_status']);
+    } catch (Throwable $e) {
+    }
+    $extraUserCols = $hasStripeCol
+        ? 'u.identity_verified, u.face_verified, u.stripe_identity_status'
+        : 'u.identity_verified, u.face_verified';
+    $st = mk_db()->prepare("SELECT u.id, u.name, {$extraUserCols}, p.* FROM users u LEFT JOIN contractor_profiles p ON p.user_id = u.id WHERE u.id = ?");
     $st->execute([(int) $uid]);
     $r = $st->fetch();
     if (!$r) return null;
     $trades = mk_trades($r);
+    $stripeVerified = ($r['stripe_identity_status'] ?? '') === 'verified';
+    $idVerified = !empty($r['identity_verified']) || ($r['chk_identity'] ?? '') === 'ok' || $stripeVerified;
+    $bioVerified = $stripeVerified || ($r['face_verified'] ?? '') === 'verified';
     $badges = [];
     if (($r['vetting_status'] ?? '') === 'approved') $badges[] = 'verified';
+    if ($idVerified) $badges[] = 'id_checked';
     if (($r['chk_insurance'] ?? '') === 'ok') $badges[] = 'insured';
     return [
         'id' => (string) $r['id'], 'name' => $r['name'], 'initials' => mk_initials($r['name']), 'tone' => mk_tone($r['id']),
@@ -315,6 +331,7 @@ function mk_contractor_card($uid) {
         'rating' => (float) ($r['rating_avg'] ?? 0), 'reviews' => (int) ($r['rating_count'] ?? 0), 'jobs' => (int) ($r['jobs_done'] ?? 0),
         'badges' => $badges, 'vetting' => $r['vetting_status'] ?? 'draft', 'area' => mk_area($r['base_address'] ?? ''), 'online' => !empty($r['is_online']),
         'radius' => (int) ($r['radius_km'] ?? 0), 'lat' => $r['base_lat'] ?? null, 'lng' => $r['base_lng'] ?? null,
+        'identity_verified' => $idVerified, 'biometric_verified' => $bioVerified, 'stripe_verified' => $stripeVerified,
     ];
 }
 /** Recompute rating_avg, rating_count and jobs_done after a review or an approval. */

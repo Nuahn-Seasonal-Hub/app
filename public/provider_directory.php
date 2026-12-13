@@ -2,6 +2,8 @@
 // public/provider_directory.php — Searchable & filterable directory of vetted service providers.
 require_once("../config/init.php");
 require_once("../includes/weather.php");
+require_once("../includes/onboarding.php");
+ob_ensure_users_schema();
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: " . nu_url("public/auth.php"));
@@ -49,6 +51,8 @@ try {
             u.years_experience,
             u.verification_status,
             u.identity_verified,
+            u.face_verified,
+            u.stripe_identity_status,
             COALESCE(AVG(pr.rating), 0) AS avg_rating,
             COUNT(pr.id) AS review_count
         FROM users u
@@ -158,10 +162,11 @@ include_once("../includes/header.php");
                 <span class="nu-dir-card__av"><?= nu_e($initials) ?></span>
               <?php endif; ?>
               <div style="min-width:0">
+                <?php $pIdVerified = ob_provider_identity_verified($p); ?>
                 <div class="nu-dir-card__name">
                   <span style="overflow:hidden;text-overflow:ellipsis"><?= nu_e($p['display_name']) ?></span>
-                  <?php if (!empty($p['identity_verified']) || ($p['verification_status'] ?? '') === 'approved'): ?>
-                    <span style="color:var(--accent);display:inline-flex" title="Verified"><?= nu_lucide('badge-check', 15) ?></span>
+                  <?php if ($pIdVerified): ?>
+                    <span style="color:var(--accent);display:inline-flex" title="<?= ($p['stripe_identity_status'] ?? '') === 'verified' ? 'Identity Verified (Stripe Identity biometric check)' : 'Identity Verified' ?>"><?= nu_lucide('badge-check', 15) ?></span>
                   <?php endif; ?>
                 </div>
                 <div class="nu-dir-card__role"><?= nu_e($p['profession'] ?: 'Seasonal Service Provider') ?></div>
@@ -174,6 +179,9 @@ include_once("../includes/header.php");
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <?php if ($pIdVerified): ?>
+              <span class="nu-pill nu-pill--ok" title="<?= ($p['stripe_identity_status'] ?? '') === 'verified' ? 'Biometric government ID and live selfie verified' : 'Government ID verified' ?>"><?= nu_lucide('badge-check', 12) ?> ID Verified</span>
+            <?php endif; ?>
             <?php if ($p['_dist_km'] !== null): ?>
               <span class="nu-pill"><?= nu_lucide('map-pin', 12) ?> <?= nu_e($p['_dist_km']) ?> km away</span>
             <?php elseif ($p['location_label'] !== ''): ?>

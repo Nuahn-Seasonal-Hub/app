@@ -9,6 +9,7 @@ require_once("../config/init.php");
 requireLogin('provider');
 require_once("../includes/marketplace/view.php");
 require_once("../includes/onboarding.php");
+require_once("../services/StripeIdentityService.php");
 ob_ensure_users_schema();
 
 $uid    = mk_uid();
@@ -20,11 +21,40 @@ if (!mk_ready()) {
 }
 $user   = ob_user_get($uid);
 $p      = mk_profile_ensure($uid);
+
+// Sync Stripe Identity immediately when returning from verify.stripe.com (webhook also syncs asynchronously)
+$idvSvc = new StripeIdentityService();
+if (!empty($_GET['identity_return']) && $idvSvc->isConfigured()) {
+    $sid = trim((string) ($user['stripe_identity_session_id'] ?? ''));
+    if ($sid !== '' && StripeIdentityService::isValidSessionId($sid) && (string) ($user['stripe_identity_status'] ?? '') !== 'verified') {
+        $ret = $idvSvc->retrieveVerificationSession($sid);
+        if (!empty($ret['ok']) && is_array($ret['session'] ?? null)) {
+            $sync = StripeIdentityService::applySessionResult(mk_db(), $uid, $ret['session'], 'return');
+            if ($sync['status'] === 'verified') {
+                flashSuccess('Identity verified via Stripe Identity! Your Verified badge is now live for clients.');
+            } elseif ($sync['status'] === 'processing') {
+                flashSuccess('Thanks! Stripe Identity is finishing your biometric ID & selfie check. This usually takes under a minute.');
+            } elseif ($sync['reason'] !== '') {
+                flashError($sync['reason']);
+            } else {
+                flashError('Your Stripe Identity check is not finished yet. Resume below whenever you are ready.');
+            }
+        }
+    }
+    header('Location: ' . nu_url('public/contractor_setup.php?tab=identity'), true, 303);
+    exit;
+}
+
 $docs   = mk_documents($uid);
 $trades = mk_trades($p);
 $pd     = ob_prof_data($user);
 $sum    = ob_verification_summary($user, $p);
 $status = $p['vetting_status'];
+$idvStatus = (string) ($user['stripe_identity_status'] ?? '');
+$idvVerified = ob_provider_identity_verified($user, $p);
+$idvStripeVerified = ($idvStatus === 'verified') && !empty($user['identity_verified']);
+$idvLastErr = trim((string) ($pd['stripe_identity_last_error'] ?? ''));
+$idvConfigured = $idvSvc->isConfigured();
 
 $tab = (string) ($_GET['tab'] ?? 'contact');
 if (!in_array($tab, ['contact', 'identity', 'licence', 'insurance', 'reviews'], true)) $tab = 'contact';
@@ -250,28 +280,125 @@ include_once("../includes/header.php");
     </section>
 
 <?php elseif ($tab === 'identity'): ?>
-    <!-- TAB 2: GOVERNMENT ID & SELFIE -->
+    <!-- TAB 2: STRIPE IDENTITY BIOMETRIC VERIFICATION + MANUAL FALLBACK -->
+    <section class="sv-card mk-sec" id="stripe-identity">
+      <div class="ob-progress-head">
+        <div>
+          <h2>Biometric Identity Verification <small class="ob-sub-inline">(unlocks your Verified badge)</small></h2>
+          <p class="mk-sub">Confirm you are a real human with a live government ID scan and biometric selfie via Stripe Identity. Verified pros earn a <b>Verified</b> badge visible to clients across search, profiles, offers, and quotes.</p>
+        </div>
+        <?php
+          $idvChip = ['chip--plain', 'Not started'];
+          if ($idvStripeVerified) {
+              $idvChip = ['chip--success', 'Verified'];
+          } elseif ($idvStatus === 'processing') {
+              $idvChip = ['chip--warning', 'Processing'];
+          } elseif ($idvStatus === 'requires_input') {
+              $idvChip = [$idvLastErr !== '' ? 'chip--danger' : 'chip--warning', $idvLastErr !== '' ? 'Action required' : 'In progress'];
+          } elseif ($idvStatus === 'canceled') {
+              $idvChip = ['chip--plain', 'Canceled'];
+          }
+        ?>
+        <span class="chip <?= nu_e($idvChip[0]) ?>"><?= nu_e($idvChip[1]) ?></span>
+      </div>
+
+      <?php if ($idvStripeVerified): ?>
+        <div class="mk-note" style="margin-top:var(--s3)">
+          <?= nu_icon('patch-check-fill') ?>
+          <div>
+            <b>Identity &amp; live selfie verified</b>
+            <p>
+              Your government ID and biometric selfie match were confirmed via Stripe Identity<?= !empty($user['stripe_identity_verified_at']) ? ' on ' . nu_e(mk_dt($user['stripe_identity_verified_at'], 'M j, Y')) : '' ?>.
+              Your <b>ID Verified</b> badge is now active on your public profile and client search results.
+            </p>
+          </div>
+        </div>
+      <?php else: ?>
+        <?php if ($idvStatus === 'processing'): ?>
+          <div class="mk-note mk-note--warn" style="margin-top:var(--s3)">
+            <?= nu_icon('hourglass-split') ?>
+            <div>
+              <b>Stripe Identity is reviewing your capture</b>
+              <p>Your government ID and live selfie are being verified. This usually finishes within a minute — refresh status below or check back shortly.</p>
+            </div>
+          </div>
+          <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" style="margin-top:var(--s3)">
+            <?= nu_csrf_field() ?>
+            <input type="hidden" name="do" value="stripe_identity_refresh">
+            <input type="hidden" name="back" value="public/contractor_setup.php?tab=identity">
+            <button class="btn btn-outline" type="submit"><?= nu_icon('arrow-clockwise') ?> Refresh verification status</button>
+          </form>
+        <?php else: ?>
+          <?php if ($idvLastErr !== ''): ?>
+            <div class="mk-note mk-note--warn" style="margin-top:var(--s3)">
+              <?= nu_icon('exclamation-circle') ?>
+              <div><b>Previous attempt needs attention</b><p><?= nu_e($idvLastErr) ?></p></div>
+            </div>
+          <?php endif; ?>
+
+          <ul class="ob-rules" style="margin-top:var(--s3)">
+            <li><?= nu_icon('check-circle-fill') ?><span>Accepted Canadian photo IDs: <b>Driver’s licence, Canadian passport, or provincial photo ID card</b> (unexpired).</span></li>
+            <li><?= nu_icon('camera') ?><span><b>Live biometric selfie check:</b> Stripe compares a real-time selfie with your ID photo to confirm a live human (desktop users can scan a QR code to finish on their phone).</span></li>
+            <li><?= nu_icon('patch-check-fill') ?><span><b>Instant client trust badge:</b> Once verified, your account automatically receives the <b>ID Verified</b> badge on the client side and marks your ID check complete.</span></li>
+            <li><?= nu_icon('shield-lock') ?><span><b>Privacy first:</b> Biometric matching is processed securely by Stripe Identity. Nuahn never stores raw biometric templates on our servers.</span></li>
+          </ul>
+
+          <?php if ($idvConfigured): ?>
+            <form action="<?= nu_e(nu_url('actions/onboarding.php')) ?>" method="POST" class="mk-form" style="margin-top:var(--s4)">
+              <?= nu_csrf_field() ?>
+              <input type="hidden" name="do" value="stripe_identity_start">
+              <input type="hidden" name="back" value="public/contractor_setup.php?tab=identity">
+              <?php if ($idvLastErr !== '' || $idvStatus === 'canceled'): ?>
+                <input type="hidden" name="force_new" value="1">
+              <?php endif; ?>
+              <label class="mk-check" style="margin-bottom:var(--s3)">
+                <input type="checkbox" name="biometric_consent" value="1" required>
+                <span><b>Biometric verification consent</b><small>I consent to Stripe Identity capturing and processing images of my government ID and live facial biometrics to verify my identity on Nuahn Seasonal Hub.</small></span>
+              </label>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button class="btn btn-primary" type="submit">
+                  <?= nu_icon('shield-check') ?>
+                  <?= $idvLastErr !== '' || $idvStatus === 'canceled' ? 'Retry verification with Stripe' : ($idvStatus === 'requires_input' ? 'Continue verification with Stripe' : 'Verify identity with Stripe') ?>
+                </button>
+                <?php if ($idvSvc->isTestMode()): ?>
+                  <span class="chip chip--warning">Stripe Test Mode</span>
+                <?php endif; ?>
+              </div>
+            </form>
+          <?php else: ?>
+            <div class="mk-note mk-note--warn" style="margin-top:var(--s3)">
+              <?= nu_icon('info-circle') ?>
+              <div>
+                <b>Instant Stripe Identity is not connected yet</b>
+                <p>Until Stripe API keys are enabled in Operations &rarr; Settings, you can upload your Government ID and selfie below for manual staff vetting.</p>
+              </div>
+            </div>
+          <?php endif; ?>
+        <?php endif; ?>
+      <?php endif; ?>
+    </section>
+
     <section class="sv-card mk-sec">
       <div class="ob-progress-head">
         <div>
-          <h2>Identification proof</h2>
-          <p class="mk-sub">Identified professionals get more clients. Required for every provider on Nuahn.</p>
+          <h2>Manual ID upload <small class="ob-sub-inline">(backup for staff review)</small></h2>
+          <p class="mk-sub">Only needed if you cannot complete live Stripe Identity verification or if staff requested a copy.</p>
         </div>
         <span class="chip <?= $p['chk_identity'] === 'ok' ? 'chip--success' : ($p['chk_identity'] === 'rejected' ? 'chip--danger' : 'chip--warning') ?>"><?= nu_e($chkWords[$p['chk_identity']] ?? $p['chk_identity']) ?></span>
       </div>
 
       <ul class="ob-rules">
-        <li><?= nu_icon('check-circle-fill') ?><span>Accepted Canadian IDs: <b>Driver’s licence, Canadian passport, provincial photo ID, health card, or Certificate of Indian Status</b>.</span></li>
+        <li><?= nu_icon('check-circle-fill') ?><span>Accepted Canadian IDs: <b>Driver’s licence, Canadian passport, provincial photo ID, or Certificate of Indian Status</b> (please do not upload provincial health cards).</span></li>
         <li><?= nu_icon('check-circle-fill') ?><span><b>Name must match your profile name</b> (<?= nu_e($user['name'] ?? '') ?>).</span></li>
         <li><?= nu_icon('check-circle-fill') ?><span><b>Expired documents are not accepted.</b> You must be authorized to work in Canada.</span></li>
         <li><?= nu_icon('shield-lock') ?><span>Files are stored privately — only Nuahn vetting reviewers can open them.</span></li>
       </ul>
 
-<?php if (!$locked && $status !== 'approved'): ?>
+<?php if (!$locked && $status !== 'approved' && !$idvStripeVerified): ?>
       <?= mk_form('doc_upload', ['kind' => 'identity'], 'class="mk-form mk-form--row" enctype="multipart/form-data"', 'contractor_setup.php?tab=identity') ?>
         <label class="fld"><span class="label">Government ID file (PDF, JPG or PNG, max 10 MB)</span><input class="input" type="file" name="doc[]" accept="application/pdf,image/jpeg,image/png" required></label>
         <label class="fld"><span class="label">ID expiry date *</span><input class="input" type="date" name="expires_on" required></label>
-        <button class="btn btn-primary" type="submit"><?= nu_icon('upload') ?> Upload ID proof</button>
+        <button class="btn btn-outline" type="submit"><?= nu_icon('upload') ?> Upload ID proof</button>
       </form>
 <?php endif; ?>
 
@@ -285,11 +412,12 @@ include_once("../includes/header.php");
 <?php endif; ?>
     </section>
 
+<?php if (!$idvStripeVerified): ?>
     <section class="sv-card mk-sec">
       <div class="ob-progress-head">
         <div>
-          <h2>Selfie match <small class="ob-sub-inline">(recommended)</small></h2>
-          <p class="mk-sub">Upload a clear front-facing selfie so reviewers can confirm your photo matches your Government ID.</p>
+          <h2>Manual selfie photo <small class="ob-sub-inline">(optional fallback)</small></h2>
+          <p class="mk-sub">If you uploaded a manual ID above, add a clear front-facing selfie for Nuahn reviewers.</p>
         </div>
         <?php $fv = (string) ($user['face_verified'] ?? 'pending'); ?>
         <span class="chip <?= $fv === 'verified' ? 'chip--success' : ($fv === 'failed' ? 'chip--danger' : 'chip--plain') ?>"><?= !empty($user['selfie_photo']) ? nu_e(ucfirst($fv)) : 'Not uploaded' ?></span>
@@ -307,6 +435,7 @@ include_once("../includes/header.php");
         <p class="hint" style="margin-top:var(--s3)">Selfie on file — <a href="<?= nu_e(nu_url('public/media.php?selfie=' . (int) $uid)) ?>" target="_blank" rel="noopener">view private copy</a>.</p>
       <?php endif; ?>
     </section>
+<?php endif; ?>
 
 <?php elseif ($tab === 'licence'): ?>
     <!-- TAB 3: TRADE LICENCE & CERTIFICATION (CATEGORY-GATED) -->

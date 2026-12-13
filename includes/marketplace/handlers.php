@@ -283,10 +283,10 @@ function mk_h_settings_save() {
     require_once __DIR__ . '/../settings.php';
     $group = (string) mk_in('group', 'all');
     $uid = mk_uid();
-    $secretKeys = ['stripe_secret', 'stripe_webhook_secret', 'twilio_token', 'resend_api_key', 'jawg_access_token', 'google_places_key', 'azure_face_key'];
+    $secretKeys = ['stripe_secret', 'stripe_webhook_secret', 'stripe_identity_webhook_secret', 'twilio_token', 'resend_api_key', 'jawg_access_token', 'google_places_key', 'azure_face_key'];
     $plainKeys  = ['stripe_publishable', 'payments_mode', 'twilio_sid', 'twilio_from', 'mail_from', 'azure_face_endpoint'];
     $allowed = [
-        'stripe' => ['stripe_publishable', 'stripe_secret', 'stripe_webhook_secret', 'payments_mode'],
+        'stripe' => ['stripe_publishable', 'stripe_secret', 'stripe_webhook_secret', 'stripe_identity_webhook_secret', 'payments_mode'],
         'twilio' => ['twilio_sid', 'twilio_token', 'twilio_from'],
         'email'  => ['resend_api_key', 'mail_from'],
         'extras' => ['jawg_access_token', 'google_places_key', 'azure_face_endpoint', 'azure_face_key'],

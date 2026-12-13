@@ -243,6 +243,7 @@ try {
                 u.profession,
                 u.verification_status,
                 u.identity_verified,
+                u.face_verified,
                 COALESCE(AVG(pr.rating), 0) AS avg_rating,
                 COUNT(pr.id) AS review_count
             FROM users u
@@ -309,7 +310,7 @@ $avPalette = ['#0F5E8C', '#157A54', '#B44B1E', '#C47A0A', '#3B4256', '#2B5B84'];
     $pName = trim((string) ($hpRow['display_name'] ?? 'Provider'));
     $pProf = trim((string) ($hpRow['profession'] ?? '')) ?: 'Seasonal Service Pro';
     $pLoc  = trim((string) ($hpRow['location_label'] ?? '')) ?: 'Canada';
-    $pVer  = !empty($hpRow['identity_verified']) || ($hpRow['verification_status'] ?? '') === 'verified';
+    $pVer  = !empty($hpRow['identity_verified']) || ($hpRow['face_verified'] ?? '') === 'verified';
     $pRate = (float) ($hpRow['avg_rating'] ?? 0);
     $pRev  = (int) ($hpRow['review_count'] ?? 0);
     $pHref = nu_url('public/provider_profile.php?id=' . (int) $hpRow['id']);
@@ -326,7 +327,7 @@ $avPalette = ['#0F5E8C', '#157A54', '#B44B1E', '#C47A0A', '#3B4256', '#2B5B84'];
             <div class="nu-v4-pcard__name">
               <span><?= nu_e($pName) ?></span>
 <?php if ($pVer): ?>
-              <span class="nu-v4-pcard__ver" title="Verified provider"><?= nu_lucide('badge-check', 15) ?></span>
+              <span class="nu-v4-pcard__ver" title="ID Verified provider"><?= nu_lucide('badge-check', 15) ?></span>
 <?php endif; ?>
             </div>
             <div class="nu-v4-pcard__prof"><?= nu_e($pProf) ?></div>

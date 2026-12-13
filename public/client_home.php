@@ -29,6 +29,9 @@ try {
         SELECT u.id,
                COALESCE(NULLIF(TRIM(CONCAT(COALESCE(u.firstname,''),' ',COALESCE(u.lastname,''))),''), u.name, 'Provider') AS display_name,
                COALESCE(NULLIF(u.profession,''), 'Seasonal Service Pro') AS profession,
+               u.identity_verified,
+               u.face_verified,
+               u.stripe_identity_status,
                COALESCE(AVG(pr.rating), 4.9) AS rating
         FROM users u
         LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
@@ -67,7 +70,9 @@ include "../includes/header.php";
                       <div style="min-width:0">
                         <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px">
                           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($pr['display_name']) ?></span>
-                          <span style="color:var(--accent)"><?= nu_lucide('badge-check', 14) ?></span>
+                          <?php if (ob_provider_identity_verified($pr)): ?>
+                            <span style="color:var(--accent);display:inline-flex" title="ID Verified provider"><?= nu_lucide('badge-check', 14) ?></span>
+                          <?php endif; ?>
                         </div>
                         <div style="font-size:11px;color:var(--muted)"><?= nu_e($pr['profession']) ?></div>
                       </div>

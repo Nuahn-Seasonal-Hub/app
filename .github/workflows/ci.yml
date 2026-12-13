@@ -31,6 +31,9 @@ jobs:
       - name: Run Stripe provider unit tests
         run: php tests/stripe_provider_test.php
 
+      - name: Run Stripe Identity unit tests
+        run: php tests/stripe_identity_test.php
+
       - name: Run security and marketplace regression tests
         run: php tests/security_and_marketplace_test.php
 

@@ -8,9 +8,14 @@
 require_once("../config/init.php");
 requireLogin('provider');
 require_once("../includes/marketplace/view.php");
+require_once("../includes/onboarding.php");
+ob_ensure_users_schema();
 $uid = mk_uid();
+$meUser = ob_user_get($uid);
 $prof = mk_profile($uid);
 $approved = $prof && $prof['vetting_status'] === 'approved';
+$idVerified = ob_provider_identity_verified($meUser, $prof);
+$idvStatus = (string) ($meUser['stripe_identity_status'] ?? '');
 $ctr = mk_contractor_card($uid);
 $first = explode(' ', (string) ($ctr['name'] ?? ($_SESSION['user_name'] ?? 'there')))[0];
 $board = $approved ? mk_board($uid) : [];
@@ -38,6 +43,9 @@ include_once("../includes/header.php");
       <span class="chip chip--<?= !empty($prof['is_online']) ? 'success' : '' ?> chip--dot"><?= !empty($prof['is_online']) ? 'Online · receiving roadside alerts' : 'Offline' ?></span>
       <button class="btn btn-soft btn-sm" type="submit"><?= !empty($prof['is_online']) ? 'Go offline' : 'Go online' ?></button>
     </form>
+<?php endif; ?>
+<?php if (!$idVerified): ?>
+    <p class="mk-note mk-note--warn"><?= nu_icon('person-vcard') ?> <span><?= $idvStatus === 'processing' ? '<b>Stripe Identity check is processing.</b> Your Verified badge will unlock once review completes.' : '<b>Earn your Verified badge:</b> complete a quick live government ID &amp; biometric selfie verification with Stripe Identity.' ?> <a href="<?= nu_e($u('contractor_setup.php?tab=identity')) ?>"><?= $idvStatus === 'processing' ? 'Check status' : 'Verify identity now' ?></a>.</span></p>
 <?php endif; ?>
     <div class="pd-stats">
       <a class="pd-stat" href="<?= nu_e($u('open_jobs.php')) ?>"><span class="pd-stat__ic"><?= nu_icon('megaphone') ?></span><span><b><?= count($board) ?></b> <strong>Open jobs</strong><small>near you</small></span><?= nu_icon('chevron-right') ?></a>

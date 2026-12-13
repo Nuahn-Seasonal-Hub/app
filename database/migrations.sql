@@ -990,3 +990,16 @@ PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
 
 SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subscription_payments' AND INDEX_NAME = 'uniq_subpay_pi') = 0, "ALTER TABLE `subscription_payments` ADD UNIQUE KEY `uniq_subpay_pi` (`stripe_payment_intent`)", 'DO 0');
 PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+-- Stripe Identity provider verification columns & lookup index (idempotent)
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'stripe_identity_session_id') = 0, "ALTER TABLE `users` ADD COLUMN `stripe_identity_session_id` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `face_verified`", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'stripe_identity_status') = 0, "ALTER TABLE `users` ADD COLUMN `stripe_identity_status` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `stripe_identity_session_id`", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'stripe_identity_verified_at') = 0, "ALTER TABLE `users` ADD COLUMN `stripe_identity_verified_at` datetime DEFAULT NULL AFTER `stripe_identity_status`", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_users_stripe_identity') = 0, "ALTER TABLE `users` ADD KEY `idx_users_stripe_identity` (`stripe_identity_session_id`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
