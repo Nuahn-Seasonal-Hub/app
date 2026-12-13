@@ -404,6 +404,9 @@ function nu_login_form($action, $btnLabel = 'Sign in') {
     $act = $action === null ? '' : ' action="' . nu_e($action) . '"';
     echo '<form method="POST"' . $act . ' class="auth-form">';
     echo nu_csrf_field();
+    if (function_exists('nu_recaptcha_field')) {
+        echo nu_recaptcha_field('login');
+    }
     echo '<label class="field" for="email"><span class="label">Email address</span><span class="input-icon">' . nu_icon('envelope');
     echo '<input type="email" name="email" id="email" class="input" placeholder="you@example.com" autocomplete="email" required autofocus></span></label>';
     nu_password_field('password', 'password', 'Password', 'current-password', '', nu_url('public/forgot_password.php'));

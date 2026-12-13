@@ -23,6 +23,11 @@ jobs:
           set -e
           find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 
+      - name: JavaScript syntax check (all app JS)
+        run: |
+          set -e
+          find assets public/assets -name '*.js' -not -path '*/vendor/*' -print0 | xargs -0 -n1 node --check
+
       - name: Run Stripe provider unit tests
         run: php tests/stripe_provider_test.php
 

@@ -633,9 +633,6 @@
       }
     }
   });
-      b.focus();
-    }
-  });
   window.addEventListener('resize', positionNuMenu, { passive: true });
   window.addEventListener('scroll', positionNuMenu, { passive: true });
 
@@ -644,14 +641,23 @@
   var rcSiteKey = rcMeta ? (rcMeta.getAttribute('content') || '').trim() : '';
   window.nuRecaptchaToken = function (action) {
     return new Promise(function (resolve) {
-      if (!rcSiteKey || typeof window.grecaptcha === 'undefined') { resolve(''); return; }
-      try {
-        window.grecaptcha.ready(function () {
-          window.grecaptcha.execute(rcSiteKey, { action: action || 'submit' })
-            .then(function (tok) { resolve(tok || ''); })
-            .catch(function () { resolve(''); });
-        });
-      } catch (_) { resolve(''); }
+      if (!rcSiteKey) { resolve(''); return; }
+      var started = Date.now();
+      function run() {
+        if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.ready === 'function') {
+          try {
+            window.grecaptcha.ready(function () {
+              window.grecaptcha.execute(rcSiteKey, { action: action || 'submit' })
+                .then(function (tok) { resolve(tok || ''); })
+                .catch(function () { resolve(''); });
+            });
+          } catch (_) { resolve(''); }
+          return;
+        }
+        if (Date.now() - started >= 4000) { resolve(''); return; }
+        setTimeout(run, 100);
+      }
+      run();
     });
   };
   if (rcSiteKey) {
