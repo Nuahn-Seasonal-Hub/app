@@ -95,7 +95,18 @@ include_once("../includes/header.php");
     </div>
 
     <section class="pd-card pd-earn" id="earnings" aria-label="Earnings">
-      <h2 class="pd-h2"><?= nu_icon('wallet2') ?> Earnings <small>Payout and commission breakdown</small></h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <h2 class="pd-h2" style="margin:0"><?= nu_icon('wallet2') ?> Earnings <small>Payout and commission breakdown</small></h2>
+<?php
+        require_once __DIR__ . '/../services/StripeConnectService.php';
+        StripeConnectService::ensureSchema(mk_db());
+        $cpPay = mk_profile($uid) ?: [];
+        $payActive = !empty($cpPay['stripe_payouts_enabled']);
+?>
+        <a class="btn <?= $payActive ? 'btn-soft' : 'btn-primary' ?> btn-sm" href="<?= nu_e($u('contractor_setup.php')) ?>?tab=payouts" data-spa-link>
+          <?= nu_icon($payActive ? 'bank2' : 'credit-card') ?> <?= $payActive ? 'Bank connected · Auto-payouts active' : 'Set up bank account for payouts' ?>
+        </a>
+      </div>
       <div class="pd-stats">
         <div class="pd-stat"><span><b>$<?= number_format((float) $earn['sum']['held'], 2) ?></b> <strong>Held in escrow</strong><small>awaiting client approval</small></span></div>
         <div class="pd-stat"><span><b>$<?= number_format((float) $earn['sum']['pending'], 2) ?></b> <strong>Approved</strong><small>payout pending</small></span></div>

@@ -9,6 +9,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/marketplace/handlers.php';
 require_once __DIR__ . '/../includes/onboarding.php';
 require_once __DIR__ . '/../services/StripeIdentityService.php';
+require_once __DIR__ . '/../services/StripeConnectService.php';
 
 header('Content-Type: text/plain; charset=utf-8');
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); exit('POST only'); }
@@ -196,6 +197,38 @@ try {
             if ($uid > 0) {
                 StripeIdentityService::applySessionResult($pdo, $uid, $obj, 'webhook');
             }
+            break;
+
+        // Stripe Connect Express provider bank account sync + automatic sweep of queued payouts
+        case 'account.updated':
+            $acctId = trim((string) ($obj['id'] ?? ''));
+            $meta = is_array($obj['metadata'] ?? null) ? $obj['metadata'] : [];
+            $uid = (int) ($meta['user_id'] ?? 0);
+            if ($uid <= 0 && $acctId !== '' && StripeConnectService::isValidAccountId($acctId)) {
+                StripeConnectService::ensureSchema($pdo);
+                $uLookup = $pdo->prepare('SELECT user_id FROM contractor_profiles WHERE stripe_account_id = ? LIMIT 1');
+                $uLookup->execute([$acctId]);
+                $uid = (int) ($uLookup->fetchColumn() ?: 0);
+            }
+            if ($uid > 0 && $acctId !== '') {
+                $sync = StripeConnectService::applyAccountState($pdo, $uid, $obj, 'webhook');
+                if (!empty($sync['payouts_enabled'])) {
+                    try { mk_payout_sweep_contractor($uid); } catch (Throwable $e) { error_log('connect webhook sweep: ' . $e->getMessage()); }
+                }
+            }
+            break;
+        case 'transfer.reversed':
+            $trId = trim((string) ($obj['id'] ?? ''));
+            $tMeta = is_array($obj['metadata'] ?? null) ? $obj['metadata'] : [];
+            $tid = (int) ($tMeta['task_id'] ?? 0);
+            mk_audit('payout.transfer_reversed', 'task', $tid ?: null, 'Stripe transfer reversed: ' . $trId, null, 'system');
+            mk_notify_staff($tid ?: null, 'payout_reversed', 'Stripe transfer reversed', 'Transfer ' . $trId . ' was reversed. Review in Stripe Connect & Operations.', nu_url('public/operations.php') . '?view=payouts');
+            break;
+        case 'payout.failed':
+            $poId = trim((string) ($obj['id'] ?? ''));
+            $reason = trim((string) ($obj['failure_message'] ?? $obj['failure_code'] ?? 'bank payout failed'));
+            mk_audit('payout.bank_failed', 'system', null, $poId . ': ' . substr($reason, 0, 120), null, 'system');
+            mk_notify_staff(null, 'payout_failed', 'Stripe bank payout failed', 'Payout ' . $poId . ' failed: ' . substr($reason, 0, 160), nu_url('public/operations.php') . '?view=payouts');
             break;
     }
     try {

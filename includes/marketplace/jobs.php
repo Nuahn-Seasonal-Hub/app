@@ -694,7 +694,7 @@ function mk_snow_event($key, $cm, $area, $staffId) {
 // ---------- cron sweep ----------
 /** Run by scripts/auto_release.php. Idempotent. @return array counts */
 function mk_cron_run() {
-    $db = mk_db(); $out = ['released' => 0, 'expired_searches' => 0, 'expired_quotes' => 0, 'stale_checkouts' => 0, 'errors' => 0];
+    $db = mk_db(); $out = ['released' => 0, 'expired_searches' => 0, 'expired_quotes' => 0, 'stale_checkouts' => 0, 'payouts_transferred' => 0, 'errors' => 0];
     foreach ($db->query("SELECT id FROM tasks WHERE status = 'pending_approval' AND auto_release_at IS NOT NULL AND auto_release_at <= NOW()")->fetchAll(PDO::FETCH_COLUMN) as $id) {
         try { mk_job_approve($id, 'auto'); $out['released']++; } catch (Throwable $e) { $out['errors']++; error_log("auto-release $id: " . $e->getMessage()); }
     }
@@ -734,6 +734,18 @@ function mk_cron_run() {
             }
         } catch (Throwable $e) { $out['errors']++; }
     }
+    // Auto-transfer any pending live Stripe payouts whose contractor has an active Stripe Connect bank account
+    try {
+        require_once __DIR__ . '/../../services/StripeConnectService.php';
+        StripeConnectService::ensureSchema($db);
+        $pendPay = $db->query("SELECT p.task_id FROM payments p JOIN contractor_profiles cp ON cp.user_id = p.contractor_id WHERE p.provider = 'stripe' AND p.payout_status = 'pending' AND p.payout_amount > 0 AND cp.stripe_payouts_enabled = 1 AND cp.stripe_account_id IS NOT NULL LIMIT 30")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($pendPay as $ptid) {
+            try {
+                $pr = mk_payout_execute_transfer((int) $ptid);
+                if (!empty($pr['ok']) && ($pr['status'] ?? '') === 'paid') $out['payouts_transferred']++;
+            } catch (Throwable $e) { $out['errors']++; error_log("cron payout $ptid: " . $e->getMessage()); }
+        }
+    } catch (Throwable $e) { $out['errors']++; }
     mk_audit('cron.run', 'system', null, json_encode($out), null, 'system');
     return $out;
 }

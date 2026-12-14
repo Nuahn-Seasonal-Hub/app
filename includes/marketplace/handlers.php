@@ -39,6 +39,9 @@ function mk_routes() {
         'profile_submit'   => [$p, 'mk_h_profile_submit'],
         'online_toggle'           => [$p, 'mk_h_online_toggle'],
         'premium_provider_toggle' => [$p, 'mk_h_premium_provider_toggle'],
+        'stripe_connect_start'    => [$p, 'mk_h_stripe_connect_start'],
+        'stripe_connect_dashboard'=> [$p, 'mk_h_stripe_connect_dashboard'],
+        'payout_email_save'       => [$p, 'mk_h_payout_email_save'],
         // shared
         'message_send'     => [$any, 'mk_h_message_send'],
         'notif_read'       => [$any, 'mk_h_notif_read'],
@@ -48,6 +51,7 @@ function mk_routes() {
         'snow_event'       => [$s, 'mk_h_snow_event'],
         'weather_reminder' => [$s, 'mk_h_weather_reminder'],
         'payout_paid'      => [$s, 'mk_h_payout_paid'],
+        'payout_send_stripe'=> [$s, 'mk_h_payout_send_stripe'],
         'nudge'            => [$s, 'mk_h_nudge'],
         'settings_save'    => [$s, 'mk_h_settings_save'],
     ];
@@ -193,6 +197,69 @@ function mk_h_premium_provider_toggle() {
     mk_set_premium_provider(mk_uid(), $en);
     return [mk_safe_back(mk_page('contractor_setup.php')), $en ? 'Premium Service Provider status enabled! You can now apply for Premium recurring contracts and business projects.' : 'Premium Service Provider status turned off. You remain active on the general marketplace.'];
 }
+function mk_h_stripe_connect_start() {
+    require_once __DIR__ . '/../../services/StripeConnectService.php';
+    $uid = mk_uid();
+    $db = mk_db();
+    StripeConnectService::ensureSchema($db);
+    $svc = new StripeConnectService();
+    if (!$svc->isConfigured()) {
+        throw new MkError('Stripe Connect payouts are not configured on this server yet. You can save your Interac e-Transfer email below in the meantime.', 409);
+    }
+    $p = mk_profile_ensure($uid);
+    $acctId = trim((string) ($p['stripe_account_id'] ?? ''));
+    if ($acctId === '' || !StripeConnectService::isValidAccountId($acctId)) {
+        $uStmt = $db->prepare('SELECT id, name, email FROM users WHERE id = ? LIMIT 1');
+        $uStmt->execute([$uid]);
+        $uRow = $uStmt->fetch() ?: [];
+        $created = $svc->createExpressAccount($uid, $uRow, 'connect-acct-u' . $uid);
+        if (empty($created['ok']) || empty($created['account_id'])) {
+            throw new MkError($created['message'] ?? 'Could not create your Stripe payout account.', 409);
+        }
+        $acctId = (string) $created['account_id'];
+        $db->prepare("UPDATE contractor_profiles SET stripe_account_id = ?, stripe_connect_status = 'pending', stripe_connect_updated_at = NOW() WHERE user_id = ?")
+            ->execute([$acctId, $uid]);
+        mk_audit('connect.created', 'contractor', $uid, $acctId, $uid, 'provider');
+    }
+    $refreshUrl = nu_app_url('public/contractor_setup.php') . '?tab=payouts&connect_refresh=1';
+    $returnUrl  = nu_app_url('public/contractor_setup.php') . '?tab=payouts&connect_return=1';
+    $link = $svc->createAccountLink($acctId, $refreshUrl, $returnUrl);
+    if (empty($link['ok']) || empty($link['url'])) {
+        throw new MkError($link['message'] ?? 'Could not start Stripe bank setup.', 409);
+    }
+    return [$link['url'], null];
+}
+function mk_h_stripe_connect_dashboard() {
+    require_once __DIR__ . '/../../services/StripeConnectService.php';
+    $uid = mk_uid();
+    $db = mk_db();
+    StripeConnectService::ensureSchema($db);
+    $p = mk_profile_ensure($uid);
+    $acctId = trim((string) ($p['stripe_account_id'] ?? ''));
+    if ($acctId === '' || !StripeConnectService::isValidAccountId($acctId)) {
+        throw new MkError('Connect your bank account first to open the Stripe payout dashboard.', 409);
+    }
+    $svc = new StripeConnectService();
+    $link = $svc->createLoginLink($acctId);
+    if (empty($link['ok']) || empty($link['url'])) {
+        throw new MkError($link['message'] ?? 'Could not open Stripe payout dashboard.', 409);
+    }
+    return [$link['url'], null];
+}
+function mk_h_payout_email_save() {
+    require_once __DIR__ . '/../../services/StripeConnectService.php';
+    $uid = mk_uid();
+    $db = mk_db();
+    StripeConnectService::ensureSchema($db);
+    mk_profile_ensure($uid);
+    $email = trim((string) mk_in('payout_email', ''));
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        throw new MkError('Enter a valid email address for Interac e-Transfer payouts.');
+    }
+    $db->prepare('UPDATE contractor_profiles SET payout_email = ? WHERE user_id = ?')->execute([$email !== '' ? $email : null, $uid]);
+    mk_audit('payout.email_updated', 'contractor', $uid, $email !== '' ? 'set' : 'cleared', $uid, 'provider');
+    return [mk_safe_back(mk_page('contractor_setup.php') . '?tab=payouts'), $email !== '' ? 'Interac e-Transfer payout email saved.' : 'Fallback payout email cleared.'];
+}
 
 // ---------- shared ----------
 function mk_h_message_send() {
@@ -276,6 +343,14 @@ function mk_h_weather_reminder() {
     return [$dest, 'Weather booking reminder sent to ' . $sent . ' ' . ($sent === 1 ? 'account' : 'accounts') . '.'];
 }
 function mk_h_payout_paid() { mk_payout_mark_paid(mk_int('task_id'), mk_in('ref')); return [mk_page('operations.php') . '?view=payouts', 'Payout marked as paid.']; }
+function mk_h_payout_send_stripe() {
+    mk_require_staff();
+    $r = mk_payout_execute_transfer(mk_int('task_id'));
+    if (empty($r['ok'])) {
+        throw new MkError($r['message'] ?? 'Could not send Stripe transfer.', 409);
+    }
+    return [mk_page('operations.php') . '?view=payouts', 'Payout transferred via Stripe (' . ($r['transfer_id'] ?? 'sent') . ').'];
+}
 function mk_h_nudge() {
     mk_require_staff();
     $n = mk_broadcast(mk_int('task_id'));

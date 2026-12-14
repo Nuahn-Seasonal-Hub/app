@@ -207,7 +207,16 @@ function mk_ops_audit($limit = 100, $q = '') {
 }
 function mk_ops_payouts() {
     mk_require_staff();
-    return mk_db()->query("SELECT p.*, t.title, uk.name AS contractor_name FROM payments p JOIN tasks t ON t.id = p.task_id LEFT JOIN users uk ON uk.id = p.contractor_id WHERE p.payout_status = 'pending' ORDER BY p.id DESC LIMIT 100")->fetchAll();
+    require_once __DIR__ . '/../../services/StripeConnectService.php';
+    StripeConnectService::ensureSchema(mk_db());
+    return mk_db()->query("SELECT p.*, t.title, uk.name AS contractor_name, uk.email AS contractor_email,
+        cp.stripe_account_id, cp.stripe_payouts_enabled, cp.stripe_connect_status, cp.payout_email
+        FROM payments p
+        JOIN tasks t ON t.id = p.task_id
+        LEFT JOIN users uk ON uk.id = p.contractor_id
+        LEFT JOIN contractor_profiles cp ON cp.user_id = p.contractor_id
+        WHERE p.payout_status = 'pending'
+        ORDER BY p.id DESC LIMIT 100")->fetchAll();
 }
 /** Live counts for the operations nav badges. */
 function mk_ops_counts() {

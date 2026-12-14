@@ -10,7 +10,9 @@ requireLogin('provider');
 require_once("../includes/marketplace/view.php");
 require_once("../includes/onboarding.php");
 require_once("../services/StripeIdentityService.php");
+require_once("../services/StripeConnectService.php");
 ob_ensure_users_schema();
+if (mk_ready()) StripeConnectService::ensureSchema(mk_db());
 
 $uid    = mk_uid();
 if (!mk_ready()) {
@@ -49,6 +51,42 @@ if (!empty($_GET['identity_return']) && $idvSvc->isConfigured()) {
     exit;
 }
 
+// Sync Stripe Connect Express bank account status immediately when returning from connect.stripe.com
+$connectSvc = new StripeConnectService();
+if ((!empty($_GET['connect_return']) || !empty($_GET['connect_refresh'])) && $connectSvc->isConfigured()) {
+    $acctId = trim((string) ($p['stripe_account_id'] ?? ''));
+    if (!empty($_GET['connect_refresh']) && $acctId !== '' && StripeConnectService::isValidAccountId($acctId)) {
+        $lnk = $connectSvc->createAccountLink(
+            $acctId,
+            nu_app_url('public/contractor_setup.php') . '?tab=payouts&connect_refresh=1',
+            nu_app_url('public/contractor_setup.php') . '?tab=payouts&connect_return=1'
+        );
+        if (!empty($lnk['ok']) && !empty($lnk['url'])) {
+            header('Location: ' . $lnk['url'], true, 303);
+            exit;
+        }
+        flashError($lnk['message'] ?? 'Your Stripe setup link expired. Click Connect bank account below to try again.');
+    } elseif ($acctId !== '' && StripeConnectService::isValidAccountId($acctId)) {
+        $ret = $connectSvc->retrieveAccount($acctId);
+        if (!empty($ret['ok']) && is_array($ret['account'] ?? null)) {
+            $sync = StripeConnectService::applyAccountState(mk_db(), $uid, $ret['account'], 'return');
+            if (!empty($sync['payouts_enabled'])) {
+                $swept = 0;
+                try { $swept = mk_payout_sweep_contractor($uid); } catch (Throwable $e) { error_log('connect return sweep: ' . $e->getMessage()); }
+                flashSuccess('Bank account connected! Automated Stripe payouts are now active.' . ($swept > 0 ? ' ' . $swept . ' pending payout' . ($swept === 1 ? ' was' : 's were') . ' transferred automatically.' : ''));
+            } elseif (!empty($sync['details_submitted'])) {
+                flashSuccess('Thanks! Stripe is verifying your bank details. Auto-payouts will activate automatically once verified.');
+            } else {
+                flashError('Your Stripe bank account setup is not finished yet. Click Resume bank setup below whenever you are ready.');
+            }
+        } else {
+            flashError($ret['message'] ?? 'Could not refresh your Stripe payout status right now.');
+        }
+    }
+    header('Location: ' . nu_url('public/contractor_setup.php?tab=payouts'), true, 303);
+    exit;
+}
+
 $docs   = mk_documents($uid);
 $trades = mk_trades($p);
 $pd     = ob_prof_data($user);
@@ -61,7 +99,13 @@ $idvLastErr = trim((string) ($pd['stripe_identity_last_error'] ?? ''));
 $idvConfigured = $idvSvc->isConfigured();
 
 $tab = (string) ($_GET['tab'] ?? 'contact');
-if (!in_array($tab, ['contact', 'identity', 'licence', 'insurance', 'reviews'], true)) $tab = 'contact';
+if (!in_array($tab, ['contact', 'identity', 'licence', 'insurance', 'reviews', 'payouts'], true)) $tab = 'contact';
+$connectConfigured = $connectSvc->isConfigured();
+$connectAcctId = trim((string) ($p['stripe_account_id'] ?? ''));
+$connectEnabled = !empty($p['stripe_payouts_enabled']);
+$connectSubmitted = !empty($p['stripe_details_submitted']);
+$connectStatus = (string) ($p['stripe_connect_status'] ?? ($connectEnabled ? 'active' : ($connectAcctId !== '' ? 'pending' : 'not_started')));
+$payoutEmail = trim((string) ($p['payout_email'] ?? ''));
 $needCat = trim((string) ($_GET['need'] ?? ''));
 
 $labels = [
@@ -97,6 +141,7 @@ $tabDefs = [
     'identity'  => ['Government ID', $sum['id_status']],
     'licence'   => ['Trade Licence', $sum['needs_licence'] ? $sum['lic_status'] : ($p['chk_licence'] === 'ok' ? 'ok' : 'na')],
     'insurance' => ['Insurance', $sum['ins_status']],
+    'payouts'   => ['Payouts & Bank', $connectEnabled ? 'ok' : ($connectStatus === 'restricted' ? 'rejected' : ($connectAcctId !== '' ? 'pending' : 'optional'))],
     'reviews'   => ['Google Reviews', $sum['gr_status'] ?: 'optional'],
 ];
 
@@ -558,7 +603,68 @@ include_once("../includes/header.php");
 <?php endif; ?>
     </section>
 
-<?php else: // TAB 5: GOOGLE REVIEWS ?>
+<?php elseif ($tab === 'payouts'): ?>
+    <!-- TAB 5: PAYOUTS & BANK ACCOUNT (STRIPE CONNECT EXPRESS + INTERAC FALLBACK) -->
+    <section class="sv-card mk-sec">
+      <div class="ob-progress-head">
+        <div>
+          <h2>Bank account &amp; automatic payouts</h2>
+          <p class="mk-sub">Connect your Canadian bank account via Stripe Express so approved jobs transfer directly to your bank automatically.</p>
+        </div>
+        <?php
+          $cChip = $connectEnabled ? ['chip--success', 'Auto-Payouts Active']
+                 : ($connectStatus === 'restricted' ? ['chip--danger', 'Action Required']
+                 : ($connectAcctId !== '' ? ['chip--warning', 'Setup Pending'] : ['chip--plain', 'Not Connected']));
+        ?>
+        <span class="chip <?= nu_e($cChip[0]) ?>"><?= nu_e($cChip[1]) ?></span>
+      </div>
+
+      <div class="mk-note<?= $connectStatus === 'restricted' ? ' mk-note--warn' : '' ?>" style="margin-bottom:var(--s5)">
+        <?= nu_icon($connectEnabled ? 'check-circle-fill' : 'shield-lock-fill') ?>
+        <div>
+<?php if ($connectEnabled): ?>
+          <b>Connected to Stripe Express (<?= nu_e(substr($connectAcctId, 0, 12)) ?>…)</b>
+          <p>When a client approves your finished job (or after the 48-hour auto-release), Nuahn automatically transfers your net payout straight to your connected bank account.</p>
+<?php elseif ($connectAcctId !== ''): ?>
+          <b>Stripe bank setup in progress</b>
+          <p><?= $connectStatus === 'restricted' ? 'Stripe needs additional information before payouts can be sent to your bank.' : 'Finish entering your Canadian bank transit, institution, and account details on Stripe to turn on automatic payouts.' ?></p>
+<?php else: ?>
+          <b>Get paid directly to your bank account</b>
+          <p>Nuahn uses <b>Stripe Connect Express</b> so your banking details stay encrypted with Stripe and never touch our servers. Takes about 2 minutes.</p>
+<?php endif; ?>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:var(--s5)">
+<?php if ($connectConfigured): ?>
+<?php if ($connectEnabled): ?>
+        <?= mk_form('stripe_connect_dashboard', [], '', 'contractor_setup.php?tab=payouts') ?>
+          <button class="btn btn-primary" type="submit"><?= nu_icon('box-arrow-up-right') ?> Open Stripe Payout Dashboard</button>
+        </form>
+        <a class="btn btn-outline" href="<?= nu_e(nu_url('public/contractor_setup.php?tab=payouts&connect_return=1')) ?>"><?= nu_icon('arrow-clockwise') ?> Refresh status</a>
+<?php else: ?>
+        <?= mk_form('stripe_connect_start', [], '', 'contractor_setup.php?tab=payouts') ?>
+          <button class="btn btn-primary" type="submit"><?= nu_icon('bank2') ?> <?= $connectAcctId !== '' ? 'Resume bank account setup' : 'Connect bank account with Stripe' ?></button>
+        </form>
+<?php if ($connectAcctId !== ''): ?>
+        <a class="btn btn-outline" href="<?= nu_e(nu_url('public/contractor_setup.php?tab=payouts&connect_return=1')) ?>"><?= nu_icon('arrow-clockwise') ?> Refresh status</a>
+<?php endif; ?>
+<?php endif; ?>
+<?php else: ?>
+        <p class="mk-sub">Live Stripe keys are not active on this environment yet. Save your Interac e-Transfer email below for manual payouts.</p>
+<?php endif; ?>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:var(--s5) 0">
+      <h3 style="margin:0 0 6px;font-size:16px">Interac e-Transfer fallback (optional)</h3>
+      <p class="mk-sub" style="margin-bottom:var(--s3)">If you have not finished Stripe Connect yet, Nuahn Ops can send manual Interac e-Transfer payouts to this email.</p>
+      <?= mk_form('payout_email_save', [], 'class="mk-form mk-form--row"', 'contractor_setup.php?tab=payouts') ?>
+        <label class="fld"><span class="label">Interac e-Transfer email</span><input class="input" type="email" name="payout_email" maxlength="190" value="<?= nu_e($payoutEmail) ?>" placeholder="payouts@yourbusiness.ca"></label>
+        <button class="btn btn-outline" type="submit"><?= nu_icon('check2') ?> Save payout email</button>
+      </form>
+    </section>
+
+<?php else: // TAB 6: GOOGLE REVIEWS ?>
     <section class="sv-card mk-sec">
       <div class="ob-progress-head">
         <div>

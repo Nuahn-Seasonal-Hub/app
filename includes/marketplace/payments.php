@@ -356,6 +356,14 @@ function mk_payment_capture($taskId, $shareSubtotal = null, $why = 'approved') {
     mk_payment_event($pay['id'], 'captured', $capture, $r['ref'] ?? null, $idem, $why . ': commission ' . number_format($sp['commission'], 2) . ', payout ' . number_format($sp['payout'], 2));
     if ($partial) mk_payment_event($pay['id'], 'released_back', $refunded, null, $idem . '-rem', 'uncaptured remainder returned to the client');
     mk_audit('payment.captured', 'payment', $pay['id'], $why . ' captured ' . number_format($capture, 2) . ', commission ' . number_format($sp['commission'], 2));
+    // Automated Stripe Connect transfer: if contractor has an active Express bank account, pay them straight from Stripe now.
+    if (!$sandbox && $sp['payout'] > 0) {
+        try {
+            mk_payout_execute_transfer($taskId, is_string($r['ref'] ?? null) ? $r['ref'] : null);
+        } catch (Throwable $e) {
+            error_log('auto payout transfer task ' . $taskId . ': ' . $e->getMessage());
+        }
+    }
     return mk_payment($taskId);
 }
 
@@ -426,6 +434,10 @@ function mk_payout_mark_paid($taskId, $ref = '') {
         throw $e;
     }
     mk_audit('payout.paid', 'payment', $pay['id'], 'job ' . $taskId);
+    try {
+        $db->prepare("INSERT INTO provider_payouts (provider_id, payment_id, amount, payout_method, payout_reference, status, paid_at) VALUES (?,?,?, 'manual', ?, 'paid', NOW())")
+            ->execute([(int) $pay['contractor_id'], (int) $pay['id'], (float) $pay['payout_amount'], $cleanRef]);
+    } catch (Throwable $e) {}
     if (!empty($pay['contractor_id']) && function_exists('mk_notify')) {
         mk_notify(
             (int) $pay['contractor_id'],
@@ -436,4 +448,118 @@ function mk_payout_mark_paid($taskId, $ref = '') {
             nu_url('public/track.php') . '?id=' . (int) $pay['task_id']
         );
     }
+}
+
+/**
+ * Automatically transfer a pending Stripe job payout to the contractor's connected Stripe Express bank account.
+ * Safe and idempotent: uses deterministic Idempotency-Key and row-level locking.
+ * @return array{ok:bool, status:string, transfer_id?:string, message?:string}
+ */
+function mk_payout_execute_transfer($taskId, ?string $sourceChargeRef = null) {
+    require_once __DIR__ . '/../../services/StripeConnectService.php';
+    $db = mk_db();
+    StripeConnectService::ensureSchema($db);
+
+    $pay = mk_payment($taskId);
+    if (!$pay) return ['ok' => false, 'status' => 'missing', 'message' => 'No payment record found.'];
+    if ($pay['payout_status'] === 'paid') return ['ok' => true, 'status' => 'already_paid', 'transfer_id' => (string) ($pay['payout_ref'] ?? '')];
+    if ($pay['payout_status'] !== 'pending') return ['ok' => false, 'status' => 'not_pending', 'message' => 'Payout is not pending.'];
+    if ($pay['provider'] !== 'stripe') return ['ok' => false, 'status' => 'not_stripe', 'message' => 'Only live Stripe payments transfer automatically.'];
+
+    $payoutCents = mk_cents($pay['payout_amount']);
+    if ($payoutCents <= 0 || empty($pay['contractor_id'])) {
+        return ['ok' => false, 'status' => 'zero', 'message' => 'No positive payout amount to transfer.'];
+    }
+
+    $cpStmt = $db->prepare('SELECT stripe_account_id, stripe_payouts_enabled FROM contractor_profiles WHERE user_id = ? LIMIT 1');
+    $cpStmt->execute([(int) $pay['contractor_id']]);
+    $cp = $cpStmt->fetch();
+    $acctId = trim((string) ($cp['stripe_account_id'] ?? ''));
+    if ($acctId === '' || empty($cp['stripe_payouts_enabled'])) {
+        return ['ok' => false, 'status' => 'not_connected', 'message' => 'Contractor has not finished connecting their Stripe bank account yet.'];
+    }
+
+    $svc = new StripeConnectService();
+    if (!$svc->isConfigured()) {
+        return ['ok' => false, 'status' => 'unconfigured', 'message' => 'Stripe Connect is not configured.'];
+    }
+
+    // Look up the captured charge ID (ch_...) from payment_events if not passed directly
+    if ($sourceChargeRef === null || !preg_match('/^ch_[A-Za-z0-9]+$/', $sourceChargeRef)) {
+        $evStmt = $db->prepare("SELECT ref FROM payment_events WHERE payment_id = ? AND event = 'captured' AND ref LIKE 'ch_%' ORDER BY id DESC LIMIT 1");
+        $evStmt->execute([(int) $pay['id']]);
+        $foundCh = (string) ($evStmt->fetchColumn() ?: '');
+        $sourceChargeRef = $foundCh !== '' ? $foundCh : null;
+    }
+
+    $idem = 'tr-pay-' . (int) $pay['id'] . '-' . $payoutCents;
+    $res = $svc->createTransfer(
+        $acctId,
+        $payoutCents,
+        (string) ($pay['currency'] ?? 'cad'),
+        ['task_id' => (string) $pay['task_id'], 'payment_id' => (string) $pay['id'], 'contractor_id' => (string) $pay['contractor_id']],
+        $idem,
+        $sourceChargeRef
+    );
+
+    if (empty($res['ok']) || empty($res['transfer_id'])) {
+        $err = (string) ($res['message'] ?? 'Stripe transfer failed');
+        mk_payment_event($pay['id'], 'transfer_failed', $pay['payout_amount'], null, $idem, $err);
+        mk_audit('payout.transfer_failed', 'payment', $pay['id'], 'job ' . $taskId . ': ' . $err, null, 'system');
+        if (function_exists('mk_notify_staff')) {
+            mk_notify_staff((int) $pay['task_id'], 'payout_failed', 'Auto-payout failed on job #' . (int) $pay['task_id'], $err, nu_url('public/operations.php') . '?view=payouts');
+        }
+        return ['ok' => false, 'status' => 'failed', 'message' => $err];
+    }
+
+    $transferId = (string) $res['transfer_id'];
+    $db->beginTransaction();
+    try {
+        $lock = $db->prepare('SELECT * FROM payments WHERE id = ? FOR UPDATE');
+        $lock->execute([(int) $pay['id']]);
+        $cur = $lock->fetch();
+        if (!$cur || $cur['payout_status'] !== 'pending') {
+            $db->rollBack();
+            return ['ok' => true, 'status' => 'already_paid', 'transfer_id' => $transferId];
+        }
+        $newState = $cur['state'] === 'captured' ? 'released' : $cur['state'];
+        $db->prepare("UPDATE payments SET state = ?, payout_status = 'paid', payout_ref = ?, released_at = NOW() WHERE id = ? AND payout_status = 'pending'")
+            ->execute([$newState, $transferId, (int) $cur['id']]);
+        $db->prepare('UPDATE tasks SET payment_status = ? WHERE id = ?')->execute([$newState, (int) $cur['task_id']]);
+        mk_payment_event($cur['id'], 'stripe_transfer', $cur['payout_amount'], $transferId, $idem, 'auto-transferred to ' . $acctId);
+        try {
+            $db->prepare("INSERT INTO provider_payouts (provider_id, payment_id, amount, payout_method, payout_reference, stripe_transfer_id, status, paid_at) VALUES (?,?,?, 'stripe_connect', ?, ?, 'paid', NOW())")
+                ->execute([(int) $cur['contractor_id'], (int) $cur['id'], (float) $cur['payout_amount'], $transferId, $transferId]);
+        } catch (Throwable $e) {}
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+
+    mk_audit('payout.auto_transferred', 'payment', $pay['id'], 'job ' . $taskId . ' -> ' . $transferId, null, 'system');
+    if (function_exists('mk_notify')) {
+        mk_notify(
+            (int) $pay['contractor_id'],
+            (int) $pay['task_id'],
+            'payout',
+            'Payout transferred to your bank',
+            '$' . number_format((float) $pay['payout_amount'], 2) . ' was transferred automatically via Stripe (' . $transferId . ').',
+            nu_url('public/track.php') . '?id=' . (int) $pay['task_id']
+        );
+    }
+    return ['ok' => true, 'status' => 'paid', 'transfer_id' => $transferId];
+}
+
+/** Sweep any pending Stripe payouts for a contractor whose Stripe Connect bank account is active. @return int transferred */
+function mk_payout_sweep_contractor($contractorId) {
+    $db = mk_db();
+    $st = $db->prepare("SELECT task_id FROM payments WHERE contractor_id = ? AND provider = 'stripe' AND payout_status = 'pending' AND payout_amount > 0 ORDER BY id ASC LIMIT 50");
+    $st->execute([(int) $contractorId]);
+    $count = 0;
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $tid) {
+        $r = mk_payout_execute_transfer((int) $tid);
+        if (!empty($r['ok']) && ($r['status'] ?? '') === 'paid') $count++;
+    }
+    return $count;
 }

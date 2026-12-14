@@ -1003,3 +1003,25 @@ PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
 
 SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_users_stripe_identity') = 0, "ALTER TABLE `users` ADD KEY `idx_users_stripe_identity` (`stripe_identity_session_id`)", 'DO 0');
 PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+-- Stripe Connect Express provider bank payout columns & lookup index (idempotent)
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND COLUMN_NAME = 'stripe_account_id') = 0, "ALTER TABLE `contractor_profiles` ADD COLUMN `stripe_account_id` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND COLUMN_NAME = 'stripe_payouts_enabled') = 0, "ALTER TABLE `contractor_profiles` ADD COLUMN `stripe_payouts_enabled` tinyint(1) NOT NULL DEFAULT 0", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND COLUMN_NAME = 'stripe_details_submitted') = 0, "ALTER TABLE `contractor_profiles` ADD COLUMN `stripe_details_submitted` tinyint(1) NOT NULL DEFAULT 0", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND COLUMN_NAME = 'stripe_connect_status') = 0, "ALTER TABLE `contractor_profiles` ADD COLUMN `stripe_connect_status` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'not_started'", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND COLUMN_NAME = 'payout_email') = 0, "ALTER TABLE `contractor_profiles` ADD COLUMN `payout_email` varchar(190) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND COLUMN_NAME = 'stripe_connect_updated_at') = 0, "ALTER TABLE `contractor_profiles` ADD COLUMN `stripe_connect_updated_at` datetime DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND INDEX_NAME = 'idx_cp_stripe_acct') = 0, "ALTER TABLE `contractor_profiles` ADD KEY `idx_cp_stripe_acct` (`stripe_account_id`)", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;

@@ -222,17 +222,39 @@ include_once("../includes/header.php");
       <h2 class="op-h2">Payouts <small>Approved jobs waiting to be paid to the contractor</small></h2>
       <div class="op-tblwrap">
       <table class="op-tbl mk-tbl">
-        <thead><tr><th>Job</th><th>Contractor</th><th>Captured</th><th>Commission</th><th>Payout</th><th>Mark paid</th></tr></thead>
+        <thead><tr><th>Job</th><th>Contractor</th><th>Payout Account</th><th>Captured</th><th>Commission</th><th>Payout</th><th>Action</th></tr></thead>
         <tbody>
-<?php foreach ($payouts as $p): ?>
-          <tr><td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $p['task_id'] ?>"><?= nu_e($p['title']) ?></a></td><td><?= nu_e($p['contractor_name']) ?></td><td>$<?= number_format((float) $p['captured_amount'], 2) ?></td><td>$<?= number_format((float) $p['commission'], 2) ?></td><td><b>$<?= number_format((float) $p['payout_amount'], 2) ?></b></td>
-            <td><?= mk_form('payout_paid', ['task_id' => $p['task_id']], 'class="mk-inline nu-input-group nu-input-group--sm"', 'operations.php?view=payouts') ?><input class="input input--sm" name="ref" maxlength="100" placeholder="Reference" aria-label="Payout reference"><button class="btn btn-outline btn-sm" type="submit">Paid</button></form></td></tr>
+<?php foreach ($payouts as $p):
+        $canStripeTransfer = !empty($p['stripe_payouts_enabled']) && !empty($p['stripe_account_id']) && ($p['provider'] ?? '') === 'stripe';
+?>
+          <tr>
+            <td><a href="<?= nu_e(nu_url('public/track.php')) ?>?id=<?= (int) $p['task_id'] ?>"><?= nu_e($p['title']) ?></a></td>
+            <td><?= nu_e($p['contractor_name']) ?></td>
+            <td>
+              <?php if (!empty($p['stripe_payouts_enabled'])): ?>
+                <span class="chip chip--success">Stripe Connect Active</span>
+              <?php elseif (!empty($p['payout_email'])): ?>
+                <span class="chip chip--blue">e-Transfer: <?= nu_e($p['payout_email']) ?></span>
+              <?php else: ?>
+                <span class="chip chip--warning">Not connected</span>
+              <?php endif; ?>
+            </td>
+            <td>$<?= number_format((float) $p['captured_amount'], 2) ?></td>
+            <td>$<?= number_format((float) $p['commission'], 2) ?></td>
+            <td><b>$<?= number_format((float) $p['payout_amount'], 2) ?></b></td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+<?php if ($canStripeTransfer): ?>
+              <?= mk_form('payout_send_stripe', ['task_id' => $p['task_id']], 'class="mk-inline"', 'operations.php?view=payouts') ?><button class="btn btn-primary btn-sm" type="submit">Send via Stripe</button></form>
+<?php endif; ?>
+              <?= mk_form('payout_paid', ['task_id' => $p['task_id']], 'class="mk-inline nu-input-group nu-input-group--sm"', 'operations.php?view=payouts') ?><input class="input input--sm" name="ref" maxlength="100" placeholder="Reference" aria-label="Payout reference"><button class="btn btn-outline btn-sm" type="submit">Mark Paid</button></form>
+            </td>
+          </tr>
 <?php endforeach; ?>
         </tbody>
       </table>
       </div>
-<?php if (!$payouts): nu_empty('wallet2', 'No payouts pending', 'Approved jobs paid through a live processor queue here until you mark them paid. Sandbox jobs pay out instantly.'); endif; ?>
-      <p class="op-mini"><?= nu_icon('info-circle') ?> Automatic contractor payouts (Stripe Connect) are not connected yet. Until then, pay contractors manually and record the reference here.</p>
+<?php if (!$payouts): nu_empty('wallet2', 'No payouts pending', 'Approved jobs transfer automatically to Stripe Connect accounts when active, or queue here for manual payout.'); endif; ?>
+      <p class="op-mini"><?= nu_icon('info-circle') ?> Automated Stripe Connect Express transfers fire immediately when a job is approved (for connected contractors). Jobs for contractors without an active Stripe Connect bank account queue here until they connect or Ops pays them manually.</p>
     </section>
 
 <?php elseif ($view === 'snow'): ?>
