@@ -150,17 +150,8 @@ $inWs = isset($_SESSION['user_id']);
 (function () {
   var markers = <?= json_encode($markers, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;
   var csrfToken = <?= json_encode(nu_csrf_token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-  var map = L.map('nuWeatherMap').setView([53.5461, -113.4938], 5);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
-
   var colors = { high: '#dc2626', moderate: '#d97706', low: '#0f766e' };
-  var bounds = [];
-  markers.forEach(function (m) {
-    if (!m.lat || !m.lng) return;
-    bounds.push([m.lat, m.lng]);
-    var c = colors[m.risk] || '#0f766e';
+  function buildPopup(m) {
     var pop = document.createElement('div');
     var strong = document.createElement('strong');
     strong.textContent = m.title || 'Job';
@@ -175,17 +166,25 @@ $inWs = isset($_SESSION['user_id']);
     pop.appendChild(document.createElement('br'));
     var stats = 'Precip: ' + Number(m.rain || 0) + '% · Wind: ' + Number(m.wind || 0) + ' km/h' + (m.temp !== null && m.temp !== '' ? ' · Temp: ' + m.temp + '°C' : '');
     pop.appendChild(document.createTextNode(stats));
-    L.circleMarker([m.lat, m.lng], {
-      radius: 9,
-      fillColor: c,
-      color: '#fff',
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 0.9
-    }).addTo(map).bindPopup(pop);
+    return pop;
+  }
+  var items = markers.map(function (m) {
+    return Object.assign({}, m, { color: colors[m.risk] || '#0f766e' });
   });
-  if (bounds.length) {
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
+  var mapEl = document.getElementById('nuWeatherMap');
+  if (typeof window.nuahnMountMultiPinMap === 'function') {
+    window.nuahnMountMultiPinMap(mapEl, items, { center: [53.5461, -113.4938], zoom: 5, maxZoom: 11, buildPopup: buildPopup });
+  } else if (window.L && mapEl) {
+    var map = L.map(mapEl).setView([53.5461, -113.4938], 5);
+    if (typeof nuahnTileLayer === 'function') { nuahnTileLayer(map); }
+    else { L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map); }
+    var bounds = [];
+    items.forEach(function (m) {
+      if (!m.lat || !m.lng) return;
+      bounds.push([m.lat, m.lng]);
+      L.circleMarker([m.lat, m.lng], { radius: 9, fillColor: m.color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9 }).addTo(map).bindPopup(buildPopup(m));
+    });
+    if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
   }
 
   var btn = document.getElementById('syncWxBtn');

@@ -289,7 +289,7 @@ function nu_page_config() {
             'title' => $title ?: 'Nuahn',
             'tab'   => strpos($rel, 'admin/') !== false ? 'dash' : '',
             'sub'   => true,
-            'map'   => (strpos($src, 'initMap') !== false || strpos($src, 'L.map') !== false) ? 'sync' : false,
+            'map'   => (strpos($src, 'initMap') !== false || strpos($src, 'L.map') !== false || strpos($src, 'nuahnMount') !== false) ? 'sync' : false,
             'icons' => (bool) preg_match('/\bbi bi-|class="bi\b/', $src),
             'bsjs'  => (strpos($src, 'data-bs-') !== false || strpos($src, 'bootstrap.') !== false),
         ];
@@ -690,30 +690,44 @@ function nu_snow_schedule_label($dateOrWhen = null) {
 }
 
 /**
- * Load Jawg Maps configuration from JAWG_ACCESS_TOKEN env var or config/maps.local.php.
+ * Load Maps configuration: Google Maps (Primary) with Jawg Maps (Fallback) and OpenStreetMap (Final Fallback).
+ * Priority for Google Maps key: Admin DB (google_maps_api_key) -> GOOGLE_MAPS_API_KEY env -> config/maps.local.php -> google_places_key.
  */
 function nu_map_config() {
     $cfg = [
-        'provider'      => 'osm',
-        'jawg_token'    => '',
-        'style_light'   => 'jawg-streets',
-        'style_sunny'   => 'jawg-sunny',
-        'style_terrain' => 'jawg-terrain',
-        'style_snow'    => 'jawg-light',
-        'style_dark'    => 'jawg-dark',
-        'weather_cat'   => '',
+        'provider'          => 'osm',
+        'fallback_provider' => 'osm',
+        'google_maps_key'   => '',
+        'google_map_id'     => 'DEMO_MAP_ID',
+        'jawg_token'        => '',
+        'style_light'       => 'jawg-streets',
+        'style_sunny'       => 'jawg-sunny',
+        'style_terrain'     => 'jawg-terrain',
+        'style_snow'        => 'jawg-light',
+        'style_dark'        => 'jawg-dark',
+        'weather_cat'       => '',
     ];
     $localFile = __DIR__ . '/../config/maps.local.php';
     if (is_file($localFile)) {
         $local = include $localFile;
         if (is_array($local)) {
-            if (!empty($local['jawg_token']))    $cfg['jawg_token']    = trim((string) $local['jawg_token']);
-            if (!empty($local['style_light']))   $cfg['style_light']   = trim((string) $local['style_light']);
-            if (!empty($local['style_sunny']))   $cfg['style_sunny']   = trim((string) $local['style_sunny']);
-            if (!empty($local['style_terrain'])) $cfg['style_terrain'] = trim((string) $local['style_terrain']);
-            if (!empty($local['style_snow']))    $cfg['style_snow']    = trim((string) $local['style_snow']);
-            if (!empty($local['style_dark']))    $cfg['style_dark']    = trim((string) $local['style_dark']);
+            if (!empty($local['google_maps_key'])) $cfg['google_maps_key'] = trim((string) $local['google_maps_key']);
+            if (!empty($local['google_map_id']))   $cfg['google_map_id']   = trim((string) $local['google_map_id']);
+            if (!empty($local['jawg_token']))      $cfg['jawg_token']      = trim((string) $local['jawg_token']);
+            if (!empty($local['style_light']))     $cfg['style_light']     = trim((string) $local['style_light']);
+            if (!empty($local['style_sunny']))     $cfg['style_sunny']     = trim((string) $local['style_sunny']);
+            if (!empty($local['style_terrain']))   $cfg['style_terrain']   = trim((string) $local['style_terrain']);
+            if (!empty($local['style_snow']))      $cfg['style_snow']      = trim((string) $local['style_snow']);
+            if (!empty($local['style_dark']))      $cfg['style_dark']      = trim((string) $local['style_dark']);
         }
+    }
+    $envGm = getenv('GOOGLE_MAPS_API_KEY');
+    if (is_string($envGm) && trim($envGm) !== '') {
+        $cfg['google_maps_key'] = trim($envGm);
+    }
+    $envGmId = getenv('GOOGLE_MAPS_MAP_ID');
+    if (is_string($envGmId) && trim($envGmId) !== '') {
+        $cfg['google_map_id'] = trim($envGmId);
     }
     $envTok = getenv('JAWG_ACCESS_TOKEN');
     if (is_string($envTok) && trim($envTok) !== '') {
@@ -723,12 +737,30 @@ function nu_map_config() {
     if (is_file($setFile)) {
         require_once $setFile;
         if (function_exists('nu_setting_get')) {
+            $dbGm = nu_setting_get('google_maps_api_key');
+            if ($dbGm !== '') $cfg['google_maps_key'] = $dbGm;
+            $dbGmId = nu_setting_get('google_maps_map_id');
+            if ($dbGmId !== '') $cfg['google_map_id'] = $dbGmId;
             $dbTok = nu_setting_get('jawg_access_token');
             if ($dbTok !== '') $cfg['jawg_token'] = $dbTok;
+            // Reuse saved Google Places API key if a dedicated Google Maps key was not separately set
+            if ($cfg['google_maps_key'] === '') {
+                $dbGp = nu_setting_get('google_places_key');
+                if ($dbGp !== '') $cfg['google_maps_key'] = $dbGp;
+            }
         }
     }
-    if ($cfg['jawg_token'] !== '') {
-        $cfg['provider'] = 'jawg';
+    if ($cfg['google_maps_key'] === '') {
+        $envGp = getenv('GOOGLE_PLACES_KEY');
+        if (is_string($envGp) && trim($envGp) !== '') {
+            $cfg['google_maps_key'] = trim($envGp);
+        }
+    }
+    $cfg['fallback_provider'] = $cfg['jawg_token'] !== '' ? 'jawg' : 'osm';
+    if ($cfg['google_maps_key'] !== '') {
+        $cfg['provider'] = 'google';
+    } else {
+        $cfg['provider'] = $cfg['fallback_provider'];
     }
     // Pull live weather category from cached Open-Meteo data when available
     $wxFile = __DIR__ . '/weather.php';

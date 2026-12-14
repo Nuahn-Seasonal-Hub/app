@@ -469,24 +469,65 @@ include_once __DIR__ . '/../includes/header.php';
 </script>
 <?php if ($step === 3 && $placesKey !== ''): ?>
 <script>
+// Places API (New): AutocompleteSuggestion + Place.fetchFields with session tokens (replaces deprecated google.maps.places.Autocomplete)
 function nuInitGooglePlaces() {
   var inp = document.getElementById('ob-g-name');
-  if (!inp || !window.google || !google.maps || !google.maps.places) return;
-  var ac = new google.maps.places.Autocomplete(inp, {
-    componentRestrictions: { country: ['ca'] },
-    fields: ['place_id', 'name', 'url']
-  });
-  ac.addListener('place_changed', function () {
-    var pl = ac.getPlace();
-    if (pl && pl.place_id) {
-      document.getElementById('ob-place-id').value = pl.place_id;
-      if (pl.name) inp.value = pl.name;
-      if (pl.url) document.getElementById('ob-g-url').value = pl.url;
-    }
-  });
+  if (!inp || !window.google || !google.maps || typeof google.maps.importLibrary !== 'function') return;
+  google.maps.importLibrary('places').then(function (placesLib) {
+    if (!placesLib || !placesLib.AutocompleteSuggestion) return;
+    var list = document.createElement('div');
+    list.className = 'mp__suggest';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    inp.parentNode.style.position = 'relative';
+    inp.parentNode.appendChild(list);
+
+    var token = null, timer = null, seq = 0, failed = false;
+    function hide() { list.hidden = true; list.innerHTML = ''; }
+    inp.addEventListener('input', function () {
+      clearTimeout(timer);
+      var q = inp.value.trim();
+      if (failed || q.length < 3) { hide(); return; }
+      var mySeq = ++seq;
+      timer = setTimeout(function () {
+        if (!token && placesLib.AutocompleteSessionToken) token = new placesLib.AutocompleteSessionToken();
+        var req = { input: q, includedRegionCodes: ['ca'] };
+        if (token) req.sessionToken = token;
+        placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions(req).then(function (resp) {
+          if (mySeq !== seq) return;
+          var sugs = (resp && Array.isArray(resp.suggestions)) ? resp.suggestions.slice(0, 5) : [];
+          if (!sugs.length || document.activeElement !== inp) { hide(); return; }
+          list.innerHTML = '';
+          sugs.forEach(function (s) {
+            var pred = s && s.placePrediction;
+            if (!pred) return;
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'mp__sug-item';
+            b.setAttribute('role', 'option');
+            b.textContent = (pred.text && (pred.text.text || String(pred.text))) || '';
+            b.addEventListener('mousedown', function (ev) {
+              ev.preventDefault();
+              hide();
+              var place = pred.toPlace();
+              place.fetchFields({ fields: ['id', 'displayName', 'googleMapsURI'] }).then(function () {
+                token = null;
+                if (place.id) document.getElementById('ob-place-id').value = place.id;
+                if (place.displayName) inp.value = place.displayName;
+                if (place.googleMapsURI) document.getElementById('ob-g-url').value = place.googleMapsURI;
+              }).catch(function () { token = null; });
+            });
+            list.appendChild(b);
+          });
+          list.hidden = false;
+        }).catch(function () { failed = true; hide(); });
+      }, 280);
+    });
+    inp.addEventListener('blur', function () { setTimeout(hide, 160); });
+  }).catch(function () {});
 }
 </script>
-<script src="https://maps.googleapis.com/maps/api/js?key=<?= nu_e($placesKey) ?>&libraries=places&callback=nuInitGooglePlaces" async defer></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=<?= nu_e($placesKey) ?>&v=weekly&language=en&region=CA&loading=async&callback=nuInitGooglePlaces" async defer></script>
 <?php endif; ?>
 
 <?php include_once __DIR__ . '/../includes/footer.php'; ?>

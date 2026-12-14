@@ -302,7 +302,13 @@ include_once("../includes/header.php");
     $twTok = ob_cfg('twilio_token');
     $twFrom = ob_cfg('twilio_from');
     $gpKey = ob_cfg('google_places_key');
-    $jawgTok = (nu_map_config()['jawg_token'] ?? '');
+    $mapCfg = nu_map_config();
+    $gmKey = (string) ($mapCfg['google_maps_key'] ?? '');
+    $gmMapId = (string) ($mapCfg['google_map_id'] ?? 'DEMO_MAP_ID');
+    $jawgTok = (string) ($mapCfg['jawg_token'] ?? '');
+    $activeMapLabel = ($mapCfg['provider'] ?? 'osm') === 'google'
+        ? ('Google Maps (Primary)' . ($jawgTok !== '' ? ' · Jawg Fallback Ready' : ''))
+        : (($mapCfg['provider'] ?? 'osm') === 'jawg' ? 'Jawg Maps (Fallback Active)' : 'OpenStreetMap');
     $azEnd = getenv('AZURE_FACE_ENDPOINT') ?: nu_setting_get('azure_face_endpoint');
     $azKey = getenv('AZURE_FACE_KEY') ?: nu_setting_get('azure_face_key');
     $webhookUrl = nu_app_url('public/stripe_webhook.php');
@@ -422,14 +428,25 @@ include_once("../includes/header.php");
 
     <!-- Maps, Places & Identity -->
     <section class="op-card" id="extras">
-      <h2 class="op-h2"><?= nu_icon('pin-map') ?> Jawg Maps, Places &amp; Azure Face</h2>
+      <h2 class="op-h2"><?= nu_icon('pin-map') ?> Google Maps (Primary), Jawg Maps (Fallback) &amp; Identity</h2>
+      <p class="op-sub" style="margin-bottom:14px">Active map engine: <b><?= nu_e($activeMapLabel) ?></b>. Google Maps is used first when a key is configured; Jawg Maps automatically takes over as fallback if Google Maps is unavailable.</p>
       <?= mk_form('settings_save', ['group' => 'extras'], 'class="mk-form"', 'operations.php?view=settings#extras') ?>
+        <div class="fld-row">
+          <label class="fld">
+            <span class="label">Google Maps API Key (Primary) <?php if ($gmKey !== ''): ?><span class="chip chip--success">Active: <?= nu_e(nu_setting_mask($gmKey)) ?></span><?php endif; ?></span>
+            <input class="input" type="password" name="google_maps_api_key" autocomplete="new-password" placeholder="<?= $gmKey !== '' ? 'Leave blank to keep active Google Maps key' : 'AIza... (Maps JS, Places New, Geocoding)' ?>">
+          </label>
+          <label class="fld">
+            <span class="label">Google Maps Map ID (optional)</span>
+            <input class="input" type="text" name="google_maps_map_id" value="<?= nu_e($gmMapId) ?>" placeholder="DEMO_MAP_ID">
+          </label>
+        </div>
         <label class="fld">
-          <span class="label">Jawg Maps Access Token <?php if ($jawgTok !== ''): ?><span class="chip chip--success">Active: <?= nu_e(nu_setting_mask($jawgTok)) ?></span><?php endif; ?></span>
-          <input class="input" type="password" name="jawg_access_token" autocomplete="new-password" placeholder="<?= $jawgTok !== '' ? 'Leave blank to keep active Jawg token' : 'Paste Jawg Maps access token…' ?>">
+          <span class="label">Jawg Maps Access Token (Fallback) <?php if ($jawgTok !== ''): ?><span class="chip chip--<?= $gmKey !== '' ? 'blue' : 'success' ?>"><?= $gmKey !== '' ? 'Fallback Ready' : 'Active' ?>: <?= nu_e(nu_setting_mask($jawgTok)) ?></span><?php endif; ?></span>
+          <input class="input" type="password" name="jawg_access_token" autocomplete="new-password" placeholder="<?= $jawgTok !== '' ? 'Leave blank to keep saved Jawg fallback token' : 'Paste Jawg Maps fallback access token…' ?>">
         </label>
         <label class="fld">
-          <span class="label">Google Places API Key <?php if ($gpKey !== ''): ?><span class="chip chip--success">Saved: <?= nu_e(nu_setting_mask($gpKey)) ?></span><?php endif; ?></span>
+          <span class="label">Google Places API Key (Reviews Lookup) <?php if ($gpKey !== ''): ?><span class="chip chip--success">Saved: <?= nu_e(nu_setting_mask($gpKey)) ?></span><?php endif; ?></span>
           <input class="input" type="password" name="google_places_key" autocomplete="new-password" placeholder="<?= $gpKey !== '' ? 'Leave blank to keep saved key' : 'AIza...' ?>">
         </label>
         <div class="fld-row">
@@ -444,6 +461,9 @@ include_once("../includes/header.php");
         </div>
         <div class="row-flex mt-3" style="gap:12px;align-items:center;flex-wrap:wrap">
           <button class="btn btn-outline" type="submit">Save optional integrations</button>
+<?php if (nu_setting_get('google_maps_api_key') !== ''): ?>
+          <label class="check"><input type="checkbox" name="clear_google_maps_api_key" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Google Maps key</span></label>
+<?php endif; ?>
 <?php if ($jawgTok !== ''): ?>
           <label class="check"><input type="checkbox" name="clear_jawg_access_token" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Jawg token</span></label>
 <?php endif; ?>

@@ -1,4 +1,4 @@
-/* Property / location picker — powered by Jawg Maps + Jawg Places (window.NuahnMapProvider in assets/js/map.js). */
+/* Property / location picker — powered by Google Maps (primary) with Jawg Maps fallback (window.NuahnMapProvider in assets/js/map.js). */
 (function () {
   'use strict';
 
@@ -91,8 +91,24 @@
         addr.removeAttribute('aria-invalid');
         hideSuggest();
         activeSugIdx = -1;
-        place(it.lat, it.lng, false, 17);
-        msg.textContent = 'Pinned: ' + it.label;
+        if (typeof it.lat === 'number' && typeof it.lng === 'number' && !isNaN(it.lat) && !isNaN(it.lng)) {
+          place(it.lat, it.lng, false, 17);
+          msg.textContent = 'Pinned: ' + it.label;
+          return;
+        }
+        msg.textContent = 'Locating address…';
+        var resolver = (P && typeof P.resolvePlace === 'function') ? P.resolvePlace(it) : (P && P.geocode ? P.geocode(it.label) : Promise.resolve(null));
+        resolver.then(function (r) {
+          if (r && !isNaN(r.lat) && !isNaN(r.lng)) {
+            if (r.label) addr.value = r.label;
+            place(r.lat, r.lng, false, 17);
+            msg.textContent = 'Pinned: ' + (r.label || it.label);
+          } else {
+            msg.textContent = 'Could not locate that exact address — click the map to drop a pin.';
+          }
+        }).catch(function () {
+          msg.textContent = 'Could not locate that exact address — click the map to drop a pin.';
+        });
       }
       addr.addEventListener('input', function () {
         clearTimeout(debTimer);
@@ -121,7 +137,7 @@
             });
             suggest.hidden = false;
           }).catch(function () {});
-        }, 220);
+        }, 280);
       });
 
       addr.addEventListener('blur', function () { setTimeout(hideSuggest, 160); });
