@@ -4,16 +4,19 @@ require_once("../config/init.php");
 require_once __DIR__ . '/../includes/marketplace/core.php';
 requireLogin();
 
-$allowedRoles = ['manager','admin','superadmin'];
-if (!in_array($_SESSION['role'], $allowedRoles, true)) {
+$role = (string) ($_SESSION['role'] ?? '');
+$isClient = ($role === 'client');
+$allowedRoles = ['client', 'manager', 'admin', 'superadmin'];
+$returnUrl = $isClient ? '../public/client_applications.php' : '../public/manage_applications.php';
+
+if (!in_array($role, $allowedRoles, true)) {
     flashError("Unauthorized action.");
-    header("Location: ../public/dashboard.php");
-    exit;
+    redirectByRole($role);
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !mk_csrf_ok()) {
     flashError("Your session expired. Please refresh and try again.");
-    header("Location: ../public/manage_applications.php");
+    header("Location: " . $returnUrl);
     exit;
 }
 
@@ -26,12 +29,8 @@ if (isset($_POST['approve'])) {
     $status = 'rejected';
 }
 
-if ($status) {
-    // Update application status
-    $stmt = $pdo->prepare("UPDATE applications SET status = ? WHERE id = ?");
-    $stmt->execute([$status, $application_id]);
-
-    // Fetch job + provider + client info
+if ($status && $application_id > 0) {
+    // Fetch job + provider + client info first to verify existence and ownership
     $fetch = $pdo->prepare("
         SELECT applications.job_id, applications.provider_id, jobs.title, jobs.client_id,
                providers.email AS provider_email, clients.email AS client_email
@@ -44,6 +43,22 @@ if ($status) {
     $fetch->execute([$application_id]);
     $app = $fetch->fetch(PDO::FETCH_ASSOC);
 
+    if (!$app) {
+        flashError("Application not found.");
+        header("Location: " . $returnUrl);
+        exit;
+    }
+
+    if ($isClient && (int) $app['client_id'] !== (int) $_SESSION['user_id']) {
+        flashError("Unauthorized action.");
+        header("Location: " . $returnUrl);
+        exit;
+    }
+
+    // Update application status
+    $stmt = $pdo->prepare("UPDATE applications SET status = ? WHERE id = ?");
+    $stmt->execute([$status, $application_id]);
+
     // Audit log entry
     $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at, performed_by, role) 
                           VALUES (?, ?, ?, NOW(), ?, ?)");
@@ -52,21 +67,23 @@ if ($status) {
         $app['provider_id'],
         $app['job_id'],
         $_SESSION['user_id'],
-        $_SESSION['role']
+        $role
     ]);
 
     // Notify provider
     $providerSubject = "Your application for '{$app['title']}' has been $status";
-    $providerBody = "Hello,\n\nYour application for the job '{$app['title']}' has been $status by {$_SESSION['role']}.\n\nRegards,\nNuahn";
-    mail($app['provider_email'], $providerSubject, $providerBody);
+    $providerBody = "Hello,\n\nYour application for the job '{$app['title']}' has been $status by {$role}.\n\nRegards,\nNuahn";
+    @mail($app['provider_email'], $providerSubject, $providerBody);
 
     // Notify client
-    $clientSubject = "Application for your job '{$app['title']}' has been $status";
-    $clientBody = "Hello,\n\nAn application for your job '{$app['title']}' has been $status by {$_SESSION['role']}.\n\nRegards,\nNuahn";
-    mail($app['client_email'], $clientSubject, $clientBody);
+    if (!$isClient) {
+        $clientSubject = "Application for your job '{$app['title']}' has been $status";
+        $clientBody = "Hello,\n\nAn application for your job '{$app['title']}' has been $status by {$role}.\n\nRegards,\nNuahn";
+        @mail($app['client_email'], $clientSubject, $clientBody);
+    }
 
-    flashSuccess("Application $status successfully and notifications sent.");
+    flashSuccess("Application $status successfully.");
 }
 
-header("Location: ../public/manage_applications.php");
+header("Location: " . $returnUrl);
 exit;

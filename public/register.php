@@ -87,7 +87,6 @@ include "../includes/header.php";
           <input type="hidden" name="signup_mode" id="c-signup-mode" value="<?= nu_e($mode) ?>">
           <input type="hidden" name="skip_phone" id="c-skip-phone" value="0">
           <input type="hidden" name="back" value="<?= nu_e($backUrl) ?>">
-          <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
 
           <p class="ob-step-err" id="cStepErr" role="alert" aria-live="polite"></p>
 
@@ -585,7 +584,7 @@ include "../includes/header.php";
     phoneCanon.value = activePhone();
     skipInput.value = '1';
     otpIn.value = '';
-    form.submit();
+    if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
   });
 
   // Final submit validation

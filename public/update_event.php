@@ -53,9 +53,13 @@ $startDatetime = trim((string) ($input['start'] ?? $input['start_datetime'] ?? '
 $endDatetime   = trim((string) ($input['end'] ?? $input['end_datetime'] ?? ''));
 $status        = trim((string) ($input['status'] ?? ''));
 
-if ($eventId <= 0 || $startDatetime === '') {
+$startTs = $startDatetime !== '' ? strtotime($startDatetime) : false;
+$endTs   = $endDatetime !== '' ? strtotime($endDatetime) : false;
+
+if ($eventId <= 0 || $startTs === false || ($endDatetime !== '' && $endTs === false) || ($endTs !== false && $endTs < $startTs)) {
     $msg = 'Invalid event data.';
     if ($isJson) {
+        http_response_code(400);
         echo json_encode(['success' => false, 'message' => $msg]);
         exit;
     }
@@ -118,8 +122,8 @@ if (!empty($event['city'])) {
 
 $newTitle  = $title !== '' ? $title : $event['title'];
 $newStatus = in_array($status, ['scheduled', 'completed', 'cancelled'], true) ? $status : $event['status'];
-$startSql  = date('Y-m-d H:i:s', strtotime($startDatetime));
-$endSql    = $endDatetime !== '' ? date('Y-m-d H:i:s', strtotime($endDatetime)) : null;
+$startSql  = date('Y-m-d H:i:s', $startTs);
+$endSql    = $endTs !== false ? date('Y-m-d H:i:s', $endTs) : null;
 
 $uStmt = $pdo->prepare("
     UPDATE schedule_events

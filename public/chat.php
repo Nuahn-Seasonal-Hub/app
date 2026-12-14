@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Could not send message.']);
                 exit;
             }
-            $_SESSION['flash_error'] = 'Could not send message.';
+            flashError('Could not send message.');
         }
     } elseif ($isAjax) {
         header('Content-Type: application/json');
@@ -204,10 +204,12 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
       <span class="spacer"></span>
     </div>
 
-    <?php if ($jobContext): ?>
+    <?php if ($jobContext):
+      $jobCtxHref = nu_role() === 'provider' ? nu_url('public/provider_home.php') : (nu_is_staff() ? nu_url('public/operations.php') : nu_url('public/bookings.php'));
+    ?>
       <div class="chat__ctx">
         <?= nu_icon('calendar-event') ?> <?= nu_e($jobContext['title']) ?>
-        <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/bookings.php')) ?>">View</a>
+        <a class="btn btn-soft btn-sm" href="<?= nu_e($jobCtxHref) ?>">View</a>
       </div>
     <?php endif; ?>
 
@@ -255,7 +257,7 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
   var otherId = <?= (int) $otherUserId ?>;
   var jobId   = <?= (int) $jobId ?>;
   var csrf    = <?= json_encode($csrf) ?>;
-  var lastCount = -1;
+  var lastSig = '';
 
   function esc(s) {
     var d = document.createElement('div');
@@ -269,8 +271,9 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
       .then(function (r) { return r.json(); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return;
-        if (rows.length === lastCount) return;
-        lastCount = rows.length;
+        var sig = rows.length + ':' + (rows.length ? (rows[rows.length - 1].id || '') : '');
+        if (sig === lastSig) return;
+        lastSig = sig;
         if (!rows.length) {
           log.innerHTML = '<p class="text-muted small text-center my-4">No messages yet. Say hello!</p>';
           return;

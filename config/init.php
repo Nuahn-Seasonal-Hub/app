@@ -135,15 +135,16 @@ require_once __DIR__ . "/../includes/recaptcha.php";
 // Set timeout duration (e.g., 30 minutes)
 define('SESSION_TIMEOUT', 1800); // 1800 seconds = 30 minutes
 
-// Check if last activity is set
-if (isset($_SESSION['LAST_ACTIVITY'])) {
-    if (time() - $_SESSION['LAST_ACTIVITY'] > SESSION_TIMEOUT) {
+// Check if last activity is set (only force timeout redirect for signed-in users)
+if (isset($_SESSION['LAST_ACTIVITY']) && (time() - $_SESSION['LAST_ACTIVITY'] > SESSION_TIMEOUT)) {
+    if (isset($_SESSION['user_id'])) {
         // Too long since last activity → logout
         session_unset();
         session_destroy();
         header("Location: " . nu_url("public/auth.php") . "?message=timeout");
         exit;
     }
+    $_SESSION['LAST_ACTIVITY'] = time();
 }
 
 // Update last activity timestamp

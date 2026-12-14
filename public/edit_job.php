@@ -102,25 +102,25 @@ include_once("../includes/header.php");
       <div class="nu-grid-2">
         <label class="field">
           <span class="label">Job Title</span>
-          <input type="text" name="title" class="input" value="<?= htmlspecialchars($job['title']) ?>" required>
+          <input type="text" name="title" class="input" value="<?= nu_e($job['title'] ?? '') ?>" required>
         </label>
         <label class="field">
           <span class="label">Payment Amount (CAD)</span>
-          <input type="number" step="0.01" name="payment_amount" class="input" value="<?= htmlspecialchars($job['payment_amount']) ?>" required>
+          <input type="number" step="0.01" name="payment_amount" class="input" value="<?= nu_e($job['payment_amount'] ?? '') ?>" required>
         </label>
       </div>
 
       <label class="field">
         <span class="label">Description</span>
-        <textarea name="description" class="input" rows="3" required><?= htmlspecialchars($job['description']) ?></textarea>
+        <textarea name="description" class="input" rows="3" required><?= nu_e($job['description'] ?? '') ?></textarea>
       </label>
 
       <div class="field">
         <span class="label">Select Location</span>
         <div id="editJobMap" style="height:300px;border-radius:20px;overflow:hidden;border:1px solid var(--line)"></div>
-        <input type="hidden" name="location_lat" id="location_lat" value="<?= htmlspecialchars($job['location_lat']) ?>" required>
-        <input type="hidden" name="location_lng" id="location_lng" value="<?= htmlspecialchars($job['location_lng']) ?>" required>
-        <input type="text" name="location_address" id="location_address" class="input" style="margin-top:8px" value="<?= htmlspecialchars($job['location_address']) ?>" placeholder="Nearest address" readonly>
+        <input type="hidden" name="location_lat" id="location_lat" value="<?= nu_e($job['location_lat'] ?? '') ?>" required>
+        <input type="hidden" name="location_lng" id="location_lng" value="<?= nu_e($job['location_lng'] ?? '') ?>" required>
+        <input type="text" name="location_address" id="location_address" class="input" style="margin-top:8px" value="<?= nu_e($job['location_address'] ?? '') ?>" placeholder="Nearest address" readonly>
       </div>
 
       <div class="field">
@@ -128,7 +128,7 @@ include_once("../includes/header.php");
         <input type="file" name="job_image" id="job_image" class="input" accept="image/*">
         <?php if (!empty($job['image'])): ?>
           <div style="margin-top:10px">
-            <img src="../uploads/jobs/<?= htmlspecialchars($job['image']) ?>" alt="Current Job Image" style="max-height:180px;border-radius:16px">
+            <img src="<?= nu_e(nu_upload_url($job['image'], 'jobs')) ?>" alt="Current Job Image" style="max-height:180px;border-radius:16px">
           </div>
         <?php endif; ?>
         <div style="margin-top:10px">

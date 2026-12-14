@@ -84,3 +84,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 }
+
+header("Location: " . nu_url('public/login.php'));
+exit;

@@ -35,7 +35,7 @@ try {
                COALESCE(AVG(pr.rating), 4.9) AS rating
         FROM users u
         LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
-        WHERE u.role = 'provider'
+        WHERE u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
         GROUP BY u.id
         ORDER BY rating DESC, u.id DESC
         LIMIT 2
@@ -66,7 +66,7 @@ include "../includes/header.php";
                 <div class="nu-dash-card">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
                     <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                      <span style="width:36px;height:36px;border-radius:999px;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0"><?= nu_e($pInit) ?></span>
+                      <span style="width:36px;height:36px;border-radius:999px;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0"><?= nu_e($pInit) ?></span>
                       <div style="min-width:0">
                         <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px">
                           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($pr['display_name']) ?></span>

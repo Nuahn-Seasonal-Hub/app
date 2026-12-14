@@ -61,7 +61,7 @@ nu_workspace_open(nu_workspace_role(), 'bookings', ['content_id' => 'pay']);
     <dl class="ap-sum"><div><dt>Job price</dt><dd>$<?= number_format((float) $pay['subtotal'], 2) ?></dd></div><div><dt>Tax</dt><dd>$<?= number_format((float) $pay['tax'], 2) ?></dd></div><div class="is-total"><dt>Held now</dt><dd>$<?= number_format((float) $pay['total'], 2) ?></dd></div></dl>
     <?= nu_trust_note('held') ?>
 <?php if ($secret !== '' && $pk !== ''): ?>
-    <div id="pay-root" data-pk="<?= nu_e($pk) ?>" data-secret="<?= nu_e($secret) ?>" data-ret="<?= nu_e(nu_url('public/pay.php') . '?task=' . $taskId . '&return=1') ?>">
+    <div id="pay-root" data-pk="<?= nu_e($pk) ?>" data-secret="<?= nu_e($secret) ?>" data-ret="<?= nu_e(nu_app_url('public/pay.php') . '?task=' . $taskId . '&return=1') ?>">
       <form id="pay-form"><div id="pay-element"></div><p class="ap-err" id="pay-msg" role="alert" hidden></p>
         <button class="btn btn-primary btn-block" id="pay-btn" type="submit"><?= nu_icon('lock') ?> Hold $<?= number_format((float) $pay['total'], 2) ?></button></form>
     </div>

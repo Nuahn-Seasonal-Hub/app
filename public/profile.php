@@ -21,7 +21,7 @@ $phoneDigits = preg_replace('/^\+?1/', '', preg_replace('/[^\d+]/', '', (string)
 include "../includes/header.php";
 ?>
 
-<?php nu_workspace_open(nu_workspace_role(), 'profile'); ?>
+<?php nu_workspace_open(nu_workspace_role(), 'profile', ['flash' => false]); ?>
   <header class="pd-head">
     <div style="display:flex;align-items:center;gap:14px">
       <span class="avatar"><?= nu_e(nu_initials($user['name'] ?? ($_SESSION['user_name'] ?? 'U'))) ?></span>

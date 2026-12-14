@@ -631,7 +631,7 @@ function mk_snow_event($key, $cm, $area, $staffId) {
         }
         // Skip expired seasonal contracts based on contract duration
         $det = is_string($pl['details'] ?? null) ? (json_decode($pl['details'], true) ?: []) : [];
-        $durDays = ['2_months' => 62, '3_months' => 93, 'full_winter' => 185][$det['duration'] ?? ''] ?? 185;
+        $durDays = ['2_months' => 62, '3_months' => 93, 'full_winter' => 185][$det['plan_duration'] ?? $det['duration'] ?? ''] ?? 185;
         $startTs = strtotime((string) ($pl['accepted_at'] ?? $pl['created_at'] ?? ''));
         if ($startTs !== false && (time() - $startTs) > ($durDays * 86400)) {
             $skipped++; continue;

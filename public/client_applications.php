@@ -6,18 +6,25 @@ require_once("../config/init.php");
 requireLogin('client');
 include_once("../includes/header.php");
 
-$client_id = $_SESSION['user_id'];
+$client_id = (int) $_SESSION['user_id'];
+$filterJobId = (int) ($_GET['job_id'] ?? 0);
 
 // Fetch applications for jobs posted by this client
-$stmt = $pdo->prepare("
+$sql = "
     SELECT applications.*, jobs.title, jobs.description, users.name AS provider_name
     FROM applications
     JOIN jobs ON applications.job_id = jobs.id
     JOIN users ON applications.provider_id = users.id
     WHERE jobs.client_id = ?
-    ORDER BY applications.created_at DESC
-");
-$stmt->execute([$client_id]);
+";
+$params = [$client_id];
+if ($filterJobId > 0) {
+    $sql .= " AND jobs.id = ?";
+    $params[] = $filterJobId;
+}
+$sql .= " ORDER BY applications.created_at DESC";
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 

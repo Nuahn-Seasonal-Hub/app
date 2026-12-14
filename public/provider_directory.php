@@ -5,11 +5,6 @@ require_once("../includes/weather.php");
 require_once("../includes/onboarding.php");
 ob_ensure_users_schema();
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: " . nu_url("public/auth.php"));
-    exit;
-}
-
 $search     = trim((string) ($_GET['search'] ?? ''));
 $location   = trim((string) ($_GET['location'] ?? $_GET['city'] ?? ''));
 $profession = trim((string) ($_GET['profession'] ?? ''));
@@ -57,7 +52,7 @@ try {
             COUNT(pr.id) AS review_count
         FROM users u
         LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
-        WHERE u.role = 'provider'
+        WHERE u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
     ";
     $params = [];
 
@@ -196,7 +191,11 @@ include_once("../includes/header.php");
 
           <div class="nu-dir-card__acts">
             <a class="btn btn-soft btn-sm" style="flex:1;justify-content:center" href="provider_profile.php?id=<?= (int) $p['id'] ?>">View Profile</a>
-            <a class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:6px" href="chat.php?user_id=<?= (int) $p['id'] ?>"><?= nu_lucide('message-circle', 14) ?> Message</a>
+            <?php if ($inWs): ?>
+              <a class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:6px" href="chat.php?user_id=<?= (int) $p['id'] ?>"><?= nu_lucide('message-circle', 14) ?> Message</a>
+            <?php else: ?>
+              <a class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:6px" href="<?= nu_e(nu_url('public/post_task.php')) ?>"><?= nu_lucide('plus', 14) ?> Book</a>
+            <?php endif; ?>
           </div>
         </article>
       <?php endforeach; ?>

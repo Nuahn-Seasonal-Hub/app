@@ -40,8 +40,8 @@ $map = ['confirmed' => 'accepted_at', 'on_the_way' => 'started_at', 'arrived' =>
 foreach ($map as $k => $col) if (!empty($t[$col])) $times[$k] = mk_dt($t[$col], 'M j, g:i A');
 $sub = (float) ($pay['subtotal'] ?? $t['agreed_amount']); $tax = (float) ($pay['tax'] ?? $t['tax_amount']);
 $payout = (float) ($pay['payout_amount'] ?? mk_you_get($sub));
-$canBeforePhoto = in_array($st, ['confirmed', 'on_the_way', 'arrived', 'in_progress', 'paused'], true);
-$canAfterPhoto = in_array($st, ['arrived', 'in_progress', 'paused'], true);
+$canBeforePhoto = in_array($st, ['arrived', 'in_progress', 'paused'], true);
+$canAfterPhoto = in_array($st, ['in_progress', 'paused'], true);
 $hasPin = $t['lat'] !== null && $t['lng'] !== null;
 $pill = ['confirmed' => ['calendar-check', 'Confirmed'], 'on_the_way' => ['truck', 'On the way'], 'arrived' => ['house-check', 'Arrived'], 'in_progress' => ['tools', 'In progress'], 'paused' => ['pause-circle', 'Paused: waiting for approval'],
          'approved' => ['check-circle-fill', 'Approved'], 'disputed' => ['flag-fill', 'Disputed'], 'cancelled' => ['x-circle', 'Cancelled'], 'searching' => ['broadcast', 'Searching'], 'no_provider' => ['exclamation-circle', 'No technician yet'],

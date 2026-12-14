@@ -22,12 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_job'])) {
     $stmt = $pdo->prepare("DELETE FROM jobs WHERE id = ? AND client_id = ?");
     $stmt->execute([$job_id, $client_id]);
 
-    // Audit log
-    $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at) 
-                          VALUES (?, ?, ?, NOW())");
-    $log->execute(["Job deleted", $client_id, $job_id]);
-
-    header("Location: my_jobs.php?success=job_deleted");
+    if ($stmt->rowCount() > 0) {
+        // Audit log
+        $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at) 
+                              VALUES (?, ?, ?, NOW())");
+        $log->execute(["Job deleted", $client_id, $job_id]);
+        header("Location: my_jobs.php?success=job_deleted");
+    } else {
+        flashError("Job not found or already deleted.");
+        header("Location: my_jobs.php");
+    }
     exit;
 }
 include_once("../includes/header.php");
@@ -106,7 +110,7 @@ foreach ($jobs as $job) {
                 </form>
 
                 <?php if ($job['application_count'] > 0): ?>
-                  <a href="../public/manage_applications.php?job_id=<?= htmlspecialchars($job['id']) ?>" class="btn btn-primary btn-sm"><?= nu_icon('people') ?> Applications</a>
+                  <a href="client_applications.php?job_id=<?= (int) $job['id'] ?>" class="btn btn-primary btn-sm"><?= nu_icon('people') ?> Applications</a>
                 <?php endif; ?>
             <?php
                 $foot = ob_get_clean();

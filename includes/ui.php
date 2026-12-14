@@ -255,7 +255,7 @@ function nu_page_config() {
         'public/status.php'            => ['title' => 'Job states', 'tab' => '', 'lean' => true, 'sub' => true],
         'public/provider_directory.php' => ['title' => 'Provider Directory', 'tab' => 'providers', 'lean' => true],
         'public/provider_profile.php'  => ['title' => 'Provider Profile', 'tab' => 'providers', 'lean' => true, 'sub' => true],
-        'public/inbox.php'             => ['title' => 'Inbox', 'tab' => 'messages', 'lean' => true],
+        'public/inbox.php'             => ['title' => 'Inbox', 'tab' => 'inbox', 'lean' => true],
         'public/notifications.php'     => ['title' => 'Notifications', 'tab' => 'messages', 'lean' => true],
         'public/schedule.php'          => ['title' => 'Schedule Manager', 'tab' => 'calendar', 'lean' => true],
         'public/weather_map.php'       => ['title' => 'Weather Risk Map', 'tab' => 'calendar', 'lean' => true, 'sub' => true, 'map' => 'sync'],
@@ -1281,6 +1281,16 @@ function nu_workspace_open($role, $active, $opts = []) {
         $aria    = 'Client workspace';
         $wsLabel = 'Client Workspace';
         $roleSub = 'Client Account';
+        $notifUnread = 0;
+        if (!empty($_SESSION['user_id']) && isset($GLOBALS['pdo'])) {
+            try {
+                $nSt = $GLOBALS['pdo']->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+                $nSt->execute([(int) $_SESSION['user_id']]);
+                $notifUnread = (int) $nSt->fetchColumn();
+            } catch (Throwable $e) {
+                $notifUnread = 0;
+            }
+        }
         $nav = [
             ['home',      'Overview',      $u('client_home.php'),        'home',           0],
             ['bookings',  'My Bookings',   $u('bookings.php'),           'briefcase',      0],
@@ -1289,7 +1299,7 @@ function nu_workspace_open($role, $active, $opts = []) {
             ['plans',     'Plans',         $u('plans.php'),              'layers',         0],
             ['wmap',      'Weather Map',   $u('weather_map.php'),        'cloud-sun',      0],
             ['inbox',     'Inbox',         $u('inbox.php'),              'message-circle', 0],
-            ['updates',   'Notifications', $u('notifications.php'),      'bell',           $unread],
+            ['updates',   'Notifications', $u('notifications.php'),      'bell',           $notifUnread],
         ];
         $profileHref  = $u('profile.php');
         $toolsHtml = '<form action="' . nu_e($u('provider_directory.php')) . '" method="get" class="nu-dash-search">'

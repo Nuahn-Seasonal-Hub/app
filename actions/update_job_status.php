@@ -25,12 +25,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'], $_POST['sta
     $stmt = $pdo->prepare("UPDATE jobs SET status = ? WHERE id = ? AND client_id = ?");
     $stmt->execute([$status, $job_id, $_SESSION['user_id']]);
 
-    // Audit log
-    $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at) VALUES (?, ?, ?, NOW())");
-    $log->execute(["Job status updated to $status", $_SESSION['user_id'], $job_id]);
+    if ($stmt->rowCount() > 0) {
+        // Audit log
+        $log = $pdo->prepare("INSERT INTO audit_logs (action, target_user_id, job_id, created_at) VALUES (?, ?, ?, NOW())");
+        $log->execute(["Job status updated to $status", $_SESSION['user_id'], $job_id]);
 
-    flashSuccess("Job status updated to $status.");
-    header("Location: ../public/my_jobs.php?success=status_updated");
+        flashSuccess("Job status updated to $status.");
+        header("Location: ../public/my_jobs.php?success=status_updated");
+    } else {
+        flashError("Job not found or status unchanged.");
+        header("Location: ../public/my_jobs.php");
+    }
     exit;
 }
+
+header("Location: ../public/my_jobs.php?error=invalid_request");
+exit;
 ?>

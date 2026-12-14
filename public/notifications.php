@@ -13,13 +13,16 @@ $filter = ($_GET['filter'] ?? 'all') === 'unread' ? 'unread' : 'all';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_validate($_POST['_csrf'] ?? null)) {
-        $_SESSION['flash_error'] = 'Invalid security token.';
+        flashError('Invalid security token.');
         header("Location: notifications.php");
         exit;
     }
 
     $action = (string) ($_POST['action'] ?? '');
     $notifId = (int) ($_POST['id'] ?? 0);
+    if (isset($_POST['filter']) && $_POST['filter'] === 'unread') {
+        $filter = 'unread';
+    }
 
     try {
         if ($action === 'read' && $notifId > 0) {
@@ -105,15 +108,17 @@ include_once("../includes/header.php");
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0">
             <?php if ($isUnread): ?>
-              <form method="post" action="notifications.php">
+              <form method="post" action="notifications.php<?= $filter === 'unread' ? '?filter=unread' : '' ?>">
                 <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
+                <input type="hidden" name="filter" value="<?= nu_e($filter) ?>">
                 <input type="hidden" name="action" value="read">
                 <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
                 <button type="submit" class="btn btn-soft btn-sm" title="Mark as read"><?= nu_lucide('check', 14) ?> Read</button>
               </form>
             <?php endif; ?>
-            <form method="post" action="notifications.php">
+            <form method="post" action="notifications.php<?= $filter === 'unread' ? '?filter=unread' : '' ?>">
               <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
+              <input type="hidden" name="filter" value="<?= nu_e($filter) ?>">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
               <button type="submit" class="btn btn-danger-soft btn-sm" title="Delete notification" aria-label="Delete"><?= nu_lucide('trash-2', 14) ?></button>

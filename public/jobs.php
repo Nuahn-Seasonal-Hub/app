@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['post_job'])) {
     $description    = trim((string) ($_POST['description'] ?? ''));
     $lat            = $_POST['location_lat'] ?? null;
     $lng            = $_POST['location_lng'] ?? null;
-    $address        = $_POST['location_address'] ?? null;
+    $address        = trim((string) ($_POST['location_address'] ?? ''));
     $client_id      = (int) $_SESSION['user_id'];
     $payment_amount = max(0.0, (float) ($_POST['payment_amount'] ?? 0));
 
@@ -99,7 +99,7 @@ if (!empty($_GET['keyword'])) {
 }
 
 if (!empty($_GET['location'])) {
-    $query .= " AND users.city LIKE ?";
+    $query .= " AND jobs.location_address LIKE ?";
     $params[] = "%" . $_GET['location'] . "%";
 }
 
@@ -206,7 +206,7 @@ $filtered = !empty($_GET['keyword']) || !empty($_GET['location']);
         <input type="file" name="job_image" id="job_image" class="input" accept="image/*">
         <img id="preview" src="data:," alt="Image preview" class="preview-img d-none">
     </label>
-    <label class="field"><span class="label">Payment amount (CND)</span>
+    <label class="field"><span class="label">Payment amount (CAD)</span>
         <span class="input-icon"><?= nu_icon('cash-coin') ?><input type="number" step="0.01" name="payment_amount" class="input" placeholder="0.00" required></span>
     </label>
   </div>

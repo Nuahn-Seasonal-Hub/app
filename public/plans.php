@@ -8,8 +8,10 @@ require_once("../config/init.php");
 require_once("../includes/marketplace/config.php");
 $logged = isset($_SESSION['user_id']);
 $isProvider = $logged && isRole('provider');
+$inClientWs = $logged && isRole('client');
 include_once("../includes/header.php");
 ?>
+<?php if ($inClientWs): nu_workspace_open('client', 'plans'); endif; ?>
 <div class="pl" id="plans">
   <div class="pl-head">
     <div class="nu-inner-hero__eyebrow">MEMBERSHIP &amp; CONTRACTS &middot; <span data-season-label><?= nu_e(strtoupper((string) ($GLOBALS['nuSeason'] ?? 'winter'))) ?></span></div>
@@ -68,4 +70,5 @@ include_once("../includes/header.php");
     </div>
   </div>
 </div>
+<?php if ($inClientWs): nu_workspace_close(); endif; ?>
 <?php include_once("../includes/footer.php"); ?>

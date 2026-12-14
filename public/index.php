@@ -248,7 +248,7 @@ try {
                 COUNT(pr.id) AS review_count
             FROM users u
             LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
-            WHERE u.role = 'provider'
+            WHERE u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
             GROUP BY u.id
             LIMIT 60
         ");

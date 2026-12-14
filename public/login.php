@@ -51,7 +51,6 @@ include_once("../includes/header.php");
       <form method="POST" action="../actions/login_action.php" class="auth-form" id="pwLoginForm" data-lpane="password"<?= $mode === 'password' ? '' : ' hidden' ?>>
         <?= nu_csrf_field() ?>
         <?= nu_recaptcha_field('login') ?>
-        <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
         <fieldset class="field ob-fieldset">
           <legend class="label">I’m signing in as</legend>
           <div class="roles">
@@ -77,7 +76,6 @@ include_once("../includes/header.php");
         <?= nu_recaptcha_field('login_otp') ?>
         <input type="hidden" name="do" value="email_otp_login">
         <input type="hidden" name="back" value="public/login.php?mode=otp<?= $next !== '' ? '&next=' . rawurlencode($next) : '' ?>">
-        <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
 
         <label class="field" for="le-email">
           <span class="label">Email address</span>
@@ -105,7 +103,6 @@ include_once("../includes/header.php");
         <?= nu_recaptcha_field('login_otp') ?>
         <input type="hidden" name="do" value="otp_login">
         <input type="hidden" name="back" value="public/login.php?mode=sms_otp<?= $next !== '' ? '&next=' . rawurlencode($next) : '' ?>">
-        <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
 
         <div class="field">
           <span class="label">Mobile phone number</span>

@@ -66,10 +66,14 @@ function nuahnTileLayer(map) {
         var cfg = window.NUAHN_MAP_CFG || {};
         if (!cfg.jawg_token) return;
         var spec = nuahnTileSpec(nuahnMapTheme(), nuahnMapSeason());
-        _nuahnMapLayers.forEach(function (entry) {
-            if (entry.layer && typeof entry.layer.setUrl === 'function') {
+        _nuahnMapLayers = _nuahnMapLayers.filter(function (entry) {
+            if (!entry || !entry.map || !entry.layer) return false;
+            var c = entry.map.getContainer ? entry.map.getContainer() : null;
+            if (c && c.isConnected === false) return false;
+            if (typeof entry.layer.setUrl === 'function') {
                 entry.layer.setUrl(spec.url);
             }
+            return true;
         });
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-season'] });
 })();
@@ -123,12 +127,13 @@ function nuahnAutocomplete(text) {
     return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !Array.isArray(d.features)) return [];
         return d.features.map(function (f) {
+            if (!f || !f.geometry || !Array.isArray(f.geometry.coordinates) || f.geometry.coordinates.length < 2) return null;
             return {
                 lng: Number(f.geometry.coordinates[0]),
                 lat: Number(f.geometry.coordinates[1]),
                 label: (f.properties && f.properties.label) || ''
             };
-        }).filter(function (x) { return x.label && !isNaN(x.lat) && !isNaN(x.lng); });
+        }).filter(function (x) { return x && x.label && !isNaN(x.lat) && !isNaN(x.lng); });
     }).catch(function () { return []; });
 }
 
@@ -277,7 +282,7 @@ function lazyMap(mapId) {
 }
 
 // Auto-mount live Jawg route preview maps (nu_mini_map on service.php & snow_event.php)
-document.addEventListener('DOMContentLoaded', function () {
+function nuInitMiniMaps() {
     if (typeof L === 'undefined') return;
     var routes = [
         [[53.5320, -113.5240], [53.5365, -113.5150], [53.5415, -113.5050], [53.5461, -113.4938]],
@@ -320,4 +325,10 @@ document.addEventListener('DOMContentLoaded', function () {
             }).observe(el);
         }
     });
-});
+}
+window.nuInitMiniMaps = nuInitMiniMaps;
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', nuInitMiniMaps);
+} else {
+    nuInitMiniMaps();
+}

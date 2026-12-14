@@ -321,7 +321,7 @@ include_once("../includes/header.php");
         d.forEach(function (r) {
           if (r[0] !== el.name) return;
           if (el.type === 'checkbox' || el.type === 'radio') { if (el.value === r[1]) el.checked = r[2]; }
-          else el.value = r[2];
+          else { el.value = r[2]; if (typeof el._nuSync === 'function') el._nuSync(); }
         });
       });
       if (makeEl && makeEl.value && modelEl && modelEl.value) {

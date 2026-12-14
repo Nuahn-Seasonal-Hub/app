@@ -759,7 +759,7 @@ try {
     flashError($e->getMessage());
     $back = mk_safe_next($_POST['back'] ?? '');
     if ($back !== '') ob_redirect(strpos($back, 'public/') === 0 ? $back : 'public/' . $back);
-    if ($do === 'otp_login') ob_redirect('public/login.php?mode=otp');
+    if ($do === 'otp_login') ob_redirect('public/login.php?mode=sms_otp');
     if ($do === 'client_signup') ob_redirect('public/register.php');
     if (strpos($do, 'provider_step') === 0) ob_redirect('public/provider_onboarding.php?step=' . substr($do, -1));
     ob_redirect(nu_role() === 'provider' ? 'public/contractor_setup.php' : 'public/profile.php#verification');

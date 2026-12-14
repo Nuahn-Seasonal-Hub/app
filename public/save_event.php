@@ -36,14 +36,20 @@ if (!in_array($eventType, $allowedTypes, true)) {
     $eventType = 'appointment';
 }
 
+$startTs = $startDatetime !== '' ? strtotime($startDatetime) : false;
+$endTs   = $endDatetime !== '' ? strtotime($endDatetime) : false;
+
 $errors = [];
 if ($title === '') {
     $errors[] = 'Event title is required.';
 }
-if ($startDatetime === '') {
-    $errors[] = 'Start date and time are required.';
+if ($startDatetime === '' || $startTs === false) {
+    $errors[] = 'A valid start date and time are required.';
 }
-if ($endDatetime !== '' && strtotime($endDatetime) < strtotime($startDatetime)) {
+if ($endDatetime !== '' && $endTs === false) {
+    $errors[] = 'End date and time are invalid.';
+}
+if ($startTs !== false && $endTs !== false && $endTs < $startTs) {
     $errors[] = 'End date cannot be earlier than start date.';
 }
 
@@ -53,8 +59,8 @@ if ($errors) {
     exit;
 }
 
-// Resolve city from job or location if not explicitly provided (with ownership/assignment check)
-if ($city === '' && $jobId) {
+// Always verify job ownership/assignment before linking job_id (prevents cross-user job title disclosure)
+if ($jobId) {
     try {
         $isStaff = in_array($_SESSION['role'] ?? '', ['superadmin', 'manager', 'admin'], true);
         if ($isStaff) {
@@ -78,12 +84,17 @@ if ($city === '' && $jobId) {
         }
         $j = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($j) {
-            $city = trim((string) ($j['city'] ?: ''));
+            if ($city === '') {
+                $city = trim((string) ($j['city'] ?: ''));
+            }
             if ($location === '' && !empty($j['location_address'])) {
                 $location = (string) $j['location_address'];
             }
+        } else {
+            $jobId = null;
         }
     } catch (Throwable $e) {
+        $jobId = null;
     }
 }
 if ($city === '' && $location !== '') {
@@ -138,8 +149,8 @@ try {
         'description'    => $description,
         'location'       => $location,
         'city'           => $city,
-        'start_datetime' => date('Y-m-d H:i:s', strtotime($startDatetime)),
-        'end_datetime'   => $endDatetime !== '' ? date('Y-m-d H:i:s', strtotime($endDatetime)) : null,
+        'start_datetime' => date('Y-m-d H:i:s', $startTs),
+        'end_datetime'   => $endTs !== false ? date('Y-m-d H:i:s', $endTs) : null,
         'weather_risk'   => $weatherRisk,
     ]);
     flashSuccess('Event scheduled successfully.');

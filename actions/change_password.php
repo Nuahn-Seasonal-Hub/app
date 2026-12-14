@@ -1,40 +1,38 @@
 <?php
-// Launch gate: public domain shows only the Coming Soon page until launch (includes/gate.php).
-require_once __DIR__ . '/../includes/gate.php';
-require_once "../config/db.php";
-require_once "../config/csrf.php";
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
+require_once __DIR__ . '/../config/init.php';
+require_once __DIR__ . '/../config/csrf.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: ../public/login.php");
-    exit;
-}
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_validate($_POST['_csrf'] ?? null)) {
-    header("Location: ../public/profile.php?error=invalid_csrf");
+requireLogin();
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !csrf_validate($_POST['_csrf'] ?? null)) {
+    flashError('Your session expired. Please refresh and try again.');
+    header("Location: ../public/profile.php");
     exit;
 }
 
-$user_id = $_SESSION['user_id'];
-$current_password = $_POST['current_password'];
-$new_password = $_POST['new_password'];
-$confirm_password = $_POST['confirm_password'];
+$user_id = (int) $_SESSION['user_id'];
+$current_password = (string) ($_POST['current_password'] ?? '');
+$new_password = (string) ($_POST['new_password'] ?? '');
+$confirm_password = (string) ($_POST['confirm_password'] ?? '');
 
 // Fetch current user
 $stmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
 $stmt->execute([$user_id]);
 $user = $stmt->fetch();
 
-if (!$user || !password_verify($current_password, $user['password'])) {
-    header("Location: ../public/profile.php?error=wrong_current");
+if (!$user || !password_verify($current_password, (string) $user['password'])) {
+    flashError('Your current password is incorrect.');
+    header("Location: ../public/profile.php");
     exit;
 }
 
 if ($new_password !== $confirm_password) {
-    header("Location: ../public/profile.php?error=nomatch");
+    flashError('New password and confirmation do not match.');
+    header("Location: ../public/profile.php");
     exit;
 }
 
-// ✅ Server-side validation rules
+// Server-side validation rules
 $errors = [];
 if (strlen($new_password) < 8) {
     $errors[] = "Password must be at least 8 characters.";
@@ -53,9 +51,8 @@ if (!preg_match("/[\W]/", $new_password)) {
 }
 
 if (!empty($errors)) {
-    // Pass errors back to profile page
-    $_SESSION['password_errors'] = $errors;
-    header("Location: ../public/profile.php?error=weak_password");
+    flashError(implode(' ', $errors));
+    header("Location: ../public/profile.php");
     exit;
 }
 
@@ -63,8 +60,10 @@ if (!empty($errors)) {
 $hashed = password_hash($new_password, PASSWORD_DEFAULT);
 
 // Update DB
-$stmt = $pdo->prepare("UPDATE users SET password=? WHERE id=?");
+$stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
 $stmt->execute([$hashed, $user_id]);
 
-header("Location: ../public/profile.php?success=password_updated");
-?>
+session_regenerate_id(true);
+flashSuccess('Password updated successfully.');
+header("Location: ../public/profile.php");
+exit;

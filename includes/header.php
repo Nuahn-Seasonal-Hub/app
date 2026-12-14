@@ -180,7 +180,7 @@ $bodyClass = [
         <span class="theme-ic-light"><?= nu_lucide('moon', 17) ?></span><span class="theme-ic-dark"><?= nu_lucide('sun', 17) ?></span>
       </button>
 <?php if ($nuLogged): ?>
-      <button type="button" class="account-btn" popovertarget="user-menu"><span class="avatar"><?= nu_e(nu_initials($nuUser ?: 'U')) ?></span><span class="account-btn__label">Account</span></button>
+      <button type="button" class="account-btn" popovertarget="user-menu" aria-haspopup="menu"><span class="avatar"><?= nu_e(nu_initials($nuUser ?: 'U')) ?></span><span class="account-btn__label">Account</span></button>
 <?php else: $nuReturning = nu_is_returning_visitor(); ?>
 <?php if (!$nuReturning): ?>
       <a class="navlink nav-cta-desktop" href="<?= nu_e(nu_url('public/login.php')) ?>">Sign in</a>

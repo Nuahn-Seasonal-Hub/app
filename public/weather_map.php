@@ -97,20 +97,33 @@ foreach ($jobs as $j) {
 }
 
 include_once("../includes/header.php");
+$inWs = isset($_SESSION['user_id']);
 ?>
+<?php if ($inWs): nu_workspace_open(nu_workspace_role(), 'wmap'); ?>
+  <header class="pd-head">
+    <div>
+      <h1>Weather Risk Map</h1>
+      <p>Active jobs overlaid with synced weather forecasts and risk severity across Canadian cities.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/calendar.php')) ?>"><?= nu_lucide('calendar', 14) ?> Weather Calendar</a>
+      <?php if ($isStaff): ?>
+        <a class="btn btn-soft btn-sm" href="<?= nu_e(nu_url('public/weather_jobs_report.php')) ?>" data-spa-link><?= nu_lucide('cloud-rain', 14) ?> Weather Report</a>
+        <button type="button" class="btn btn-primary btn-sm" id="syncWxBtn"><?= nu_lucide('refresh-cw', 14) ?> Sync Forecasts</button>
+      <?php endif; ?>
+    </div>
+  </header>
+<?php else: ?>
 <div class="nu-wrap">
   <?php
-    $heroActs = '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/weather_jobs_report.php')) . '">' . nu_lucide('cloud-rain', 14) . ' Weather Report</a>'
-              . '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/calendar.php')) . '">' . nu_lucide('calendar', 14) . ' Weather Calendar</a>';
-    if ($isStaff) {
-        $heroActs .= '<button type="button" class="btn btn-primary btn-sm" id="syncWxBtn">' . nu_lucide('refresh-cw', 14) . ' Sync Forecasts</button>';
-    }
+    $heroActs = '<a class="btn btn-soft btn-sm" href="' . nu_e(nu_url('public/calendar.php')) . '">' . nu_lucide('calendar', 14) . ' Weather Calendar</a>';
     $asideHtml = '<div class="nu-glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px">'
                . '<div><div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">Active Pins</div><div style="font-size:1.35rem;font-weight:800" class="nu-tabnums">' . count($markers) . '</div></div>'
                . '<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="nu-pill nu-pill--danger">High</span><span class="nu-pill nu-pill--warn">Mod</span><span class="nu-pill nu-pill--ok">Low</span></div>'
                . '</div>';
     nu_page_hero('Live Weather Sync', 'Weather <span>Risk Map</span>', 'Active jobs overlaid with synced weather forecasts and risk severity across Canadian cities.', $heroActs, $asideHtml);
   ?>
+<?php endif; ?>
 
   <?php if ($alerts): ?>
     <div class="nu-alert-strip">
@@ -131,7 +144,7 @@ include_once("../includes/header.php");
   <div class="nu-map-frame">
     <div id="nuWeatherMap" style="height:540px;width:100%"></div>
   </div>
-</div>
+<?php if ($inWs) { nu_workspace_close(); } else { echo '</div>'; } ?>
 
 <script>
 (function () {

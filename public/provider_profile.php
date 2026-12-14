@@ -15,7 +15,7 @@ $stmt = $pdo->prepare("
     SELECT u.*,
            COALESCE(NULLIF(TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))), ''), u.name, 'Provider') AS display_name
     FROM users u
-    WHERE u.id = ? AND u.role = 'provider'
+    WHERE u.id = ? AND u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
     LIMIT 1
 ");
 $stmt->execute([$providerId]);
@@ -23,26 +23,56 @@ $provider = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$provider) {
     http_response_code(404);
-    $_SESSION['flash_error'] = 'Provider not found.';
+    flashError('Provider not found.');
     header("Location: provider_directory.php");
     exit;
 }
 
-// Handle new review submission (clients only, CSRF protected)
+// Handle new review submission (clients only, CSRF protected, requires prior booking & prevents duplicates)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'client') {
-    if (csrf_validate($_POST['_csrf'] ?? null)) {
+    if (!csrf_validate($_POST['_csrf'] ?? null)) {
+        flashError('Your session expired. Please refresh and try again.');
+    } else {
+        $clientId = (int) $_SESSION['user_id'];
         $rating = max(1, min(5, (int) ($_POST['rating'] ?? 5)));
         $review = trim((string) ($_POST['review'] ?? ''));
-        if ($review !== '') {
+        if ($review === '') {
+            flashError('Please write a short review before submitting.');
+        } else {
             try {
-                $rIns = $pdo->prepare("
-                    INSERT INTO provider_reviews (provider_id, client_id, rating, review, created_at)
-                    VALUES (?, ?, ?, ?, NOW())
-                ");
-                $rIns->execute([$providerId, (int) $_SESSION['user_id'], $rating, $review]);
-                $_SESSION['flash_success'] = 'Thank you for leaving a review!';
+                // Verify the client has booked/worked with this provider
+                $worked = false;
+                try {
+                    $tChk = $pdo->prepare("SELECT 1 FROM tasks WHERE client_id = ? AND contractor_id = ? AND status IN ('confirmed','on_the_way','arrived','in_progress','pending_approval','approved') LIMIT 1");
+                    $tChk->execute([$clientId, $providerId]);
+                    if ($tChk->fetchColumn()) { $worked = true; }
+                } catch (Throwable $e) {}
+                if (!$worked) {
+                    try {
+                        $jChk = $pdo->prepare("SELECT 1 FROM jobs j JOIN applications a ON a.job_id = j.id WHERE j.client_id = ? AND a.provider_id = ? AND a.status IN ('approved','accepted') LIMIT 1");
+                        $jChk->execute([$clientId, $providerId]);
+                        if ($jChk->fetchColumn()) { $worked = true; }
+                    } catch (Throwable $e) {}
+                }
+
+                if (!$worked) {
+                    flashError('You can only review a provider after booking a service with them.');
+                } else {
+                    $dupChk = $pdo->prepare("SELECT 1 FROM provider_reviews WHERE provider_id = ? AND client_id = ? LIMIT 1");
+                    $dupChk->execute([$providerId, $clientId]);
+                    if ($dupChk->fetchColumn()) {
+                        flashError('You have already reviewed this provider.');
+                    } else {
+                        $rIns = $pdo->prepare("
+                            INSERT INTO provider_reviews (provider_id, client_id, rating, review, created_at)
+                            VALUES (?, ?, ?, ?, NOW())
+                        ");
+                        $rIns->execute([$providerId, $clientId, $rating, $review]);
+                        flashSuccess('Thank you for leaving a review!');
+                    }
+                }
             } catch (Throwable $e) {
-                $_SESSION['flash_error'] = 'Unable to save review.';
+                flashError('Unable to save review.');
             }
         }
     }

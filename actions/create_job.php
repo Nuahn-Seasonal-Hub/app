@@ -25,6 +25,7 @@ $price       = max(0.0, (float) ($_POST['price'] ?? 0));
 $deadline    = !empty($_POST['deadline']) ? (string) $_POST['deadline'] : null;
 $latitude    = is_numeric($_POST['latitude'] ?? null) ? (float) $_POST['latitude'] : null;
 $longitude   = is_numeric($_POST['longitude'] ?? null) ? (float) $_POST['longitude'] : null;
+$address     = trim((string) ($_POST['location_address'] ?? $_POST['address'] ?? ''));
 
 if (mb_strlen($title) < 3) {
     flashError('Enter a valid job title.');
@@ -56,9 +57,9 @@ if (!empty($_FILES['image']['name']) && (int) ($_FILES['image']['error'] ?? UPLO
     }
 }
 
-$stmt = $pdo->prepare("INSERT INTO jobs (client_id, title, description, payment_amount, location_lat, location_lng, image, status, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NOW())");
-$stmt->execute([$user_id, $title, $description, $price, $latitude, $longitude, $image_path]);
+$stmt = $pdo->prepare("INSERT INTO jobs (client_id, title, description, payment_amount, location_lat, location_lng, location_address, image, status, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())");
+$stmt->execute([$user_id, $title, $description, $price, $latitude, $longitude, $address, $image_path]);
 
 flashSuccess('Job posted successfully!');
 header('Location: ../public/jobs.php');

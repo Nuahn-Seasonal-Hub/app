@@ -3,21 +3,31 @@
 (function () {
   function money(n) { return '$' + n.toFixed(2); }
   function upd(card) {
+    if (!card) return;
     var inp = card.querySelector('[data-oj-price]'); if (!inp) return;
-    var v = parseFloat(inp.value) || 0, pct = +card.dataset.pct, b = +card.dataset.budget;
-    card.querySelector('[data-oj-cpay]').textContent = money(v * (100 - pct) / 100);
-    var d = v - b, el = card.querySelector('[data-oj-vs]');
-    el.textContent = d === 0 ? 'matches the client target' : (d > 0 ? '$' + d + ' above the client target: may be less likely to win' : '$' + (-d) + ' below the client target: more likely to win');
+    var v = parseFloat(inp.value) || 0, pct = +card.dataset.pct || 0, b = +card.dataset.budget || 0;
+    var cpay = card.querySelector('[data-oj-cpay]');
+    if (cpay) cpay.textContent = money(v * (100 - pct) / 100);
+    var d = Math.round((v - b) * 100) / 100, el = card.querySelector('[data-oj-vs]');
+    if (el) {
+      el.textContent = d === 0 ? 'matches the client target' : (d > 0 ? money(d) + ' above the client target: may be less likely to win' : money(-d) + ' below the client target: more likely to win');
+    }
   }
   document.addEventListener('click', function (e) {
     var card = e.target.closest('[data-oj]'); if (!card) return;
     var t = e.target.closest('button'); if (!t) return;
     if (t.hasAttribute('data-oj-counter')) {
-      var f = card.querySelector('[data-oj-form]'); f.hidden = !f.hidden; t.setAttribute('aria-expanded', String(!f.hidden)); upd(card);
+      var f = card.querySelector('[data-oj-form]');
+      if (f) { f.hidden = !f.hidden; t.setAttribute('aria-expanded', String(!f.hidden)); }
+      upd(card);
     } else if (t.hasAttribute('data-oj-cancel')) {
-      card.querySelector('[data-oj-form]').hidden = true; card.querySelector('[data-oj-counter]').setAttribute('aria-expanded', 'false');
+      var f2 = card.querySelector('[data-oj-form]');
+      var c2 = card.querySelector('[data-oj-counter]');
+      if (f2) f2.hidden = true;
+      if (c2) c2.setAttribute('aria-expanded', 'false');
     } else if (t.hasAttribute('data-oj-step')) {
-      var i = card.querySelector('[data-oj-price]'); i.value = Math.max(10, (parseFloat(i.value) || 0) + (+t.dataset.ojStep)); upd(card);
+      var i = card.querySelector('[data-oj-price]');
+      if (i) { i.value = Math.max(10, (parseFloat(i.value) || 0) + (+t.dataset.ojStep || 0)); upd(card); }
     } else if (t.hasAttribute('data-oj-skip')) {
       card.classList.add('is-skipped'); card.hidden = true; document.dispatchEvent(new CustomEvent('oj:skip'));
     }

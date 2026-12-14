@@ -1,10 +1,6 @@
 <?php
-// Launch gate: public domain shows only the Coming Soon page until launch (includes/gate.php).
-require_once __DIR__ . '/../includes/gate.php';
 // public/my_activity.php - Provider Activity Dashboard
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
-require_once("../config/db.php");
-require_once("../includes/auth.php");
+require_once __DIR__ . '/../config/init.php';
 
 requireLogin('provider');
 include_once("../includes/header.php");

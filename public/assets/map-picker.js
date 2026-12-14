@@ -75,34 +75,52 @@
         if (suggest) { suggest.hidden = true; suggest.innerHTML = ''; }
       }
 
-      // Live Jawg Places autocomplete while typing
+      // Live Jawg Places autocomplete while typing (sequenced to prevent stale overwrites)
       var debTimer = null;
+      var acSeq = 0;
+      var activeSugIdx = -1;
+      function setActiveSug(idx) {
+        if (!suggest) return;
+        var opts = suggest.querySelectorAll('.mp__sug-item');
+        if (!opts.length) { activeSugIdx = -1; return; }
+        activeSugIdx = (idx + opts.length) % opts.length;
+        opts.forEach(function (el, i) { el.setAttribute('aria-selected', i === activeSugIdx ? 'true' : 'false'); });
+      }
+      function pickSuggestion(it) {
+        addr.value = it.label;
+        addr.removeAttribute('aria-invalid');
+        hideSuggest();
+        activeSugIdx = -1;
+        place(it.lat, it.lng, false, 17);
+        msg.textContent = 'Pinned: ' + it.label;
+      }
       addr.addEventListener('input', function () {
         clearTimeout(debTimer);
         var v = addr.value.trim();
-        if (!suggest || !P || !P.autocomplete || v.length < 3) { hideSuggest(); return; }
+        if (!suggest || !P || !P.autocomplete || v.length < 3) { hideSuggest(); activeSugIdx = -1; return; }
+        var mySeq = ++acSeq;
         debTimer = setTimeout(function () {
           P.autocomplete(v).then(function (items) {
-            if (!items || !items.length || document.activeElement !== addr) { hideSuggest(); return; }
+            if (mySeq !== acSeq) return;
+            if (!items || !items.length || document.activeElement !== addr) { hideSuggest(); activeSugIdx = -1; return; }
             suggest.innerHTML = '';
+            activeSugIdx = -1;
             items.forEach(function (it) {
               var b = document.createElement('button');
               b.type = 'button';
               b.className = 'mp__sug-item';
               b.setAttribute('role', 'option');
+              b.setAttribute('aria-selected', 'false');
               b.textContent = it.label;
+              b._mpItem = it;
               b.addEventListener('mousedown', function (ev) {
                 ev.preventDefault();
-                addr.value = it.label;
-                addr.removeAttribute('aria-invalid');
-                hideSuggest();
-                place(it.lat, it.lng, false, 17);
-                msg.textContent = 'Pinned: ' + it.label;
+                pickSuggestion(it);
               });
               suggest.appendChild(b);
             });
             suggest.hidden = false;
-          });
+          }).catch(function () {});
         }, 220);
       });
 
@@ -123,15 +141,29 @@
             } else {
               msg.textContent = 'Could not find that exact address — try adding city/province or click the map.';
             }
+          }).catch(function () {
+            msg.textContent = 'Address search failed. Please try again or click the map.';
           });
+        } else {
+          msg.textContent = 'Address search is unavailable right now. Click the map to drop a pin.';
         }
       }
 
       var findBtn = root.querySelector('[data-mp-find]');
       if (findBtn) findBtn.addEventListener('click', find);
       addr.addEventListener('keydown', function (e) {
+        if (suggest && !suggest.hidden) {
+          var opts = suggest.querySelectorAll('.mp__sug-item');
+          if (e.key === 'ArrowDown' && opts.length) { e.preventDefault(); setActiveSug(activeSugIdx + 1); return; }
+          if (e.key === 'ArrowUp' && opts.length) { e.preventDefault(); setActiveSug(activeSugIdx <= 0 ? opts.length - 1 : activeSugIdx - 1); return; }
+          if (e.key === 'Enter' && activeSugIdx >= 0 && opts[activeSugIdx] && opts[activeSugIdx]._mpItem) {
+            e.preventDefault();
+            pickSuggestion(opts[activeSugIdx]._mpItem);
+            return;
+          }
+        }
         if (e.key === 'Enter') { e.preventDefault(); find(); }
-        if (e.key === 'Escape') hideSuggest();
+        if (e.key === 'Escape') { hideSuggest(); activeSugIdx = -1; }
       });
       addr.addEventListener('change', emit);
 
@@ -169,6 +201,7 @@
     });
   }
 
+  window.nuInitMapPickers = initPickers;
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initPickers);
   } else {
