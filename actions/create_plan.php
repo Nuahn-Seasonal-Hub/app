@@ -14,6 +14,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $price = max(0.0, floatval($_POST['price'] ?? 0));
     $duration = max(1, intval($_POST['duration'] ?? 30));
 
+    if ($name === '' || mb_strlen($name) > 50) {
+        flashError("Plan name is required (max 50 characters).", "alert");
+        header("Location: ../public/admin/create_plan.php");
+        exit;
+    }
+
     try {
         $stmt = $pdo->prepare("INSERT INTO plans (name, price, duration) VALUES (?, ?, ?)");
         $stmt->execute([$name, $price, $duration]);
@@ -27,4 +33,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 }
+
+header("Location: ../public/admin/subscriptions.php");
+exit;
 ?>

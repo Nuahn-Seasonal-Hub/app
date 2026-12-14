@@ -1,19 +1,7 @@
 <?php
 // public/job_reports.php — Job, application, and provider performance reporting (staff only).
 require_once("../config/init.php");
-
-if (!isset($_SESSION['user_id'])) {
-    header("Location: " . nu_url("public/auth.php"));
-    exit;
-}
-
-$role = $_SESSION['role'] ?? '';
-if (!in_array($role, ['superadmin', 'manager', 'admin'], true)) {
-    http_response_code(403);
-    $_SESSION['flash_error'] = 'Access denied.';
-    header("Location: " . nu_url("public/index.php"));
-    exit;
-}
+requireLogin(STAFF_ROLES);
 
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
 $cityFilter   = trim((string) ($_GET['city'] ?? ''));
@@ -90,7 +78,7 @@ include_once("../includes/header.php");
       <?= nu_lucide('sliders', 15) ?>
       <select name="status">
         <option value="">All statuses</option>
-        <?php foreach (['open', 'assigned', 'in_progress', 'completed', 'cancelled'] as $st): ?>
+        <?php foreach (['pending', 'posted', 'filled', 'closed'] as $st): ?>
           <option value="<?= nu_e($st) ?>"<?= $statusFilter === $st ? ' selected' : '' ?>><?= nu_e(ucfirst(str_replace('_', ' ', $st))) ?></option>
         <?php endforeach; ?>
       </select>
@@ -132,7 +120,7 @@ include_once("../includes/header.php");
               <td style="text-align:right;font-weight:700">$<?= number_format((float) ($j['payment_amount'] ?? 0), 2) ?></td>
               <td style="text-align:right"><?= (int) $j['application_count'] ?></td>
               <td style="text-align:right;color:var(--accent);font-weight:600"><?= (float) $j['avg_rating'] > 0 ? '★ ' . number_format((float) $j['avg_rating'], 1) : '—' ?></td>
-              <td><span class="nu-pill"><?= nu_e(str_replace('_', ' ', (string) ($j['status'] ?: 'open'))) ?></span></td>
+              <td><span class="nu-pill"><?= nu_e(str_replace('_', ' ', (string) ($j['status'] ?: 'pending'))) ?></span></td>
             </tr>
           <?php endforeach; ?>
         <?php endif; ?>

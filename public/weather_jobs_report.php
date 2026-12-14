@@ -20,7 +20,8 @@ function nu_calc_weather_risk(float $rain, float $wind, ?float $temp): string
     return 'low';
 }
 
-$riskFilter = trim((string) ($_GET['risk'] ?? 'all'));
+$riskRaw = trim((string) ($_GET['risk'] ?? 'all'));
+$riskFilter = in_array($riskRaw, ['all', 'high', 'moderate', 'low'], true) ? $riskRaw : 'all';
 $rows       = [];
 try {
     if ($isStaff) {
@@ -81,7 +82,7 @@ foreach ($rows as $r) {
 
 include_once("../includes/header.php");
 ?>
-<?php nu_workspace_open(nu_workspace_role(), 'weather'); ?>
+<?php nu_workspace_open(nu_workspace_role(), $isStaff ? 'weather' : 'wmap'); ?>
   <header class="pd-head">
     <div><h1>Weather Jobs Report</h1><p>Forecast risk assessment across scheduled seasonal jobs.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">

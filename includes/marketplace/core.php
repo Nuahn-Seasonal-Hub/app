@@ -371,6 +371,6 @@ function mk_safe_next($next) {
     if (!preg_match('#^[A-Za-z0-9_./?=&%+,:;~\-\#\[\]]+$#', $next)) return '';
     $path = ltrim((string) parse_url($next, PHP_URL_PATH), '/');
     if (strpos($path, '..') !== false) return '';
-    if (!preg_match('#^(public/)?[A-Za-z0-9_\-]+\.php$#', $path)) return '';
+    if (!preg_match('#^(public/(admin/)?)?[A-Za-z0-9_\-]+\.php$#', $path)) return '';
     return ltrim($next, '/');
 }

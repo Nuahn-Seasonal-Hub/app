@@ -1,19 +1,7 @@
 <?php
 // public/analytics_dashboard.php — Platform analytics dashboard (staff only).
 require_once("../config/init.php");
-
-if (!isset($_SESSION['user_id'])) {
-    header("Location: " . nu_url("public/auth.php"));
-    exit;
-}
-
-$role = $_SESSION['role'] ?? '';
-if (!in_array($role, ['superadmin', 'manager', 'admin'], true)) {
-    http_response_code(403);
-    $_SESSION['flash_error'] = 'Access denied.';
-    header("Location: " . nu_url("public/index.php"));
-    exit;
-}
+requireLogin(STAFF_ROLES);
 
 $safeCount = function (string $sql) use ($pdo): int {
     try {
@@ -37,7 +25,7 @@ $metrics = [
     'marketplace_tasks'  => $safeCount("SELECT COUNT(*) FROM tasks"),
     'legacy_jobs'        => $safeCount("SELECT COUNT(*) FROM jobs"),
     'completed_tasks'    => $safeCount("SELECT COUNT(*) FROM tasks WHERE status = 'approved'"),
-    'completed_jobs'     => $safeCount("SELECT COUNT(*) FROM jobs WHERE status = 'completed'"),
+    'completed_jobs'     => $safeCount("SELECT COUNT(*) FROM jobs WHERE status IN ('filled', 'closed')"),
     'escrow_revenue'     => $safeSum("SELECT COALESCE(SUM(total), 0) FROM payments WHERE state IN ('captured', 'released')"),
     'sub_revenue'        => $safeSum("SELECT COALESCE(SUM(amount), 0) FROM subscription_payments WHERE status = 'paid'"),
     'active_subs'        => $safeCount("SELECT COUNT(*) FROM user_subscriptions WHERE status IN ('active', 'trialing')"),

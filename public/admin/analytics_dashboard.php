@@ -3,28 +3,37 @@ require_once "../../config/init.php";
 // Staff only: superadmin, manager (and legacy admin).
 requireLogin(STAFF_ROLES);
 
-// Notifications data
-$notifGroups = $pdo->query("SELECT recipient_group, COUNT(*) as count 
-                            FROM notifications_log GROUP BY recipient_group")->fetchAll(PDO::FETCH_KEY_PAIR);
-$notifOverride = $pdo->query("SELECT override, COUNT(*) as count 
-                              FROM notifications_log GROUP BY override")->fetchAll(PDO::FETCH_KEY_PAIR);
-
-// Subscriptions data (subscriptions.plan holds the plan name; there is no plan_id column)
-$subStatus = $pdo->query("SELECT status, COUNT(*) as count 
-                          FROM subscriptions GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
-$planDist = $pdo->query("SELECT COALESCE(plan, 'No plan') AS name, COUNT(*) as count 
-                         FROM subscriptions 
-                         GROUP BY plan")->fetchAll(PDO::FETCH_KEY_PAIR);
-
-// User activity data (last 30 days): staff actions + marketplace audit trail
-$activityTrend = $pdo->query("SELECT DATE(created_at) as date, COUNT(*) as count 
-                              FROM (
-                                  SELECT created_at FROM activity_logs
-                                  UNION ALL
-                                  SELECT `timestamp` AS created_at FROM audit_logs
-                              ) a
-                              WHERE created_at >= CURDATE() - INTERVAL 30 DAY 
-                              GROUP BY DATE(created_at) ORDER BY date ASC")->fetchAll();
+$notifGroups = [];
+$notifOverride = [];
+$subStatus = [];
+$planDist = [];
+$activityTrend = [];
+try {
+    // Notifications data
+    $notifGroups = $pdo->query("SELECT recipient_group, COUNT(*) as count 
+                                FROM notifications_log GROUP BY recipient_group")->fetchAll(PDO::FETCH_KEY_PAIR);
+    $notifOverride = $pdo->query("SELECT override, COUNT(*) as count 
+                                  FROM notifications_log GROUP BY override")->fetchAll(PDO::FETCH_KEY_PAIR);
+} catch (Throwable $e) {}
+try {
+    // Subscriptions data (subscriptions.plan holds the plan name; there is no plan_id column)
+    $subStatus = $pdo->query("SELECT status, COUNT(*) as count 
+                              FROM subscriptions GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
+    $planDist = $pdo->query("SELECT COALESCE(plan, 'No plan') AS name, COUNT(*) as count 
+                             FROM subscriptions 
+                             GROUP BY plan")->fetchAll(PDO::FETCH_KEY_PAIR);
+} catch (Throwable $e) {}
+try {
+    // User activity data (last 30 days): staff actions + marketplace audit trail
+    $activityTrend = $pdo->query("SELECT DATE(created_at) as date, COUNT(*) as count 
+                                  FROM (
+                                      SELECT created_at FROM activity_logs
+                                      UNION ALL
+                                      SELECT `timestamp` AS created_at FROM audit_logs
+                                  ) a
+                                  WHERE created_at >= CURDATE() - INTERVAL 30 DAY 
+                                  GROUP BY DATE(created_at) ORDER BY date ASC")->fetchAll();
+} catch (Throwable $e) {}
 $actDates = array_column($activityTrend, 'date');
 $actCounts = array_map('intval', array_column($activityTrend, 'count'));
 
@@ -73,11 +82,19 @@ nu_workspace_open('admin', 'analytics');
 <script>
 function drillDown(type, filter) {
   var dlg = document.getElementById('drillModal');
-  document.getElementById('drillContent').textContent = 'Loading...';
+  var box = document.getElementById('drillContent');
+  box.textContent = 'Loading...';
   if (dlg.showModal) dlg.showModal();
-  fetch('../../actions/drilldown.php?type=' + type + '&filter=' + encodeURIComponent(filter))
-    .then(function (r) { return r.text(); })
-    .then(function (html) { document.getElementById('drillContent').innerHTML = html; });
+  fetch('../../actions/drilldown.php?type=' + encodeURIComponent(type) + '&filter=' + encodeURIComponent(filter), {
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+    .then(function (r) {
+      if (!r.ok || r.redirected) throw new Error('Unable to load drill-down data (HTTP ' + r.status + ').');
+      return r.text();
+    })
+    .then(function (html) { box.innerHTML = html; })
+    .catch(function (err) { box.textContent = (err && err.message) || 'Could not load details. Please refresh and try again.'; });
 }
 document.addEventListener('DOMContentLoaded', function () {
   if (typeof Chart === 'undefined') return;

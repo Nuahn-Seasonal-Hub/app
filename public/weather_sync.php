@@ -25,11 +25,15 @@ if (!$isCli) {
 $cities = [];
 try {
     $stmt = $pdo->query("
-        SELECT DISTINCT city, COALESCE(latitude, location_lat) AS lat, COALESCE(longitude, location_lng) AS lng
+        SELECT MIN(city) AS city,
+               AVG(COALESCE(latitude, location_lat)) AS lat,
+               AVG(COALESCE(longitude, location_lng)) AS lng
         FROM jobs
         WHERE city IS NOT NULL AND city <> ''
           AND COALESCE(latitude, location_lat) IS NOT NULL
           AND COALESCE(longitude, location_lng) IS NOT NULL
+        GROUP BY LOWER(TRIM(city))
+        LIMIT 25
     ");
     $cities = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
@@ -49,26 +53,37 @@ if (!$cities) {
 $processed     = 0;
 $alertsCreated = 0;
 
-$upsertForecast = $pdo->prepare("
-    INSERT INTO weather_forecasts (city, forecast_date, temperature, rain_probability, wind_speed, weather_description, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, NOW())
-    ON DUPLICATE KEY UPDATE
-        temperature = VALUES(temperature),
-        rain_probability = VALUES(rain_probability),
-        wind_speed = VALUES(wind_speed),
-        weather_description = VALUES(weather_description)
-");
+try {
+    $upsertForecast = $pdo->prepare("
+        INSERT INTO weather_forecasts (city, forecast_date, temperature, rain_probability, wind_speed, weather_description, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, NOW())
+        ON DUPLICATE KEY UPDATE
+            temperature = VALUES(temperature),
+            rain_probability = VALUES(rain_probability),
+            wind_speed = VALUES(wind_speed),
+            weather_description = VALUES(weather_description)
+    ");
 
-$checkAlert = $pdo->prepare("
-    SELECT id FROM weather_alerts
-    WHERE city = ? AND forecast_date = ? AND alert_type = ?
-    LIMIT 1
-");
+    $checkAlert = $pdo->prepare("
+        SELECT id FROM weather_alerts
+        WHERE city = ? AND forecast_date = ? AND alert_type = ?
+        LIMIT 1
+    ");
 
-$insertAlert = $pdo->prepare("
-    INSERT INTO weather_alerts (city, alert_type, severity, message, forecast_date, created_at)
-    VALUES (?, ?, ?, ?, ?, NOW())
-");
+    $insertAlert = $pdo->prepare("
+        INSERT INTO weather_alerts (city, alert_type, severity, message, forecast_date, created_at)
+        VALUES (?, ?, ?, ?, ?, NOW())
+    ");
+} catch (Throwable $e) {
+    if (!$isCli) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'success' => false, 'message' => 'Weather tables are not initialized. Run migrations first.']);
+        exit;
+    }
+    fwrite(STDERR, "Weather sync failed: " . $e->getMessage() . "\n");
+    exit(1);
+}
 
 foreach ($cities as $c) {
     $city = trim((string) ($c['city'] ?? ''));

@@ -3,28 +3,31 @@ require_once "../../config/init.php";
 // Staff only: superadmin, manager (and legacy admin).
 requireLogin(STAFF_ROLES);
 
-// Handle filters
-$group = $_GET['group'] ?? '';
-$keyword = $_GET['keyword'] ?? '';
-$start = $_GET['start'] ?? '';
-$end = $_GET['end'] ?? '';
+// Handle filters (normalize scalar strings to avoid TypeError on array params)
+$group   = isset($_GET['group']) && is_string($_GET['group']) ? trim($_GET['group']) : '';
+$keyword = isset($_GET['keyword']) && is_string($_GET['keyword']) ? trim($_GET['keyword']) : '';
+$start   = isset($_GET['start']) && is_string($_GET['start']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['start']) ? $_GET['start'] : '';
+$end     = isset($_GET['end']) && is_string($_GET['end']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['end']) ? $_GET['end'] : '';
 
 $query = "SELECT subject, recipient_group, override, sent_at 
           FROM notifications_log WHERE 1=1";
 $params = [];
 
-if ($group) {
+if ($group !== '') {
     $query .= " AND recipient_group = ?";
     $params[] = $group;
 }
-if ($keyword) {
+if ($keyword !== '') {
     $query .= " AND subject LIKE ?";
     $params[] = "%$keyword%";
 }
-if ($start && $end) {
-    $query .= " AND sent_at BETWEEN ? AND ?";
-    $params[] = $start;
-    $params[] = $end;
+if ($start !== '') {
+    $query .= " AND sent_at >= ?";
+    $params[] = $start . ' 00:00:00';
+}
+if ($end !== '') {
+    $query .= " AND sent_at <= ?";
+    $params[] = $end . ' 23:59:59';
 }
 
 $query .= " ORDER BY sent_at DESC LIMIT 50";
@@ -34,7 +37,7 @@ $logs = $stmt->fetchAll();
 
 include "../../includes/header.php";
 $export = "../../actions/export_notifications.php?group=" . urlencode($group) . "&keyword=" . urlencode($keyword) . "&start=" . urlencode($start) . "&end=" . urlencode($end);
-nu_workspace_open('admin', 'reports');
+nu_workspace_open('admin', 'broadcasts');
 ?>
   <header class="pd-head">
     <div><h1>Notification History</h1><p>The last 50 notices sent, newest first.</p></div>

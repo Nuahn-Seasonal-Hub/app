@@ -45,13 +45,17 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <td data-label="Status"><?= nu_status_chip($app['status']) ?></td>
                 <td class="muted" data-label="Applied"><?= nu_e(nu_date($app['created_at'])) ?></td>
                 <td style="text-align:right" data-label="Decision">
+                  <?php if (in_array(strtolower((string) ($app['status'] ?? 'pending')), ['', 'pending', 'applied'], true)): ?>
                   <!-- Approve / Reject -->
                   <form method="POST" action="../actions/update_application.php" class="inline-form" style="gap:6px">
                       <?= nu_csrf_field() ?>
-                      <input type="hidden" name="application_id" value="<?= htmlspecialchars($app['id']) ?>">
+                      <input type="hidden" name="application_id" value="<?= (int) $app['id'] ?>">
                       <button type="submit" name="approve" class="btn btn-success-soft btn-sm"><?= nu_icon('check2') ?> Approve</button>
                       <button type="submit" name="reject" class="btn btn-danger-soft btn-sm"><?= nu_icon('x-lg') ?> Reject</button>
                   </form>
+                  <?php else: ?>
+                    <span class="muted" style="font-size:12px">Decided</span>
+                  <?php endif; ?>
                 </td>
               </tr>
             <?php endforeach; ?>

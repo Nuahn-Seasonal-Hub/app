@@ -18,7 +18,14 @@ $totalUsers     = $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $totalClients   = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'client'")->fetchColumn();
 $totalProviders = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'provider'")->fetchColumn();
 $totalApps      = $pdo->query("SELECT COUNT(*) FROM applications")->fetchColumn();
-$jobsPerClient  = $pdo->query("SELECT client_id, COUNT(*) AS job_count FROM jobs GROUP BY client_id")->fetchAll(PDO::FETCH_ASSOC);
+$jobsPerClient  = $pdo->query("
+    SELECT j.client_id, COALESCE(NULLIF(u.name, ''), CONCAT('Client #', j.client_id)) AS client_name, COUNT(*) AS job_count
+    FROM jobs j
+    LEFT JOIN users u ON u.id = j.client_id
+    GROUP BY j.client_id, u.name
+    ORDER BY job_count DESC
+    LIMIT 10
+")->fetchAll(PDO::FETCH_ASSOC);
 
 
 // User growth per month (last 6 months)
@@ -174,7 +181,7 @@ document.addEventListener('DOMContentLoaded', function () {
   Chart.defaults.plugins.tooltip.backgroundColor = '#14171F';
   Chart.defaults.plugins.tooltip.padding = 12;
   Chart.defaults.plugins.tooltip.cornerRadius = 12;
-  var slate = '#14171F', soft = '#64748B';
+  var slate = '#38BDF8', soft = '#64748B';
   var charts = [];
 
   charts.push(new Chart(document.getElementById('jobsChart'), {
@@ -210,13 +217,23 @@ document.addEventListener('DOMContentLoaded', function () {
   charts.push(new Chart(document.getElementById('jobsPerClientChart'), {
     type: 'bar',
     data: {
-      labels: <?= json_encode(array_map(function ($id) { return 'Client #' . $id; }, array_column($jobsPerClient, 'client_id')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+      labels: <?= json_encode(array_column($jobsPerClient, 'client_name'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
       datasets: [{ label: 'Jobs Posted', data: <?= json_encode(array_map('intval', array_column($jobsPerClient, 'job_count')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, backgroundColor: accent, borderRadius: 10, maxBarThickness: 28 }]
     },
     options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } }
   }));
 
-  document.addEventListener('nuahn:theme', function () { tone(); charts.forEach(function (c) { c.update('none'); }); });
+  function onThemeChange() {
+    if (!document.getElementById('jobsChart')) {
+      document.removeEventListener('nuahn:theme', onThemeChange);
+      charts.forEach(function (c) { try { c.destroy(); } catch (_) {} });
+      charts = [];
+      return;
+    }
+    tone();
+    charts.forEach(function (c) { c.update('none'); });
+  }
+  document.addEventListener('nuahn:theme', onThemeChange);
 });
 </script>
 

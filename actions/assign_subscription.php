@@ -10,8 +10,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         header("Location: ../public/admin/assign_subscription.php");
         exit;
     }
-    $user_id = intval($_POST['user_id']);
-    $plan_id = intval($_POST['plan_id']);
+    $user_id = (int) ($_POST['user_id'] ?? 0);
+    $plan_id = (int) ($_POST['plan_id'] ?? 0);
+
+    // Verify target user exists
+    $uChk = $pdo->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
+    $uChk->execute([$user_id]);
+    if (!$uChk->fetchColumn()) {
+        flashError("Invalid user selected.", "alert");
+        header("Location: ../public/admin/assign_subscription.php");
+        exit;
+    }
 
     // Fetch plan details
     $stmt = $pdo->prepare("SELECT name, duration FROM plans WHERE id = ?");

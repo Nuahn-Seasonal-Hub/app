@@ -7,7 +7,7 @@ require_once "../../config/csrf.php";
 requireLogin('superadmin');
 $csrf = csrf_token();
 
-$stmt = $pdo->query("SELECT id, name, email, role, created_at FROM users WHERE role IN ('superadmin','manager') ORDER BY role = 'superadmin' DESC, name");
+$stmt = $pdo->query("SELECT id, name, email, role, created_at FROM users WHERE role IN ('superadmin','manager','admin') ORDER BY role = 'superadmin' DESC, name");
 $admins = $stmt->fetchAll();
 
 include "../../includes/header.php";

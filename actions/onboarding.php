@@ -29,6 +29,9 @@ $wantsJson = in_array($do, ['otp_send', 'email_otp_send'], true) || (stripos((st
 if (!mk_csrf_ok()) {
     if ($wantsJson) ob_json(['ok' => false, 'error' => 'Session expired. Please refresh and try again.'], 403);
     flashError('Your session expired. Please refresh the page and try again.');
+    $back = mk_safe_next($_POST['back'] ?? '');
+    if ($back !== '') ob_redirect(strpos($back, 'public/') === 0 ? $back : 'public/' . $back);
+    if (in_array($do, ['google_reviews_decide', 'run_migrations'], true) || nu_is_staff()) ob_redirect('public/operations.php');
     ob_redirect('public/provider_onboarding.php');
 }
 

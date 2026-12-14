@@ -20,7 +20,7 @@ $nav = nu_ops_nav();
 $types = ['address' => 'Address', 'select' => 'Dropdown', 'checks' => 'Checkboxes', 'radios' => 'Choice', 'cards' => 'Choice cards', 'utility' => 'Water + power', 'vehicle' => 'Vehicle', 'vehicle4' => 'Vehicle', 'text' => 'Text', 'textarea' => 'Long text', 'upload' => 'Photos'];
 include_once("../includes/header.php");
 ?>
-<?php nu_workspace_open('admin', 'settings', ['content_class' => 'op ss', 'content_id' => 'settings']); ?>
+<?php nu_workspace_open('admin', 'operations', ['content_class' => 'op ss', 'content_id' => 'settings']); ?>
     <header class="op-head">
       <div><p class="crumbs"><a href="<?= nu_e($u('operations.php')) ?>">Operations</a> / Service settings</p><h1><?= $new ? 'Add a service' : nu_e($s['name']) ?></h1></div>
       <nav class="ss-pick" aria-label="Services">

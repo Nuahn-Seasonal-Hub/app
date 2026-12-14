@@ -7,15 +7,16 @@ if (is_file(__DIR__ . '/../vendor/autoload.php')) {
     require_once __DIR__ . '/../vendor/autoload.php';
 }
 
-function sendNotification($to, $subject, $body) {
+function sendNotification($to, $subject, $body, $altBody = null) {
     $host = trim((string) getenv('SMTP_HOST'));
     $user = trim((string) getenv('SMTP_USER'));
     $pass = (string) getenv('SMTP_PASS');
     $port = (int) (getenv('SMTP_PORT') ?: 587);
     $from = trim((string) (getenv('MAIL_FROM') ?: 'no-reply@nuahnseasonalhub.com'));
+    $cleanSubject = preg_replace('/[\r\n]+/', ' ', (string) $subject);
 
     if (!class_exists(PHPMailer::class) || $host === '' || $user === '' || $pass === '') {
-        error_log("Notification not emailed (SMTP/PHPMailer not configured): $subject -> $to");
+        error_log("Notification not emailed (SMTP/PHPMailer not configured): $cleanSubject -> $to");
         return false;
     }
     $mail = new PHPMailer(true);
@@ -32,8 +33,9 @@ function sendNotification($to, $subject, $body) {
         $mail->addAddress($to);
 
         $mail->isHTML(true);
-        $mail->Subject = $subject;
-        $mail->Body    = $body;
+        $mail->Subject = $cleanSubject;
+        $mail->Body    = (string) $body;
+        $mail->AltBody = $altBody !== null ? (string) $altBody : strip_tags((string) $body);
 
         $mail->send();
         return true;

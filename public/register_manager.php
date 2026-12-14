@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     $name  = trim((string) ($_POST['name'] ?? ''));
-    $email = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
+    $email = filter_var(strtolower(trim((string) ($_POST['email'] ?? ''))), FILTER_VALIDATE_EMAIL);
     $rawPw = (string) ($_POST['password'] ?? '');
 
     if (mb_strlen($name) < 2) {
@@ -24,8 +24,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: register_manager.php");
         exit;
     }
-    if (strlen($rawPw) < 8) {
-        flashError("Password must be at least 8 characters.");
+    $pwErrs = [];
+    if (strlen($rawPw) < 8)             $pwErrs[] = 'at least 8 characters';
+    if (!preg_match('/[A-Z]/', $rawPw)) $pwErrs[] = 'an uppercase letter';
+    if (!preg_match('/[a-z]/', $rawPw)) $pwErrs[] = 'a lowercase letter';
+    if (!preg_match('/[0-9]/', $rawPw)) $pwErrs[] = 'a number';
+    if (!preg_match('/[\W_]/', $rawPw)) $pwErrs[] = 'a symbol';
+    if ($pwErrs) {
+        flashError("Password must include " . implode(', ', $pwErrs) . ".");
         header("Location: register_manager.php");
         exit;
     }
@@ -46,6 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $stmt = $pdo->prepare("INSERT INTO users (name, email, password, role, firstname, lastname, created_at) VALUES (?, ?, ?, 'manager', ?, ?, NOW())");
         $stmt->execute([$name, $email, $password, $first, $last]);
+        $newId = (int) $pdo->lastInsertId();
+        try { mk_audit('staff.created', 'user', $newId, 'manager ' . $email); } catch (Throwable $ae) {}
     } catch (Throwable $e) {
         flashError("Could not create manager account (email may already be in use).");
         header("Location: register_manager.php");

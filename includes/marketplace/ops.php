@@ -70,6 +70,9 @@ function mk_vetting_decide($uid, $decision, array $checks, $note) {
     $note = mk_clean($note, 1000);
     if ($decision === 'approve') {
         foreach ($set as $c => $v) if (!in_array($v, ['ok', 'na'], true)) throw new MkError('Every check must be OK or N/A before approving. Mark them first.', 409);
+        if (in_array('mobile-mechanics', mk_trades($p), true) && ($set['chk_licence'] ?? '') !== 'ok') {
+            throw new MkError('Mobile Mechanics applicants must have Trade Licence marked OK before approving.', 409);
+        }
         $status = 'approved';
     } elseif ($decision === 'reject') { $status = 'rejected'; if ($note === '') throw new MkError('Add a reason so the applicant knows why.'); }
     elseif ($decision === 'changes') { $status = 'changes_requested'; if ($note === '') throw new MkError('Say what needs to change.'); }
@@ -195,7 +198,7 @@ function mk_ops_counts() {
     $db = mk_db();
     return [
         'open' => (int) $db->query("SELECT COUNT(*) FROM tasks WHERE status IN ('awaiting_payment','searching','no_provider','quote_pending','open_for_bids') AND NOT (mode = 'seasonal' AND parent_id IS NOT NULL)")->fetchColumn(),
-        'vetting' => (int) $db->query("SELECT COUNT(*) FROM contractor_profiles WHERE vetting_status IN ('pending','in_review','changes_requested')")->fetchColumn(),
+        'vetting' => (int) $db->query("SELECT COUNT(*) FROM contractor_profiles WHERE vetting_status IN ('pending','in_review','changes_requested') OR chk_licence = 'review'")->fetchColumn(),
         'disputes' => (int) $db->query("SELECT COUNT(*) FROM disputes WHERE status <> 'resolved'")->fetchColumn(),
         'payouts' => (int) $db->query("SELECT COUNT(*) FROM payments WHERE payout_status = 'pending'")->fetchColumn(),
     ];

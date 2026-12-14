@@ -57,7 +57,7 @@ if ($view === 'overview') {
 }
 include_once("../includes/header.php");
 ?>
-<?php nu_workspace_open('admin', 'operations', ['content_class' => 'op', 'content_id' => 'ops']); ?>
+<?php nu_workspace_open('admin', $view === 'settings' ? 'settings' : 'operations', ['content_class' => 'op', 'content_id' => 'ops']); ?>
     <header class="op-head">
       <div><h1><?= nu_e($titles[$view]) ?></h1><?php if ($view === 'overview'): ?><p class="op-sub">Contractors pick their own jobs. Operations keeps the marketplace safe: who may offer, and what happens when work is contested.</p><?php endif; ?></div>
     </header>
@@ -292,7 +292,7 @@ include_once("../includes/header.php");
     } catch (Throwable $e) {
         $payMode = 'misconfigured';
     }
-    $isStripeLive = ($payMode === 'stripe' && strpos((string) ($payCfg['secret'] ?? ''), 'sk_live_') === 0);
+    $isStripeLive = ($payMode === 'stripe' && (bool) preg_match('/^(sk|rk)_live_/', (string) ($payCfg['secret'] ?? '')));
     $payLabel = $payMode === 'stripe' ? ($isStripeLive ? 'Stripe Live' : 'Stripe Test') : ($payMode === 'misconfigured' ? 'Stripe Error' : 'Sandbox');
     $payTone  = $payMode === 'stripe' ? ($isStripeLive ? 'success' : 'blue') : ($payMode === 'misconfigured' ? 'danger' : 'warning');
     $smsLive = ob_sms_live();
@@ -357,6 +357,9 @@ include_once("../includes/header.php");
           <button class="btn btn-primary" type="submit">Save Stripe settings</button>
 <?php if ($payCfg['secret'] !== ''): ?>
           <label class="check"><input type="checkbox" name="clear_stripe_secret" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear saved secret key</span></label>
+<?php endif; ?>
+<?php if ($payCfg['webhook'] !== ''): ?>
+          <label class="check"><input type="checkbox" name="clear_stripe_webhook_secret" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear webhook secret</span></label>
 <?php endif; ?>
 <?php if (!empty($payCfg['identity_webhook'])): ?>
           <label class="check"><input type="checkbox" name="clear_stripe_identity_webhook_secret" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Identity webhook secret</span></label>
@@ -439,7 +442,18 @@ include_once("../includes/header.php");
             <input class="input" type="password" name="azure_face_key" autocomplete="new-password" placeholder="<?= $azKey !== '' ? 'Leave blank to keep saved key' : 'Optional' ?>">
           </label>
         </div>
-        <button class="btn btn-outline mt-3" type="submit">Save optional integrations</button>
+        <div class="row-flex mt-3" style="gap:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-outline" type="submit">Save optional integrations</button>
+<?php if ($jawgTok !== ''): ?>
+          <label class="check"><input type="checkbox" name="clear_jawg_access_token" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Jawg token</span></label>
+<?php endif; ?>
+<?php if ($gpKey !== ''): ?>
+          <label class="check"><input type="checkbox" name="clear_google_places_key" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Google Places key</span></label>
+<?php endif; ?>
+<?php if ($azKey !== ''): ?>
+          <label class="check"><input type="checkbox" name="clear_azure_face_key" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear Azure Face key</span></label>
+<?php endif; ?>
+        </div>
       </form>
     </section>
 

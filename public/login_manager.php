@@ -41,7 +41,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['user_name'] = $user['name'];
         $_SESSION['role']      = $user['role'];
         $_SESSION['theme']     = $user['theme_preference'] ?? 'light';
-        header("Location: dashboard.php");
+        $next = mk_safe_next($_POST['next'] ?? '');
+        header("Location: " . ($next !== '' ? nu_url(strpos($next, 'public/') === 0 ? $next : 'public/' . $next) : 'dashboard.php'));
         exit;
     } else {
         ob_rate_limit_check($ipKey, 20, 900, true);

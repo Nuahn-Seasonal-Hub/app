@@ -44,7 +44,6 @@ include_once __DIR__ . '/../includes/header.php';
         <?= nu_csrf_field() ?>
         <?= nu_recaptcha_field('login') ?>
         <input type="hidden" name="portal" value="admin">
-        <?php if ($next !== ''): ?><input type="hidden" name="next" value="<?= nu_e($next) ?>"><?php endif; ?>
 
         <fieldset class="field ob-fieldset">
           <legend class="label">Staff role</legend>

@@ -36,10 +36,11 @@ try {
         INNER JOIN weather_forecasts wf
             ON LOWER(wf.city) = LOWER(j.city)
            AND wf.forecast_date = j.job_date
-        WHERE j.job_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL ? DAY)
+        WHERE j.job_date BETWEEN CURDATE() AND ?
           AND j.status NOT IN ('completed', 'cancelled', 'closed')
     ");
-    $stmt->execute([$warningDays]);
+    $endDate = date('Y-m-d', strtotime('+' . max(1, (int) $warningDays) . ' days'));
+    $stmt->execute([$endDate]);
     $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $checkDup = $pdo->prepare("
@@ -61,8 +62,9 @@ try {
             continue;
         }
 
+        $tempPart = $temp !== null ? ", Temp {$temp}°C" : '';
         $title = "Weather Alert: {$j['title']}";
-        $msg   = "High weather risk forecast in {$j['city']} on {$j['job_date']} (Precip {$rain}%, Wind {$wind} km/h). Consider rescheduling if needed.";
+        $msg   = "High weather risk forecast in {$j['city']} on {$j['job_date']} (Precip {$rain}%, Wind {$wind} km/h{$tempPart}). Consider rescheduling if needed.";
 
         $recipients = array_unique(array_filter([(int) $j['client_id'], (int) ($j['provider_id'] ?? 0)]));
         foreach ($recipients as $uid) {

@@ -70,15 +70,16 @@ if ($status && $application_id > 0) {
         $role
     ]);
 
-    // Notify provider
-    $providerSubject = "Your application for '{$app['title']}' has been $status";
-    $providerBody = "Hello,\n\nYour application for the job '{$app['title']}' has been $status by {$role}.\n\nRegards,\nNuahn";
+    // Notify provider (strip CR/LF from job title to prevent mail header injection)
+    $safeTitle = preg_replace('/[\r\n]+/', ' ', (string) ($app['title'] ?? ''));
+    $providerSubject = "Your application for '{$safeTitle}' has been $status";
+    $providerBody = "Hello,\n\nYour application for the job '{$safeTitle}' has been $status by {$role}.\n\nRegards,\nNuahn";
     @mail($app['provider_email'], $providerSubject, $providerBody);
 
     // Notify client
     if (!$isClient) {
-        $clientSubject = "Application for your job '{$app['title']}' has been $status";
-        $clientBody = "Hello,\n\nAn application for your job '{$app['title']}' has been $status by {$role}.\n\nRegards,\nNuahn";
+        $clientSubject = "Application for your job '{$safeTitle}' has been $status";
+        $clientBody = "Hello,\n\nAn application for your job '{$safeTitle}' has been $status by {$role}.\n\nRegards,\nNuahn";
         @mail($app['client_email'], $clientSubject, $clientBody);
     }
 
