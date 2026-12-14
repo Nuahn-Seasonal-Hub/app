@@ -61,15 +61,22 @@ $savedJobs = $savedStmt->fetchAll(PDO::FETCH_ASSOC);
         <?php nu_empty('bookmark', 'You have not saved any jobs yet.', 'Tap Save on any job to keep it here for later.'); ?>
     <?php else: ?>
         <div class="grid grid-2 grid-jobs">
-            <?php foreach ($savedJobs as $n => $job):
+            <?php
+              $appliedJobIds = array_flip(array_map(function ($a) { return (int) ($a['job_id'] ?? 0); }, $applications));
+              foreach ($savedJobs as $n => $job):
                 $foot = '<form method="POST" action="../actions/remove_saved_job.php" class="inline-form">'
                       . nu_csrf_field()
-                      . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
-                      . '<button type="submit" class="btn btn-danger-soft btn-sm">' . nu_icon('trash3') . ' Remove</button></form>'
-                      . '<form method="POST" action="../actions/accept_job.php" class="inline-form">'
-                      . nu_csrf_field()
-                      . '<input type="hidden" name="job_id" value="' . htmlspecialchars($job['id']) . '">'
-                      . '<button type="submit" class="btn btn-primary btn-sm">Apply ' . nu_icon('arrow-right') . '</button></form>';
+                      . '<input type="hidden" name="back" value="my_activity.php">'
+                      . '<input type="hidden" name="job_id" value="' . (int) $job['id'] . '">'
+                      . '<button type="submit" class="btn btn-danger-soft btn-sm">' . nu_icon('trash3') . ' Remove</button></form>';
+                if (isset($appliedJobIds[(int) $job['id']])) {
+                    $foot .= '<span class="chip chip--success">' . nu_icon('check-circle-fill') . ' Applied</span>';
+                } elseif (($job['status'] ?? '') === 'posted') {
+                    $foot .= '<form method="POST" action="../actions/accept_job.php" class="inline-form">'
+                          . nu_csrf_field()
+                          . '<input type="hidden" name="job_id" value="' . (int) $job['id'] . '">'
+                          . '<button type="submit" class="btn btn-primary btn-sm">Apply ' . nu_icon('arrow-right') . '</button></form>';
+                }
                 $job['created_at'] = $job['saved_at'] ?? ($job['created_at'] ?? null);
                 nu_job_card($job, ['map' => true, 'footer' => $foot, 'showStatus' => true, 'i' => $n, 'uid' => 's' . $job['id']]);
             endforeach; ?>

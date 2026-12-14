@@ -38,8 +38,9 @@ if ($isPlan) { $q = mk_db()->prepare('SELECT id, status, address, created_at, ag
 $times = [];
 $map = ['confirmed' => 'accepted_at', 'on_the_way' => 'started_at', 'arrived' => 'arrived_at', 'pending_approval' => 'submitted_at', 'approved' => 'approved_at'];
 foreach ($map as $k => $col) if (!empty($t[$col])) $times[$k] = mk_dt($t[$col], 'M j, g:i A');
+$fallbackPct = ($t['mode'] ?? '') === 'seasonal' ? MK_PREMIUM_COMMISSION_PCT : MK_COMMISSION_PCT;
 $sub = (float) ($pay['subtotal'] ?? $t['agreed_amount']); $tax = (float) ($pay['tax'] ?? $t['tax_amount']);
-$payout = (float) ($pay['payout_amount'] ?? mk_you_get($sub));
+$payout = (float) ($pay['payout_amount'] ?? mk_you_get($sub, $fallbackPct));
 $canBeforePhoto = in_array($st, ['arrived', 'in_progress', 'paused'], true);
 $canAfterPhoto = in_array($st, ['in_progress', 'paused'], true);
 $hasPin = $t['lat'] !== null && $t['lng'] !== null;
@@ -82,7 +83,7 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
   <section class="tk-pay" aria-label="Payment status">
     <span class="tk-pay__ic"><?= nu_icon('shield-lock-fill') ?></span>
     <div><b>Payment <?= nu_payment_chip($t['payment_status']) ?></b><span><?php
-      if ($isCtr) echo 'Job $' . number_format($sub, 2) . ' · you receive $' . number_format($payout, 2) . ' after Nuahn&rsquo;s ' . rtrim(rtrim(number_format((float) ($pay['commission_pct'] ?? MK_COMMISSION_PCT), 2), '0'), '.') . '% service fee, paid when the client approves.';
+      if ($isCtr) echo 'Job $' . number_format($sub, 2) . ' · you receive $' . number_format($payout, 2) . ' after Nuahn&rsquo;s ' . rtrim(rtrim(number_format((float) ($pay['commission_pct'] ?? $fallbackPct), 2), '0'), '.') . '% service fee, paid when the client approves.';
       elseif ($t['payment_status'] === 'authorized') echo 'Funds held securely until you approve the work. Your contractor is paid after you approve.';
       elseif (in_array($t['payment_status'], ['captured', 'released'], true)) echo 'Charged $' . number_format((float) $pay['captured_amount'], 2) . '. Thank you.';
       elseif ($t['payment_status'] === 'refunded') echo 'Your hold was released. You were not charged.';

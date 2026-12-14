@@ -170,7 +170,7 @@ try {
                 throw new MkError('Too many signup attempts from this network. Please try again later.');
             }
             $name     = trim((string) ($_POST['name'] ?? ''));
-            $email    = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
+            $email    = filter_var(strtolower(trim((string) ($_POST['email'] ?? ''))), FILTER_VALIDATE_EMAIL);
             $password = (string) ($_POST['password'] ?? '');
             $city     = mk_clean($_POST['primary_city'] ?? '', 120);
             $areas    = mk_clean($_POST['service_areas'] ?? '', 255);
@@ -191,16 +191,16 @@ try {
             if (!preg_match('/[A-Z]/', $password))  $pwErrs[] = 'an uppercase letter';
             if (!preg_match('/[a-z]/', $password))  $pwErrs[] = 'a lowercase letter';
             if (!preg_match('/[0-9]/', $password))  $pwErrs[] = 'a number';
-            if (!preg_match('/[\W]/', $password))   $pwErrs[] = 'a symbol';
+            if (!preg_match('/[\W_]/', $password))  $pwErrs[] = 'a symbol';
             if ($pwErrs) throw new MkError('Password must include ' . implode(', ', $pwErrs) . '.');
 
-            $phone = ob_phone_normalize($_POST['phone_code'] ?? '+1', $_POST['phone'] ?? '');
-            ob_otp_verify($phone, (string) ($_POST['otp'] ?? ''), 'signup');
-
-            // Ensure email is unique
+            // Ensure email is unique BEFORE consuming the SMS OTP
             $chk = mk_db()->prepare('SELECT id FROM `users` WHERE `email` = ? LIMIT 1');
             $chk->execute([$email]);
             if ($chk->fetch()) throw new MkError('That email address is already registered. Try signing in instead.');
+
+            $phone = ob_phone_normalize($_POST['phone_code'] ?? '+1', $_POST['phone'] ?? '');
+            ob_otp_verify($phone, (string) ($_POST['otp'] ?? ''), 'signup');
 
             $parts = preg_split('/\s+/', $name, 2);
             $first = $parts[0] ?? $name;
@@ -342,8 +342,10 @@ try {
                 || !ob_rate_limit_check('resend_u_1h:' . $uid, 3, 3600)) {
                 throw new MkError('Please wait at least 60 seconds before requesting another verification email.');
             }
-            ob_email_send_verification($uid);
-            flashSuccess('Verification email sent. Check your inbox (or use the beta link shown below).');
+            if (!ob_email_send_verification($uid)) {
+                throw new MkError('Could not send verification email right now. Please try again shortly.');
+            }
+            flashSuccess('Verification email sent. Please check your inbox.');
             $back = mk_safe_next($_POST['back'] ?? '');
             if ($back !== '') ob_redirect(strpos($back, 'public/') === 0 ? $back : 'public/' . $back);
             ob_redirect(nu_role() === 'provider' ? 'public/contractor_setup.php?tab=contact' : 'public/profile.php#verification');
@@ -455,7 +457,7 @@ try {
                 if (!preg_match('/[A-Z]/', $password))  $pwErrs[] = 'an uppercase letter';
                 if (!preg_match('/[a-z]/', $password))  $pwErrs[] = 'a lowercase letter';
                 if (!preg_match('/[0-9]/', $password))  $pwErrs[] = 'a number';
-                if (!preg_match('/[\W]/', $password))   $pwErrs[] = 'a symbol';
+                if (!preg_match('/[\W_]/', $password))  $pwErrs[] = 'a symbol';
                 if ($pwErrs) throw new MkError('Password must include ' . implode(', ', $pwErrs) . '.');
 
                 $chk = mk_db()->prepare('SELECT id FROM `users` WHERE `email` = ? LIMIT 1');
@@ -552,6 +554,10 @@ try {
         case 'save_credentials': {
             if (!isset($_SESSION['user_id']) || nu_role() !== 'provider') ob_redirect('public/login.php');
             $uid = mk_uid();
+            $p = mk_ready() ? mk_profile($uid) : null;
+            if ($p && in_array((string) ($p['vetting_status'] ?? ''), ['pending', 'in_review'], true)) {
+                throw new MkError('Your application is under review and cannot be edited right now.', 409);
+            }
             $tab = in_array($_POST['tab'] ?? 'licence', ['licence', 'insurance'], true) ? (string) $_POST['tab'] : 'licence';
             $fields = [];
             $pdPatch = [];
@@ -582,7 +588,16 @@ try {
         // ---------- 9. Verification Hub: Upload Selfie Photo (manual fallback) ----------
         case 'upload_selfie': {
             if (!isset($_SESSION['user_id']) || nu_role() !== 'provider') ob_redirect('public/login.php');
+            ob_ensure_users_schema();
             $uid = mk_uid();
+            $u = ob_user_get($uid);
+            $p = mk_ready() ? mk_profile($uid) : null;
+            if ($p && in_array((string) ($p['vetting_status'] ?? ''), ['pending', 'in_review', 'approved'], true)) {
+                throw new MkError('Your identity check is locked while your application is under review or approved.', 409);
+            }
+            if ($u && ob_provider_identity_verified($u, $p)) {
+                throw new MkError('Your identity is already verified.', 409);
+            }
             ob_selfie_store($uid, 'selfie');
             flashSuccess('Selfie uploaded for identity verification.');
             ob_redirect('public/contractor_setup.php?tab=identity');
@@ -610,10 +625,6 @@ try {
                 throw new MkError('Stripe Identity is not configured yet. Ask a superadmin to add Stripe API keys in Operations -> Settings, or upload your Government ID below for manual review.');
             }
 
-            if (!ob_rate_limit_check('idv_u_1h:' . $uid, 5, 3600)) {
-                throw new MkError('Too many verification attempts in the last hour. Please wait a bit before starting a new session.');
-            }
-
             // If a live session already exists and is still open without an error, reuse it instead of creating a duplicate billable session
             $existingId = trim((string) ($u['stripe_identity_session_id'] ?? ''));
             $forceNew   = !empty($_POST['force_new']);
@@ -637,6 +648,10 @@ try {
                         exit;
                     }
                 }
+            }
+
+            if (!ob_rate_limit_check('idv_u_1h:' . $uid, 5, 3600)) {
+                throw new MkError('Too many verification attempts in the last hour. Please wait a bit before starting a new session.');
             }
 
             $returnUrl = ob_abs_url('public/contractor_setup.php?tab=identity&identity_return=1');
@@ -767,5 +782,7 @@ try {
     error_log('onboarding ' . $do . ': ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
     if ($wantsJson) ob_json(['ok' => false, 'error' => 'Something went wrong. Please try again.'], 500);
     flashError('Something went wrong on our side. Please try again.');
-    ob_redirect('public/provider_onboarding.php');
+    $back = mk_safe_next($_POST['back'] ?? '');
+    if ($back !== '') ob_redirect(strpos($back, 'public/') === 0 ? $back : 'public/' . $back);
+    ob_redirect(nu_role() === 'provider' ? 'public/contractor_setup.php' : 'public/provider_onboarding.php');
 }

@@ -217,12 +217,13 @@ function mk_board($uid, $service = null, array $loc = []) {
     foreach ($st->fetchAll() as $t) {
         $km = null;
         if ($t['lat'] !== null && $p['base_lat'] !== null) $km = mk_distance_km((float) $t['lat'], (float) $t['lng'], (float) $p['base_lat'], (float) $p['base_lng']);
-        $reach = $t['mode'] === 'roadside' ? MK_ROADSIDE_RADIUS_KM : ((int) $p['radius_km'] ?: MK_DEFAULT_RADIUS_KM);
-        if ($km !== null && $km > $reach) continue;
         $distKm = ($ovLat !== null && $ovLng !== null && $t['lat'] !== null && $t['lng'] !== null)
             ? round(mk_distance_km($ovLat, $ovLng, (float) $t['lat'], (float) $t['lng']), 1)
             : ($km !== null ? round($km, 1) : null);
         $cityMatch = ($cityNeedle !== '' && str_contains(mb_strtolower((string) ($t['address'] ?? '')), $cityNeedle)) ? 1 : 0;
+        $reach = $t['mode'] === 'roadside' ? MK_ROADSIDE_RADIUS_KM : ((int) $p['radius_km'] ?: MK_DEFAULT_RADIUS_KM);
+        $checkKm = ($ovLat !== null && $ovLng !== null) ? $distKm : $km;
+        if (!$cityMatch && $checkKm !== null && $checkKm > $reach) continue;
         $t['km'] = $km; $t['distance_km'] = $distKm; $t['_city_match'] = $cityMatch;
         $t['area'] = mk_area($t['address']); $t['price'] = (float) $t['target_budget'] + (float) $t['boost']; $t['ref'] = mk_ref($t);
         unset($t['address'], $t['lat'], $t['lng']);
@@ -476,6 +477,10 @@ function mk_job_cancel_contractor($taskId, $contractorId, $reason = '') {
             mk_payment_void($taskId, 'contractor withdrew');
             $db->prepare("UPDATE task_offers SET status = 'withdrawn' WHERE task_id = ? AND contractor_id = ? AND status = 'accepted'")->execute([(int) $taskId, (int) $contractorId]);
             $db->prepare("UPDATE quotes SET status = 'superseded' WHERE task_id = ? AND contractor_id = ? AND status = 'approved'")->execute([(int) $taskId, (int) $contractorId]);
+            if ($to === 'open_for_bids') {
+                $bidMin = mk_bid_duration_minutes((float) ($t['target_budget'] ?? 0) + (float) ($t['boost'] ?? 0));
+                $db->prepare('UPDATE tasks SET search_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ?')->execute([$bidMin, (int) $taskId]);
+            }
         }
         $db->commit();
     } catch (Throwable $e) {

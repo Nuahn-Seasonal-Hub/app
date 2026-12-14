@@ -6,24 +6,29 @@ require_once("../config/init.php");
 requireLogin(); 
 include_once("../includes/header.php");
 
-// Fetch all posted jobs
+// Fetch all posted jobs with valid map coordinates
 $stmt = $pdo->prepare("
     SELECT jobs.*, users.name AS client_name
     FROM jobs
     JOIN users ON jobs.client_id = users.id
     WHERE jobs.status = 'posted'
+      AND jobs.location_lat IS NOT NULL
+      AND jobs.location_lng IS NOT NULL
     ORDER BY jobs.created_at DESC
 ");
 $stmt->execute();
 $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$cnt = count($jobs);
 ?>
 
-<div class="nu-wrap">
-  <?php
-    $heroActs = '<a class="btn btn-primary btn-sm" href="jobs.php">' . nu_lucide('layers', 14) . ' List View</a>';
-    $cnt = count($jobs);
-    nu_page_hero('Marketplace Map', 'Discover <span>Seasonal Jobs</span>', $cnt . ' open ' . ($cnt === 1 ? 'job' : 'jobs') . ' on the map. Tap a pin for details.', $heroActs);
-  ?>
+<?php nu_workspace_open(nu_workspace_role(), 'map'); ?>
+  <header class="pd-head">
+    <div>
+      <h1>Discover Seasonal Jobs</h1>
+      <p><?= $cnt ?> open <?= $cnt === 1 ? 'job' : 'jobs' ?> on the map. Tap a pin for details.</p>
+    </div>
+    <a class="btn btn-primary btn-sm" href="jobs.php"><?= nu_lucide('layers', 14) ?> List View</a>
+  </header>
 
   <div class="nu-map-frame">
     <div id="discoverMap" style="height:min(68vh, 620px);width:100%"></div>
@@ -65,6 +70,6 @@ $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
         map.addLayer(markers);
       });
     </script>
-</div>
+<?php nu_workspace_close(); ?>
 
 <?php include_once("../includes/footer.php"); ?>

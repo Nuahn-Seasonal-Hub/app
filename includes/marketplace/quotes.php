@@ -114,7 +114,7 @@ function mk_quote_decide($quoteId, $clientId, $decision, array $opts = []) {
         if ($msg === '') throw new MkError('Type your question for the mechanic.');
         mk_message_send($t['id'], $clientId, 'Question about the quote: ' . $msg);
         $db->prepare("UPDATE quotes SET status = 'question' WHERE id = ?")->execute([(int) $quoteId]);
-        mk_notify($q['contractor_id'], $t['id'], 'question', 'Question about your quote', $msg, nu_url('public/track.php') . '?id=' . (int) $t['id']);
+        mk_notify($q['contractor_id'], $t['id'], 'question', 'Question about your quote', $msg, nu_url('public/quote.php') . '?task=' . (int) $t['id'] . '#messages');
         mk_audit('quote.question', 'task', $t['id'], 'quote ' . $quoteId, (int) $clientId, 'client');
         return null;
     }

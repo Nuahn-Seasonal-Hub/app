@@ -53,29 +53,39 @@ include_once("../includes/header.php");
   </ol>
 <?php nu_workspace_close(); ?>
 <script>
-document.addEventListener('click', function (e) {
-  var b = e.target.closest('[data-act]'); if (!b) return;
-  var stop = b.closest('[data-stop]'), a = b.dataset.act;
-  stop.querySelectorAll('.stop__actions .btn').forEach(function (x) { if (x.dataset.act !== 'complete') x.classList.remove('is-on'); });
-  var chip = stop.querySelector('.stop__side .chip');
-  var labels = { omw: 'On the way', arrived: 'Arrived', start: 'In progress', complete: 'Add photos', finish: 'Pending approval' };
-  if (a !== 'complete' && a !== 'finish') { b.classList.add('is-on'); stop.classList.add('is-active'); }
-  if (a === 'complete') stop.classList.add('is-completing');
-  if (a === 'finish') { stop.classList.remove('is-completing', 'is-active'); stop.classList.add('is-done'); }
-  if (chip) { chip.textContent = labels[a]; chip.className = 'chip chip--success'; }
-});
-document.addEventListener('change', function (e) {
-  if (!e.target.matches('[data-photos]')) return;
-  var stop = e.target.closest('[data-stop]'), kind = e.target.dataset.photos, box = stop.querySelector('[data-thumbs]');
-  var old = box.querySelector('[data-k="' + kind + '"]'); if (old) old.remove();
-  var f = e.target.files[0]; if (!f) return;
-  var fig = document.createElement('figure'); fig.dataset.k = kind; var i = new Image(); i.alt = kind + ' photo'; i.src = URL.createObjectURL(f);
-  var c = document.createElement('figcaption'); c.textContent = kind === 'before' ? 'Before' : 'After'; fig.appendChild(i); fig.appendChild(c); box.appendChild(fig);
-  e.target.closest('.drop').classList.add('is-set');
-  var b = !!box.querySelector('[data-k="before"]'), a = !!box.querySelector('[data-k="after"]');
-  stop.querySelector('[data-act="finish"]').disabled = !(a && b);
-  var h = stop.querySelector('[data-ba-hint]'); h.hidden = a && b;
-  h.querySelector('span').textContent = 'Add ' + [b ? '' : 'a before photo', a ? '' : 'an after photo'].filter(Boolean).join(' and ') + ' to submit.';
-});
+(function () {
+  var stopsEl = document.querySelector('.stops');
+  if (!stopsEl) return;
+  stopsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var stop = b.closest('[data-stop]'), a = b.dataset.act;
+    stop.querySelectorAll('.stop__actions .btn').forEach(function (x) { if (x.dataset.act !== 'complete') x.classList.remove('is-on'); });
+    var chip = stop.querySelector('.stop__side .chip');
+    var labels = { omw: 'On the way', arrived: 'Arrived', start: 'In progress', complete: 'Add photos', finish: 'Pending approval' };
+    if (a !== 'complete' && a !== 'finish') { b.classList.add('is-on'); stop.classList.add('is-active'); stop.classList.remove('is-completing'); }
+    if (a === 'complete') stop.classList.add('is-completing');
+    if (a === 'finish') { stop.classList.remove('is-completing', 'is-active'); stop.classList.add('is-done'); }
+    if (chip) { chip.textContent = labels[a]; chip.className = 'chip chip--success'; }
+  });
+  stopsEl.addEventListener('change', function (e) {
+    if (!e.target.matches('[data-photos]')) return;
+    var stop = e.target.closest('[data-stop]'), kind = e.target.dataset.photos, box = stop.querySelector('[data-thumbs]');
+    var old = box.querySelector('[data-k="' + kind + '"]');
+    if (old) {
+      if (old.dataset.blobUrl) { try { URL.revokeObjectURL(old.dataset.blobUrl); } catch (_) {} }
+      old.remove();
+    }
+    var f = e.target.files[0]; if (!f) return;
+    var blobUrl = URL.createObjectURL(f);
+    var fig = document.createElement('figure'); fig.dataset.k = kind; fig.dataset.blobUrl = blobUrl;
+    var i = new Image(); i.alt = kind + ' photo'; i.src = blobUrl;
+    var c = document.createElement('figcaption'); c.textContent = kind === 'before' ? 'Before' : 'After'; fig.appendChild(i); fig.appendChild(c); box.appendChild(fig);
+    e.target.closest('.drop').classList.add('is-set');
+    var b = !!box.querySelector('[data-k="before"]'), a = !!box.querySelector('[data-k="after"]');
+    stop.querySelector('[data-act="finish"]').disabled = !(a && b);
+    var h = stop.querySelector('[data-ba-hint]'); h.hidden = a && b;
+    h.querySelector('span').textContent = 'Add ' + [b ? '' : 'a before photo', a ? '' : 'an after photo'].filter(Boolean).join(' and ') + ' to submit.';
+  });
+})();
 </script>
 <?php include_once("../includes/footer.php"); ?>

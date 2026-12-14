@@ -208,12 +208,18 @@ function mk_h_message_send() {
             mk_notify($t['contractor_id'], $tid, 'message', 'Message from Nuahn Support', $preview, mk_job_link($t, 'contractor'));
         }
     } elseif ($rel === 'client' && empty($t['contractor_id'])) {
+        $bidderLink = $t['status'] === 'quote_pending'
+            ? nu_url('public/quote.php') . '?task=' . (int) $tid . '#messages'
+            : nu_url('public/open_jobs.php');
         foreach (mk_db()->query('SELECT contractor_id FROM task_offers WHERE task_id = ' . (int) $tid)->fetchAll(PDO::FETCH_COLUMN) as $cid) {
-            mk_notify($cid, $tid, 'message', 'New message', $preview, mk_job_link($t, 'contractor'));
+            mk_notify($cid, $tid, 'message', 'New message', $preview, $bidderLink);
         }
     } else {
         $to = $rel === 'client' ? ($t['contractor_id'] ?: null) : $t['client_id'];
-        mk_notify($to, $tid, 'message', 'New message', $preview, mk_job_link($t, $rel === 'client' ? 'contractor' : 'client'));
+        $targetLink = ($rel === 'bidder' && $t['status'] === 'quote_pending')
+            ? nu_url('public/quote.php') . '?task=' . (int) $tid . '#messages'
+            : mk_job_link($t, $rel === 'client' ? 'contractor' : 'client');
+        mk_notify($to, $tid, 'message', 'New message', $preview, $targetLink);
     }
     return [mk_safe_back(mk_page('track.php') . '?id=' . $tid), 'Message sent.'];
 }

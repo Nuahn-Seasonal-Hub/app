@@ -212,8 +212,8 @@ function nu_page_config() {
         'public/register_manager.php'  => ['title' => 'Add a manager', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/register_superadmin.php' => ['title' => 'Add a superadmin', 'tab' => 'dash', 'lean' => true, 'sub' => true],
         'public/jobs.php'              => ['title' => 'Seasonal jobs', 'tab' => 'jobs', 'lean' => true, 'map' => 'lazy'],
-        'public/discover_Jobs.php'     => ['title' => 'Jobs map', 'tab' => 'jobs', 'lean' => true, 'map' => 'defer', 'cluster' => true, 'sub' => true],
-        'public/provider_home.php'     => ['title' => 'Jobs hub', 'tab' => 'jobs', 'lean' => true],
+        'public/discover_Jobs.php'     => ['title' => 'Jobs map', 'tab' => 'map', 'lean' => true, 'map' => 'defer', 'cluster' => true, 'sub' => true],
+        'public/provider_home.php'     => ['title' => 'Jobs hub', 'tab' => 'today', 'lean' => true],
         'public/client_home.php'       => ['title' => 'Home', 'tab' => 'home', 'lean' => true],
         'public/my_jobs.php'           => ['title' => 'My jobs', 'tab' => 'myjobs', 'lean' => true, 'map' => 'lazy'],
         'public/applications.php'      => ['title' => 'My applications', 'tab' => 'applied', 'lean' => true],
@@ -227,7 +227,7 @@ function nu_page_config() {
         'public/track.php'             => ['title' => 'Track your service', 'tab' => 'bookings', 'lean' => true, 'sub' => true, 'map' => 'defer'],
         'public/bookings.php'          => ['title' => 'My bookings', 'tab' => 'bookings', 'lean' => true],
         'public/messages.php'          => ['title' => 'Messages', 'tab' => 'messages', 'lean' => true],
-        'public/chat.php'              => ['title' => 'Chat', 'tab' => 'messages', 'lean' => true, 'sub' => true],
+        'public/chat.php'              => ['title' => 'Chat', 'tab' => 'inbox', 'lean' => true, 'sub' => true],
         'public/calendar.php'          => ['title' => 'Calendar', 'tab' => 'calendar', 'lean' => true],
         'public/provider_route.php'    => ['title' => 'Today’s route', 'tab' => 'route', 'lean' => true],
         'public/service.php'           => ['title' => 'Book a service', 'tab' => 'book', 'lean' => true, 'sub' => true, 'map' => 'defer'],
@@ -1230,18 +1230,26 @@ function nu_workspace_open($role, $active, $opts = []) {
         $wsLabel = 'Provider Workspace';
         $roleSub = 'Contractor Profile';
         $openCnt = 0;
+        $inboxUnread = 0;
         try {
             if (function_exists('mk_board') || @include_once __DIR__ . '/marketplace/bootstrap.php') {
                 $openCnt = count(mk_board(mk_uid()));
             }
         } catch (Throwable $e) {}
+        if (!empty($_SESSION['user_id']) && isset($GLOBALS['pdo'])) {
+            try {
+                $mSt = $GLOBALS['pdo']->prepare("SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0");
+                $mSt->execute([(int) $_SESSION['user_id']]);
+                $inboxUnread = (int) $mSt->fetchColumn();
+            } catch (Throwable $e) {}
+        }
         $nav = [
             ['home',     'Provider Hub',      $u('provider_home.php'),      'home',           0],
             ['today',    'Today & Earnings',  $u('provider_dashboard.php'), 'calendar',       0],
             ['open',     'Open Jobs',         $u('open_jobs.php'),          'briefcase',      $openCnt],
             ['map',      'Jobs Map',          $u('discover_Jobs.php'),      'map',            0],
             ['calendar', 'Schedule',          $u('schedule.php'),           'clock',          0],
-            ['inbox',    'Inbox',             $u('inbox.php'),              'message-circle', 0],
+            ['inbox',    'Inbox',             $u('inbox.php'),              'message-circle', $inboxUnread],
             ['updates',  'Updates',           $u('updates.php'),            'bell',           $unread],
             ['profile',  'Profile & Vetting', $u('contractor_setup.php'),   'shield-check',   0],
         ];
@@ -1315,6 +1323,7 @@ function nu_workspace_open($role, $active, $opts = []) {
         if ($item[0] === $active) { $activeLabel = $item[1]; break; }
     }
     if ($active === 'profile' && $ws !== 'provider') { $activeLabel = 'Profile Settings'; }
+    if ($active === 'route' && $ws === 'provider') { $activeLabel = "Today's Route"; }
 
     echo '<div class="wrap nu-ws-wrap"><section class="nu-dash-shell nu-ws nu-ws--' . nu_e($ws) . '" data-nu-workspace="' . nu_e($ws) . '" data-nu-active="' . nu_e($active) . '">';
     echo '<div class="nu-ws__frame">';

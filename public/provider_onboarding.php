@@ -22,7 +22,7 @@ if ($step > 1 && (!isset($_SESSION['user_id']) || nu_role() !== 'provider')) {
 
 $uid  = isset($_SESSION['user_id']) ? mk_uid() : 0;
 $user = $uid ? ob_user_get($uid) : null;
-$prof = ($uid && mk_ready()) ? mk_profile_ensure($uid) : null;
+$prof = ($uid && nu_role() === 'provider' && mk_ready()) ? mk_profile_ensure($uid) : null;
 $pd   = ob_prof_data($user);
 $services = ob_provider_services();
 $cities   = ob_canadian_cities();

@@ -32,7 +32,7 @@ $nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
 <?php if ($nuRole === 'provider'): ?>
         <a href="<?= nu_e(nu_home_url()) ?>">Jobs hub</a>
         <a href="<?= nu_e(nu_url('public/open_jobs.php')) ?>">Open jobs</a>
-        <a href="<?= nu_e(nu_url('public/calendar.php')) ?>">Calendar</a>
+        <a href="<?= nu_e(nu_url('public/schedule.php')) ?>">Schedule</a>
 <?php elseif (nu_is_staff()): ?>
         <a href="<?= nu_e(nu_home_url()) ?>">Dashboard</a>
         <a href="<?= nu_e(nu_url('public/operations.php')) ?>">Operations</a>
@@ -42,7 +42,7 @@ $nuFootCur = $nuFootSeasons[$nuFootSeason] ?? $nuFootSeasons['winter'];
         <a href="<?= nu_e(nu_url('public/bookings.php')) ?>">Bookings</a>
         <a href="<?= nu_e(nu_url('public/plans.php')) ?>">Plans</a>
 <?php endif; ?>
-        <a href="<?= nu_e(nu_url('public/profile.php')) ?>">Profile</a>
+        <a href="<?= nu_e(nu_url($nuRole === 'provider' ? 'public/contractor_setup.php' : 'public/profile.php')) ?>">Profile</a>
         <a href="<?= nu_e(nu_url('public/logout.php')) ?>" data-no-prefetch>Sign out</a>
       </nav>
       <div class="footer-app__actions">

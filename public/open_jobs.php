@@ -13,6 +13,7 @@ $uid = mk_uid();
 $prof = mk_profile($uid);
 $approved = $prof && $prof['vetting_status'] === 'approved';
 $f = in_array($_GET['f'] ?? 'all', ['all', 'snow-removal', 'mobile-mechanics', 'roadside'], true) ? ($_GET['f'] ?? 'all') : 'all';
+$q = trim((string) ($_GET['q'] ?? ''));
 $filters = ['all' => 'All', 'snow-removal' => 'Snow removal', 'mobile-mechanics' => 'Mechanics', 'roadside' => 'Roadside now'];
 
 // Auto-location from saved cookie or manual city override (e.g. checking hometown while travelling)
@@ -35,7 +36,16 @@ if ($manualCity !== '' && ($ovLat === null || $ovLng === null)) {
 }
 
 $jobs = $approved ? mk_board($uid, null, ['city' => $manualCity, 'lat' => $ovLat, 'lng' => $ovLng]) : [];
-$show = array_values(array_filter($jobs, function ($j) use ($f) { return $f === 'all' || ($f === 'roadside' ? $j['mode'] === 'roadside' : $j['service'] === $f); }));
+$qLower = mb_strtolower($q);
+$show = array_values(array_filter($jobs, function ($j) use ($f, $qLower) {
+    $matchFilter = ($f === 'all' || ($f === 'roadside' ? $j['mode'] === 'roadside' : $j['service'] === $f));
+    if (!$matchFilter) return false;
+    if ($qLower === '') return true;
+    $hay = mb_strtolower(($j['title'] ?? '') . ' ' . ($j['area'] ?? '') . ' ' . ($j['category'] ?? '') . ' ' . mk_scope($j));
+    return str_contains($hay, $qLower);
+}));
+$backParams = array_filter(['f' => $f !== 'all' ? $f : null, 'city' => $manualCity !== '' ? $manualCity : null, 'q' => $q !== '' ? $q : null]);
+$ojBack = 'open_jobs.php' . ($backParams ? '?' . http_build_query($backParams) : '');
 $trades = $prof ? mk_trades($prof) : [];
 $tradeNames = array_map(function ($t) { return $t === 'snow-removal' ? 'snow removal' : 'mobile mechanics'; }, $trades);
 include_once("../includes/header.php");
@@ -55,20 +65,21 @@ include_once("../includes/header.php");
     </div>
 <?php else: ?>
     <div class="oj-bar">
-      <nav class="oj-filters" aria-label="Filter jobs"><?php foreach ($filters as $k => $l): ?><a href="?f=<?= nu_e($k) ?><?= $manualCity !== '' ? '&city=' . rawurlencode($manualCity) : '' ?>"<?= $k === $f ? ' aria-current="true"' : '' ?>><?= nu_e($l) ?></a><?php endforeach; ?></nav>
+      <nav class="oj-filters" aria-label="Filter jobs"><?php foreach ($filters as $k => $l): ?><a href="?f=<?= nu_e($k) ?><?= $manualCity !== '' ? '&city=' . rawurlencode($manualCity) : '' ?><?= $q !== '' ? '&q=' . rawurlencode($q) : '' ?>"<?= $k === $f ? ' aria-current="true"' : '' ?>><?= nu_e($l) ?></a><?php endforeach; ?></nav>
       <form method="get" class="nu-input-group nu-input-group--sm oj-city-group">
         <input type="hidden" name="f" value="<?= nu_e($f) ?>">
+        <?php if ($q !== ''): ?><input type="hidden" name="q" value="<?= nu_e($q) ?>"><?php endif; ?>
         <span class="nu-input-group__field">
           <?= nu_lucide('map-pin', 14) ?>
           <input type="text" class="input input--sm" name="city" value="<?= nu_e($manualCity) ?>" placeholder="Switch city (e.g. Edmonton)">
         </span>
         <button type="submit" class="btn btn-primary btn-sm">Go</button>
       </form>
-      <?= mk_form('online_toggle', ['online' => $prof['is_online'] ? '0' : '1'], 'class="oj-on"', 'provider_home.php') ?>
+      <?= mk_form('online_toggle', ['online' => $prof['is_online'] ? '0' : '1'], 'class="oj-on"', $ojBack) ?>
         <button type="submit" class="btn btn-ghost btn-sm"><?= $prof['is_online'] ? nu_icon('check-circle-fill') . ' Online · go offline' : nu_icon('pause-circle') . ' Offline · go online' ?></button></form>
     </div>
 
-    <p class="oj-info"><?= nu_icon('shield-check') ?><span>You are approved for <b><?= nu_e(implode(' and ', $tradeNames)) ?></b> within <b><?= (int) $prof['radius_km'] ?> km</b> of your base. Payments are held by a secure processor and paid out after the client approves your photos; Nuahn keeps a <b><?= (int) MK_COMMISSION_PCT ?>%</b> commission.</span></p>
+    <p class="oj-info"><?= nu_icon('shield-check') ?><span>You are approved for <b><?= nu_e(implode(' and ', $tradeNames)) ?></b> within <b><?= (int) $prof['radius_km'] ?> km</b> of your base. Payments are held by a secure processor and paid out after the client approves your photos; Nuahn keeps a <b><?= (int) MK_COMMISSION_PCT ?>%</b> standard (<b><?= (int) MK_PREMIUM_COMMISSION_PCT ?>%</b> Premium) commission.</span></p>
 
     <div class="oj-list" id="oj-list">
 <?php foreach ($show as $j) echo nu_open_job_card($j); ?>

@@ -302,18 +302,25 @@ function mk_initials($name) {
 function mk_contractor_card($uid) {
     if (!mk_ready()) return null;
     $hasStripeCol = false;
+    $hasIdCol = false;
+    $hasFaceCol = false;
+    $hasStripeCol = false;
     try {
         static $uCols = null;
         if ($uCols === null) {
             $uCols = array_flip(mk_db()->query('SHOW COLUMNS FROM `users`')->fetchAll(PDO::FETCH_COLUMN));
         }
+        $hasIdCol = isset($uCols['identity_verified']);
+        $hasFaceCol = isset($uCols['face_verified']);
         $hasStripeCol = isset($uCols['stripe_identity_status']);
     } catch (Throwable $e) {
     }
-    $extraUserCols = $hasStripeCol
-        ? 'u.identity_verified, u.face_verified, u.stripe_identity_status'
-        : 'u.identity_verified, u.face_verified';
-    $st = mk_db()->prepare("SELECT u.id, u.name, {$extraUserCols}, p.* FROM users u LEFT JOIN contractor_profiles p ON p.user_id = u.id WHERE u.id = ?");
+    $extraParts = [];
+    if ($hasIdCol) $extraParts[] = 'u.identity_verified';
+    if ($hasFaceCol) $extraParts[] = 'u.face_verified';
+    if ($hasStripeCol) $extraParts[] = 'u.stripe_identity_status';
+    $extraSql = $extraParts ? (', ' . implode(', ', $extraParts)) : '';
+    $st = mk_db()->prepare("SELECT u.id, u.name{$extraSql}, p.* FROM users u LEFT JOIN contractor_profiles p ON p.user_id = u.id WHERE u.id = ?");
     $st->execute([(int) $uid]);
     $r = $st->fetch();
     if (!$r) return null;
@@ -365,5 +372,5 @@ function mk_safe_next($next) {
     $path = ltrim((string) parse_url($next, PHP_URL_PATH), '/');
     if (strpos($path, '..') !== false) return '';
     if (!preg_match('#^(public/)?[A-Za-z0-9_\-]+\.php$#', $path)) return '';
-    return $next;
+    return ltrim($next, '/');
 }

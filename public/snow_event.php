@@ -88,7 +88,7 @@ include_once("../includes/header.php");
         </div>
         <label class="label" for="se-note">Note for your contractor (optional)</label>
         <textarea class="input" id="se-note" name="note" rows="2" placeholder="e.g. Car leaves the driveway at 1 PM"></textarea>
-        <div class="se-acts"><button class="btn btn-primary" type="submit">Request later visit</button><a class="btn btn-outline" href="<?= nu_e(nu_url('public/track.php')) ?>">Keep current window</a></div>
+        <div class="se-acts"><button class="btn btn-primary" type="submit">Request later visit</button><a class="btn btn-outline" href="<?= nu_e(nu_url('public/bookings.php')) ?>">Keep current window</a></div>
       </form>
 <?php elseif ($state === 'pending'): ?>
       <section class="sv-card se-out se-out--pending" role="status">
@@ -100,7 +100,7 @@ include_once("../includes/header.php");
       <section class="sv-card se-out se-out--ok" role="status">
         <?= nu_icon('check-circle-fill') ?><div><h2>New window confirmed</h2>
         <p>Jordan Mercer will now come <b><?= nu_e($v['later']['proposed']) ?></b>. Your job and the route have been updated. Other customers only see their own new windows.</p>
-        <div class="se-acts"><a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/track.php')) ?>">Track visit</a><a class="btn btn-outline btn-sm" href="<?= nu_e(nu_url('public/messages.php')) ?>">Message contractor</a></div></div>
+        <div class="se-acts"><a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/bookings.php')) ?>">View bookings</a><a class="btn btn-outline btn-sm" href="<?= nu_e(nu_url('public/messages.php')) ?>">Message contractor</a></div></div>
       </section>
 <?php else: ?>
       <section class="sv-card se-out se-out--no" role="status">

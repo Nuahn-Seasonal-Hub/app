@@ -14,6 +14,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'])) {
     }
     $job_id = (int)$_POST['job_id'];
 
+    // Verify job exists and is posted
+    $chk = $pdo->prepare("SELECT 1 FROM jobs WHERE id = ? AND status = 'posted' LIMIT 1");
+    $chk->execute([$job_id]);
+    if (!$chk->fetchColumn()) {
+        flashError("That job is no longer available.");
+        header("Location: ../public/jobs.php");
+        exit;
+    }
+
     // Insert or ignore if already saved
     $stmt = $pdo->prepare("INSERT IGNORE INTO saved_jobs (provider_id, job_id) VALUES (?, ?)");
     $stmt->execute([$provider_id, $job_id]);

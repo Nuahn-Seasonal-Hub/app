@@ -297,7 +297,9 @@ class StripeIdentityService
 
         // Sync contractor_profiles.chk_identity when marketplace tables are installed
         if (function_exists('mk_ready') && mk_ready()) {
-            $prof = function_exists('mk_profile') ? mk_profile($userId) : null;
+            $prof = function_exists('mk_profile_ensure')
+                ? mk_profile_ensure($userId)
+                : (function_exists('mk_profile') ? mk_profile($userId) : null);
             if ($prof) {
                 if ($status === 'verified') {
                     $db->prepare("UPDATE `contractor_profiles` SET `chk_identity` = 'ok' WHERE `user_id` = ?")

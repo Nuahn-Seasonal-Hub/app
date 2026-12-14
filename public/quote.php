@@ -144,6 +144,31 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'qt', 'conten
     </section>
 <?php endforeach; ?>
 <?php endif; ?>
+<?php
+    $qMsgs = mk_messages($taskId);
+    if ($qMsgs || in_array($rel, ['client', 'contractor', 'bidder', 'staff'], true)):
+?>
+    <section class="sv-card" id="messages" style="margin-top:16px">
+      <h2 style="font-size:1rem;margin:0 0 12px"><?= nu_icon('chat-dots') ?> Quote questions &amp; messages</h2>
+      <?php if ($qMsgs): ?>
+        <div class="tk-msgs" style="margin-bottom:14px">
+          <?php foreach ($qMsgs as $m): ?>
+            <div class="tk-msg<?= (int) $m['sender_id'] === mk_uid() ? ' is-me' : '' ?>">
+              <span class="tk-msg__av"><?= nu_e(mk_initials($m['name'])) ?></span>
+              <div><strong><?= nu_e($m['name']) ?></strong> <small><?= nu_e(mk_ago($m['age_s'])) ?></small><p><?= nu_e($m['body']) ?></p></div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php else: ?>
+        <p class="hint" style="margin:0 0 12px">Have a question about parts, timing, or scope? Send a message here.</p>
+      <?php endif; ?>
+      <?= mk_form('message_send', ['task_id' => $taskId], 'class="mk-form mk-form--row"', 'quote.php?task=' . $taskId . '#messages') ?>
+        <label class="sr-only" for="q-msg-body">Message</label>
+        <input class="input" id="q-msg-body" name="body" maxlength="1000" placeholder="Write a message about this quote…" required>
+        <button class="btn btn-primary btn-sm" type="submit"><?= nu_icon('send') ?> Send</button>
+      </form>
+    </section>
+<?php endif; ?>
   </div>
   <aside class="cp-rules ac-rules">
     <h3>Itemised and clear</h3><p>Parts, labour, call-out fee and tax are listed separately, with what is and is not included.</p>
@@ -166,8 +191,21 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'qt', 'conten
     d.addEventListener('input', calc); calc();
     d.querySelector('[data-add]').addEventListener('click', function () {
       var src = d.querySelector('[data-rows] .qd-row'), r = src.cloneNode(true);
-      r.querySelectorAll('input').forEach(function (i) { i.value = i.hasAttribute('data-qty') ? '1' : ''; }); r.querySelector('select').value = 'Parts';
-      d.querySelector('[data-rows]').appendChild(r); calc();
+      r.querySelectorAll('input').forEach(function (i) { i.value = i.hasAttribute('data-qty') ? '1' : ''; });
+      var sel = r.querySelector('select');
+      if (sel) {
+        var wrap = sel.closest('.nu-select');
+        sel.removeAttribute('data-nu-enhanced');
+        sel.classList.remove('nu-native-select');
+        sel.value = 'Parts';
+        if (wrap && wrap.parentNode) {
+          wrap.parentNode.insertBefore(sel, wrap);
+          wrap.remove();
+        }
+      }
+      d.querySelector('[data-rows]').appendChild(r);
+      if (typeof window.nuEnhanceSelects === 'function') window.nuEnhanceSelects(r);
+      calc();
     });
   }
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-confirm]'); if (b && !window.confirm(b.dataset.confirm)) e.preventDefault(); });

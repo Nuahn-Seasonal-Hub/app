@@ -23,7 +23,7 @@ $rs = mk_db()->prepare('SELECT r.rating, r.comment, r.created_at, u.name FROM re
 $rs->execute([$id]);
 $reviews = $rs->fetchAll();
 $ver = [
-    'id_checked' => [!empty($c['biometric_verified']) ? 'Biometric government ID & live selfie verified (Stripe Identity)' : 'Identity matched to government ID', 'person-vcard'],
+    'id_checked' => [!empty($c['stripe_verified']) ? 'Biometric government ID & live selfie verified (Stripe Identity)' : (!empty($c['biometric_verified']) ? 'Biometric government ID & selfie verified' : 'Identity matched to government ID'), 'person-vcard'],
     'insured'    => ['Liability insurance on file', 'shield-check'],
     'verified'   => ['Approved by Nuahn after document review', 'patch-check-fill'],
 ];

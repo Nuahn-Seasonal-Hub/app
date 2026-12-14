@@ -90,16 +90,19 @@ function nu_open_job_card($j) {
     $roadside = $j['mode'] === 'roadside'; $quote = $j['status'] === 'quote_pending' || $j['mode'] === 'scheduled';
     $svc = $j['service'] === 'snow-removal' ? 'snow' : 'wrench-adjustable';
     $price = (float) $j['price']; $id = (int) $j['id'];
-    $km = $j['km'] !== null ? number_format((float) $j['km'], 1) . ' km' : 'distance n/a';
+    $dispKm = $j['distance_km'] ?? $j['km'];
+    $km = $dispKm !== null ? number_format((float) $dispKm, 1) . ' km' : 'distance n/a';
     $when = mk_when($j); $mine = $j['my_offer'] ?? null;
     $back = 'open_jobs.php';
     $d = mk_details($j);
     $isPrem = $j['mode'] === 'seasonal';
     $isBiz = !empty($d['is_business']);
+    $canBidPrem = !$isPrem || mk_is_premium_provider(mk_uid());
     $bidLeft = $j['search_left_min'] ?? null;
     $bidMin = (int) ($d['bid_duration_min'] ?? mk_bid_duration_minutes($price));
     $pct = $isPrem ? (int) MK_PREMIUM_COMMISSION_PCT : (int) MK_COMMISSION_PCT;
-    $o = '<article class="oj" data-oj data-id="' . $id . '" data-budget="' . (int) $price . '" data-pct="' . $pct . '">';
+    $priceLabel = (fmod($price, 1.0) == 0.0) ? number_format($price, 0) : number_format($price, 2);
+    $o = '<article class="oj" data-oj data-id="' . $id . '" data-budget="' . number_format($price, 2, '.', '') . '" data-pct="' . $pct . '">';
     $o .= '<div class="oj__top"><span class="oj__ic">' . nu_icon($svc) . '</span><div class="oj__t"><h3>' . nu_e($j['title']) . '</h3><p>' . nu_icon('geo-alt') . ' ' . nu_e($j['area']) . ' · ' . nu_e($km) . '</p></div>';
     $o .= '<div class="oj__chips">' . ($roadside ? '<span class="chip chip--warning">' . nu_icon('broadcast') . 'Roadside · now</span>' : '')
         . ((float) $j['boost'] > 0 ? '<span class="chip chip--blue">' . nu_icon('rocket-takeoff-fill') . 'Boosted</span>' : '')
@@ -118,12 +121,14 @@ function nu_open_job_card($j) {
         $o .= '<div class="oj__bud"><span><small>Client target</small><b>$' . number_format($price, 2) . '</b></span><span class="oj__pay">You receive about <b data-oj-pay>$' . number_format(mk_you_get($price, $pct), 2) . '</b> before tax, after ' . $pct . '% commission</span></div>';
         if ($mine === 'sent') {
             $o .= mk_form('offer_withdraw', ['task_id' => $id], 'class="oj__acts"', $back) . '<span class="chip chip--success">' . nu_icon('check-circle-fill') . 'Offer sent</span><button class="btn btn-ghost btn-sm" type="submit">Withdraw offer</button></form>';
+        } elseif (!$canBidPrem) {
+            $o .= '<div class="oj__acts"><a class="btn btn-outline btn-sm" href="' . nu_e(nu_url('public/contractor_setup.php')) . '">' . nu_icon('shield-check') . ' Enable Premium provider status to bid</a></div>';
         } else {
             $o .= '<div class="oj__acts">' . mk_form('offer_send', ['task_id' => $id, 'kind' => 'accept', 'amount' => number_format($price, 2, '.', '')], 'class="oj__inl"', $back)
-                . '<button class="btn btn-primary btn-sm" type="submit">' . nu_icon('check2') . ' Accept at $' . (int) $price . '</button></form>'
+                . '<button class="btn btn-primary btn-sm" type="submit">' . nu_icon('check2') . ' Accept at $' . $priceLabel . '</button></form>'
                 . '<button class="btn btn-outline btn-sm" type="button" data-oj-counter aria-expanded="false">' . nu_icon('arrow-left-right') . ' Counter-bid</button><button class="btn btn-ghost btn-sm" type="button" data-oj-skip>Not for me</button></div>';
             $o .= mk_form('offer_send', ['task_id' => $id, 'kind' => 'counter'], 'class="oj__cb" data-oj-form hidden', $back)
-                . '<div class="oj__cbrow"><label class="label" for="cb-' . $id . '">Your price</label><div class="oj__step"><button type="button" data-oj-step="-5" aria-label="Lower by $5">−</button><span><i>$</i><input class="input" id="cb-' . $id . '" name="amount" type="number" inputmode="numeric" min="10" max="' . (int) MK_MAX_PRICE . '" data-oj-price value="' . ((int) $price + 10) . '" required></span><button type="button" data-oj-step="5" aria-label="Raise by $5">+</button></div></div>'
+                . '<div class="oj__cbrow"><label class="label" for="cb-' . $id . '">Your price</label><div class="oj__step"><button type="button" data-oj-step="-5" aria-label="Lower by $5">−</button><span><i>$</i><input class="input" id="cb-' . $id . '" name="amount" type="number" step="0.01" inputmode="decimal" min="' . (int) MK_MIN_PRICE . '" max="' . (int) MK_MAX_PRICE . '" data-oj-price value="' . number_format($price + 10, 2, '.', '') . '" required></span><button type="button" data-oj-step="5" aria-label="Raise by $5">+</button></div></div>'
                 . '<div class="oj__cbrow"><label class="label" for="cn-' . $id . '">Arrival</label><select class="input" id="cn-' . $id . '" name="eta"><option value="60">Within 1 hour</option><option value="120">Within 2 hours</option><option value="720">Tomorrow morning</option></select></div>'
                 . '<div class="oj__cbrow"><label class="label" for="cm-' . $id . '">Note to the client</label><input class="input" id="cm-' . $id . '" name="message" maxlength="120" placeholder="e.g. Ice melt included, equipment on site"></div>'
                 . '<p class="oj__pay">You receive about <b data-oj-cpay>$0.00</b> after ' . $pct . '% commission · <span data-oj-vs></span></p>'

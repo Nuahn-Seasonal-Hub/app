@@ -469,8 +469,9 @@ function ob_rate_limit_check($bucketKey, $maxHits, $windowSeconds, $record = tru
         $db = mk_db();
         $key = substr((string) $bucketKey, 0, 120);
         $win = max(1, (int) $windowSeconds);
-        $st = $db->prepare('SELECT COUNT(*) FROM `ob_rate_limits` WHERE `bucket_key` = ? AND `created_at` > DATE_SUB(NOW(), INTERVAL ? SECOND)');
-        $st->execute([$key, $win]);
+        $cutoff = gmdate('Y-m-d H:i:s', time() - $win);
+        $st = $db->prepare('SELECT COUNT(*) FROM `ob_rate_limits` WHERE `bucket_key` = ? AND `created_at` > ?');
+        $st->execute([$key, $cutoff]);
         $count = (int) $st->fetchColumn();
         if ($count >= (int) $maxHits) {
             return false;
@@ -846,8 +847,9 @@ function ob_validate_social_urls(array $in) {
         if ($val === '') { $out[$key] = ''; continue; }
         if (!preg_match('#^https?://#i', $val)) $val = 'https://' . $val;
         $p = @parse_url($val);
-        $host = strtolower((string) ($p['host'] ?? ''));
-        if (!$p || strpos($host, $needle) === false) throw new MkError($err);
+        $host = rtrim(strtolower((string) ($p['host'] ?? '')), '.');
+        $hostOk = ($host === $needle) || (substr($host, -strlen('.' . $needle)) === '.' . $needle);
+        if (!$p || !$hostOk) throw new MkError($err);
         $out[$key] = $val;
     }
     return $out;
@@ -869,8 +871,8 @@ function ob_google_reviews_save($uid, $businessName, $mapsUrl, $placeId = '') {
     }
     if ($mapsUrl !== '') {
         if (!preg_match('#^https?://#i', $mapsUrl)) $mapsUrl = 'https://' . $mapsUrl;
-        $host = strtolower((string) parse_url($mapsUrl, PHP_URL_HOST));
-        if (!preg_match('/(google\.|goo\.gl|g\.page)/', $host)) {
+        $host = rtrim(strtolower((string) parse_url($mapsUrl, PHP_URL_HOST)), '.');
+        if (!preg_match('/^(?:[a-z0-9-]+\.)*(?:google\.[a-z]{2,}(?:\.[a-z]{2})?|goo\.gl|g\.page)$/', $host)) {
             throw new MkError('Enter a valid Google Maps / Google Business URL (google.com, maps.app.goo.gl, or g.page).');
         }
     }
@@ -952,7 +954,9 @@ function ob_verification_summary($user, $profile) {
     $emailOk = !empty($user['email_verified']);
     $phoneOk = !empty($user['phone_verified']);
     $contactOk = $emailOk && $phoneOk;
-    $idStatus = (string) ($profile['chk_identity'] ?? 'missing');
+    $idStatus = ob_provider_identity_verified($user, $profile)
+        ? 'ok'
+        : (string) ($profile['chk_identity'] ?? 'missing');
     $insStatus = (string) ($profile['chk_insurance'] ?? 'missing');
     $licStatus = (string) ($profile['chk_licence'] ?? ($needsLicence ? 'missing' : 'na'));
     $grStatus = (string) ($pd['google_reviews_status'] ?? '');

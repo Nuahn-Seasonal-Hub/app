@@ -803,7 +803,16 @@
       if (crumbEl) {
         crumbEl.textContent = (nextCrumb && nextCrumb.textContent) ? nextCrumb.textContent : (activeLabel || crumbEl.textContent);
       }
-      // Sync topnav & mobile tabbar active states from fetched HTML
+      // Sync mobile appbar title, header bell badge, sidebar badges, topnav & mobile tabbar
+      var curTitle = d.querySelector('.appbar-title');
+      var nextTitle = newDoc.querySelector('.appbar-title');
+      if (curTitle && nextTitle) curTitle.textContent = nextTitle.textContent;
+      var curNotif = d.querySelector('.nu-notif-wrap');
+      var nextNotif = newDoc.querySelector('.nu-notif-wrap');
+      if (curNotif && nextNotif) curNotif.innerHTML = nextNotif.innerHTML;
+      var curSideNav = shell.querySelector('.nu-ws__side-nav');
+      var nextSideNav = newDoc.querySelector('.nu-ws__side-nav');
+      if (curSideNav && nextSideNav) curSideNav.innerHTML = nextSideNav.innerHTML;
       var curTop = d.querySelector('.topnav .navlinks');
       var nextTop = newDoc.querySelector('.topnav .navlinks');
       if (curTop && nextTop) curTop.innerHTML = nextTop.innerHTML;

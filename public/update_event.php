@@ -93,6 +93,11 @@ if (!$isStaff && (int) $event['user_id'] !== $userId) {
     exit;
 }
 
+$newTitle  = $title !== '' ? $title : $event['title'];
+$newStatus = in_array($status, ['scheduled', 'completed', 'cancelled'], true) ? $status : $event['status'];
+$startSql  = date('Y-m-d H:i:s', $startTs);
+$endSql    = $endTs !== false ? date('Y-m-d H:i:s', $endTs) : null;
+
 // Recalculate weather risk
 $weatherRisk = $event['weather_risk'] ?? 'low';
 if (!empty($event['city'])) {
@@ -103,7 +108,7 @@ if (!empty($event['city'])) {
             WHERE city = ? AND forecast_date = DATE(?)
             LIMIT 1
         ");
-        $wStmt->execute([$event['city'], $startDatetime]);
+        $wStmt->execute([$event['city'], $startSql]);
         $forecast = $wStmt->fetch(PDO::FETCH_ASSOC);
         if ($forecast) {
             $rain = (int) ($forecast['rain_probability'] ?? 0);
@@ -119,11 +124,6 @@ if (!empty($event['city'])) {
     } catch (Throwable $e) {
     }
 }
-
-$newTitle  = $title !== '' ? $title : $event['title'];
-$newStatus = in_array($status, ['scheduled', 'completed', 'cancelled'], true) ? $status : $event['status'];
-$startSql  = date('Y-m-d H:i:s', $startTs);
-$endSql    = $endTs !== false ? date('Y-m-d H:i:s', $endTs) : null;
 
 $uStmt = $pdo->prepare("
     UPDATE schedule_events

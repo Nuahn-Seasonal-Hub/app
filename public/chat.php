@@ -13,10 +13,27 @@ $isStaff     = in_array($_SESSION['role'] ?? '', STAFF_ROLES, true);
 $otherUserId = (int) ($_GET['user_id'] ?? $_POST['receiver_id'] ?? 0);
 $jobId       = (int) ($_GET['job_id'] ?? $_POST['job_id'] ?? 0);
 
+// Resolve ?thread=support to a designated Nuahn staff support account
+if ($otherUserId <= 0 && (($_GET['thread'] ?? '') === 'support')) {
+    try {
+        $sup = $pdo->prepare("SELECT id FROM users WHERE role IN ('superadmin','manager','admin') AND id <> ? ORDER BY FIELD(role,'manager','admin','superadmin'), id ASC LIMIT 1");
+        $sup->execute([$userId]);
+        $otherUserId = (int) $sup->fetchColumn();
+    } catch (Throwable $e) {
+        $otherUserId = 0;
+    }
+}
+
 /** Check whether $userId is authorized to message $peerId (staff, prior thread, shared job/application, or shared marketplace task/offer). */
 $canMessagePeer = function (int $peerId) use ($pdo, $userId, $isStaff): bool {
     if ($peerId <= 0 || $peerId === $userId) return false;
     if ($isStaff) return true;
+    // Allow messaging Nuahn staff support
+    try {
+        $s = $pdo->prepare("SELECT 1 FROM users WHERE id = ? AND role IN ('superadmin','manager','admin') LIMIT 1");
+        $s->execute([$peerId]);
+        if ($s->fetchColumn()) return true;
+    } catch (Throwable $e) {}
     // Allow if a conversation already exists
     try {
         $s = $pdo->prepare("SELECT 1 FROM messages WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?) LIMIT 1");
@@ -265,7 +282,12 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
     return d.innerHTML;
   }
 
+  var pollId = null;
   function loadMessages() {
+    if (!log || !document.body.contains(log)) {
+      if (pollId) { clearInterval(pollId); pollId = null; }
+      return;
+    }
     var url = 'fetch_messages.php?user_id=' + otherId + (jobId > 0 ? '&job_id=' + jobId : '');
     fetch(url, { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
@@ -310,7 +332,7 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
     .then(function (res) {
       if (res && res.success) {
         input.value = '';
-        lastCount = -1;
+        lastSig = '';
         loadMessages();
       }
     });
@@ -329,7 +351,7 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
   }
 
   loadMessages();
-  setInterval(loadMessages, 5000);
+  pollId = setInterval(loadMessages, 5000);
 })();
 </script>
 <?php include_once("../includes/footer.php"); ?>

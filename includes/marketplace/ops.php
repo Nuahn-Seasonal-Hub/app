@@ -57,7 +57,7 @@ function mk_documents($uid) {
 function mk_vetting_queue() {
     mk_require_staff();
     return mk_db()->query("SELECT p.*, u.name, u.email, TIMESTAMPDIFF(HOUR, p.submitted_at, NOW()) AS waiting_h FROM contractor_profiles p JOIN users u ON u.id = p.user_id
-        WHERE p.vetting_status IN ('pending','in_review','changes_requested') ORDER BY p.submitted_at IS NULL, p.submitted_at")->fetchAll();
+        WHERE p.vetting_status IN ('pending','in_review','changes_requested') OR p.chk_licence = 'review' ORDER BY p.submitted_at IS NULL, p.submitted_at")->fetchAll();
 }
 function mk_vetting_decide($uid, $decision, array $checks, $note) {
     mk_require_staff();

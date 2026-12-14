@@ -102,9 +102,11 @@ include_once("../includes/header.php");
         <div class="pd-stat"><span><b>$<?= number_format((float) $earn['sum']['paid'], 2) ?></b> <strong>Paid out</strong><small>to date</small></span></div>
       </div>
 <?php if ($earn['rows']): ?>
-      <table class="pd-tbl mk-tbl"><thead><tr><th>Job</th><th>Job total</th><th>Commission (<?= $pct ?>%)</th><th>Your payout</th><th>Status</th></tr></thead><tbody>
-<?php foreach ($earn['rows'] as $r): ?>
-        <tr><td><a href="<?= nu_e($u('track.php')) ?>?id=<?= (int) $r['task_id'] ?>"><?= nu_e($r['title']) ?></a></td><td>$<?= number_format((float) $r['subtotal'], 2) ?></td><td>−$<?= number_format((float) $r['commission'], 2) ?></td><td><b>$<?= number_format((float) $r['payout_amount'], 2) ?></b></td><td><?= nu_payment_chip($r['state']) ?><?= $r['payout_status'] === 'paid' ? ' <span class="chip chip--success">Paid</span>' : '' ?></td></tr>
+      <table class="pd-tbl mk-tbl"><thead><tr><th>Job</th><th>Job total</th><th>Commission</th><th>Your payout</th><th>Status</th></tr></thead><tbody>
+<?php foreach ($earn['rows'] as $r):
+        $rPct = rtrim(rtrim(number_format((float) ($r['commission_pct'] ?? $pct), 2), '0'), '.');
+?>
+        <tr><td><a href="<?= nu_e($u('track.php')) ?>?id=<?= (int) $r['task_id'] ?>"><?= nu_e($r['title']) ?></a></td><td>$<?= number_format((float) $r['subtotal'], 2) ?></td><td>−$<?= number_format((float) $r['commission'], 2) ?> <small>(<?= nu_e($rPct) ?>%)</small></td><td><b>$<?= number_format((float) $r['payout_amount'], 2) ?></b></td><td><?= nu_payment_chip($r['state']) ?><?= $r['payout_status'] === 'paid' ? ' <span class="chip chip--success">Paid</span>' : '' ?></td></tr>
 <?php endforeach; ?>
       </tbody></table>
 <?php else: nu_empty('wallet2', 'No earnings yet', 'Your first approved job will show here.'); endif; ?>
@@ -119,4 +121,5 @@ include_once("../includes/header.php");
     </section>
 <?php endif; ?>
 <?php nu_workspace_close(); ?>
+<script src="<?= nu_e(nu_asset('public/assets/jobs.js')) ?>" defer></script>
 <?php include_once("../includes/footer.php"); ?>

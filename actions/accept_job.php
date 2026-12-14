@@ -24,7 +24,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'])) {
     $job = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$job) {
+        flashError("That job is no longer available.");
         header("Location: ../public/jobs.php?error=job_not_found");
+        exit;
+    }
+
+    // Prevent duplicate applications for the same job
+    $dup = $pdo->prepare("SELECT 1 FROM applications WHERE job_id = ? AND provider_id = ? LIMIT 1");
+    $dup->execute([$job_id, $provider_id]);
+    if ($dup->fetchColumn()) {
+        flashError("You have already applied to this job.");
+        header("Location: ../public/jobs.php");
         exit;
     }
 

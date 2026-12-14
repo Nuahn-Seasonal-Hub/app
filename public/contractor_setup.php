@@ -26,7 +26,9 @@ $p      = mk_profile_ensure($uid);
 $idvSvc = new StripeIdentityService();
 if (!empty($_GET['identity_return']) && $idvSvc->isConfigured()) {
     $sid = trim((string) ($user['stripe_identity_session_id'] ?? ''));
-    if ($sid !== '' && StripeIdentityService::isValidSessionId($sid) && (string) ($user['stripe_identity_status'] ?? '') !== 'verified') {
+    if ((string) ($user['stripe_identity_status'] ?? '') === 'verified' && !empty($user['identity_verified'])) {
+        flashSuccess('Identity verified via Stripe Identity! Your Verified badge is now live for clients.');
+    } elseif ($sid !== '' && StripeIdentityService::isValidSessionId($sid)) {
         $ret = $idvSvc->retrieveVerificationSession($sid);
         if (!empty($ret['ok']) && is_array($ret['session'] ?? null)) {
             $sync = StripeIdentityService::applySessionResult(mk_db(), $uid, $ret['session'], 'return');
@@ -39,6 +41,8 @@ if (!empty($_GET['identity_return']) && $idvSvc->isConfigured()) {
             } else {
                 flashError('Your Stripe Identity check is not finished yet. Resume below whenever you are ready.');
             }
+        } else {
+            flashError('We could not refresh your Stripe Identity status right now. Please try again in a moment.');
         }
     }
     header('Location: ' . nu_url('public/contractor_setup.php?tab=identity'), true, 303);
@@ -255,7 +259,7 @@ include_once("../includes/header.php");
         <input type="hidden" name="do" value="save_social">
         <input type="hidden" name="back" value="public/contractor_setup.php?tab=contact">
         <div class="ob-avatar-row">
-          <div class="ob-avatar-preview">
+          <div class="ob-avatar-preview" id="hub-avatar-preview">
             <?php if (nu_upload_exists($user['photo'] ?? '')): ?>
               <img src="<?= nu_e(nu_upload_url($user['photo'])) ?>" alt="Profile photo">
             <?php else: ?>
@@ -265,9 +269,31 @@ include_once("../includes/header.php");
           <div class="ob-avatar-meta">
             <label class="btn btn-outline btn-sm" for="hub-avatar"><?= nu_icon('upload') ?> Change photo</label>
             <input type="file" id="hub-avatar" name="avatar" accept="image/jpeg,image/png,image/webp" hidden>
-            <small class="hint">JPG, PNG or WebP up to 10 MB.</small>
+            <small class="hint" id="hub-avatar-hint">JPG, PNG or WebP up to 10 MB.</small>
           </div>
         </div>
+        <script>
+        (function () {
+          var inp = document.getElementById('hub-avatar');
+          var prev = document.getElementById('hub-avatar-preview');
+          var hint = document.getElementById('hub-avatar-hint');
+          if (!inp || !prev) return;
+          inp.addEventListener('change', function () {
+            var f = inp.files && inp.files[0];
+            if (!f) return;
+            if (hint) hint.textContent = 'Selected: ' + f.name + ' — click Save photo & links to apply.';
+            var r = new FileReader();
+            r.onload = function (ev) {
+              prev.innerHTML = '';
+              var img = document.createElement('img');
+              img.src = ev.target.result;
+              img.alt = 'Selected profile photo';
+              prev.appendChild(img);
+            };
+            r.readAsDataURL(f);
+          });
+        })();
+        </script>
         <div class="ob-grid-2">
           <label class="fld"><span class="label">Website URL</span><input class="input" type="url" name="website_url" value="<?= nu_e($pd['website_url'] ?? '') ?>" placeholder="https://yourbusiness.ca"></label>
           <label class="fld"><span class="label">Instagram username</span><input class="input" type="text" name="instagram_url" value="<?= nu_e(preg_replace('#^https?://(www\.)?instagram\.com/#i', '', (string) ($pd['instagram_url'] ?? ''))) ?>" placeholder="yourhandle"></label>
@@ -470,7 +496,7 @@ include_once("../includes/header.php");
         <button class="btn btn-outline" type="submit"><?= nu_icon('check2') ?> Save licence details</button>
       </form>
 
-<?php if (!$locked && $status !== 'approved'): ?>
+<?php if (!$locked && ($status !== 'approved' || ($p['chk_licence'] ?? '') !== 'ok')): ?>
       <?= mk_form('doc_upload', [], 'class="mk-form mk-form--row" enctype="multipart/form-data"', 'contractor_setup.php?tab=licence') ?>
         <label class="fld"><span class="label">Document type</span>
           <select class="input" name="kind">

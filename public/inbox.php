@@ -56,10 +56,20 @@ if ($search !== '') {
 
 include_once("../includes/header.php");
 ?>
+<?php
+  $isProv = nu_role() === 'provider';
+  $ctaHref = $isProv ? nu_url('public/open_jobs.php') : nu_url('public/provider_directory.php');
+  $ctaIcon = $isProv ? nu_lucide('briefcase', 14) : nu_lucide('users', 14);
+  $ctaText = $isProv ? 'Browse Open Jobs' : 'Find a Provider';
+  $emptyCopy = $isProv
+    ? 'Messages with clients will appear here once you send an offer or quote on a job.'
+    : 'Start a message with any local provider from the directory.';
+  $emptyCta = $isProv ? 'Browse Open Jobs' : 'Browse Providers';
+?>
 <?php nu_workspace_open(nu_workspace_role(), 'inbox'); ?>
   <header class="pd-head">
     <div><h1>Your Inbox</h1><p>Real-time conversations with local clients and vetted service providers.</p></div>
-    <a class="btn btn-primary btn-sm" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>" data-spa-link><?= nu_lucide('users', 14) ?> Find a Provider</a>
+    <a class="btn btn-primary btn-sm" href="<?= nu_e($ctaHref) ?>" data-spa-link><?= $ctaIcon ?> <?= nu_e($ctaText) ?></a>
   </header>
 
   <form method="get" class="nu-filter-pillbar" style="max-width:520px">
@@ -74,8 +84,8 @@ include_once("../includes/header.php");
     <div class="nu-empty-card">
       <div class="nu-empty-box__ic"><?= nu_lucide('inbox', 24) ?></div>
       <div style="font-weight:700">No conversations yet</div>
-      <p style="font-size:13px;color:var(--muted);margin:0">Start a message with any local provider from the directory.</p>
-      <a class="btn btn-primary btn-sm" style="margin-top:6px" href="<?= nu_e(nu_url('public/provider_directory.php')) ?>">Browse Providers <?= nu_lucide('arrow-right', 14) ?></a>
+      <p style="font-size:13px;color:var(--muted);margin:0"><?= nu_e($emptyCopy) ?></p>
+      <a class="btn btn-primary btn-sm" style="margin-top:6px" href="<?= nu_e($ctaHref) ?>" data-spa-link><?= nu_e($emptyCta) ?> <?= nu_lucide('arrow-right', 14) ?></a>
     </div>
   <?php else: ?>
     <div class="nu-thread-list">

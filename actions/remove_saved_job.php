@@ -23,7 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['job_id'])) {
     $log->execute(["Job unsaved", $provider_id, $job_id]);
 
     flashSuccess("Job removed from saved list.");
-    header("Location: ../public/saved_jobs.php");
+    $back = mk_safe_next($_POST['back'] ?? '');
+    if ($back !== '') {
+        header("Location: " . nu_url(strpos($back, 'public/') === 0 ? $back : 'public/' . $back));
+    } else {
+        header("Location: ../public/saved_jobs.php");
+    }
     exit;
 } else {
     flashError("Invalid request.");
