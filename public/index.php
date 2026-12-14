@@ -244,9 +244,12 @@ try {
                 u.verification_status,
                 u.identity_verified,
                 u.face_verified,
-                COALESCE(AVG(pr.rating), 0) AS avg_rating,
-                COUNT(pr.id) AS review_count
+                u.stripe_identity_status,
+                cp.chk_identity,
+                COALESCE(NULLIF(cp.rating_avg, 0), AVG(pr.rating), 0) AS avg_rating,
+                GREATEST(COALESCE(cp.rating_count, 0), COUNT(pr.id)) AS review_count
             FROM users u
+            JOIN contractor_profiles cp ON cp.user_id = u.id AND cp.vetting_status = 'approved'
             LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
             WHERE u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
             GROUP BY u.id
@@ -310,7 +313,9 @@ $avPalette = ['#0F5E8C', '#157A54', '#B44B1E', '#C47A0A', '#3B4256', '#2B5B84'];
     $pName = trim((string) ($hpRow['display_name'] ?? 'Provider'));
     $pProf = trim((string) ($hpRow['profession'] ?? '')) ?: 'Seasonal Service Pro';
     $pLoc  = trim((string) ($hpRow['location_label'] ?? '')) ?: 'Canada';
-    $pVer  = !empty($hpRow['identity_verified']) || ($hpRow['face_verified'] ?? '') === 'verified';
+    $pVer  = function_exists('ob_provider_identity_verified')
+        ? ob_provider_identity_verified($hpRow, $hpRow)
+        : (!empty($hpRow['identity_verified']) || ($hpRow['face_verified'] ?? '') === 'verified');
     $pRate = (float) ($hpRow['avg_rating'] ?? 0);
     $pRev  = (int) ($hpRow['review_count'] ?? 0);
     $pHref = nu_url('public/provider_profile.php?id=' . (int) $hpRow['id']);

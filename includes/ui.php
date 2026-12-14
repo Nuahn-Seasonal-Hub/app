@@ -309,7 +309,7 @@ function nu_nav_items() {
                 ['today', 'Today', $u('public/provider_dashboard.php'), 'calendar-check', 'calendar2-check'],
                 ['jobs', 'Open jobs', $u('public/open_jobs.php'), 'search', 'search'],
                 ['calendar', 'Schedule', $u('public/schedule.php'), 'clock', 'clock'],
-                ['messages', 'Updates', $u('public/updates.php'), 'bell', 'bell-fill'],
+                ['messages', 'Updates', $u('public/notifications.php'), 'bell', 'bell-fill'],
                 ['profile', 'Profile', $u('public/contractor_setup.php'), 'person', 'person-fill'],
             ];
         case 'client':
@@ -318,7 +318,7 @@ function nu_nav_items() {
                 ['bookings', 'Bookings', $u('public/bookings.php'), 'calendar-check', 'calendar2-check'],
                 ['book', 'Book', $u('public/post_task.php'), 'plus-lg', 'plus-lg', true],
                 ['inbox', 'Inbox', $u('public/inbox.php'), 'chat-square-text', 'chat-square-text'],
-                ['messages', 'Updates', $u('public/updates.php'), 'bell', 'bell-fill'],
+                ['messages', 'Updates', $u('public/notifications.php'), 'bell', 'bell-fill'],
             ];
         case 'manager': case 'admin': case 'superadmin':
             return [
@@ -1186,13 +1186,28 @@ function nu_ops_nav() {
     ];
 }
 
-/** Unread job updates for the nav dot (live notifications). */
+/** Unified unread count across both notifications and job_notifications for all signed-in roles. */
 function nu_unread_count($force = false) {
-    if (!$force && !in_array(nu_role(), ['client', 'provider'], true)) return 0;
+    if (empty($_SESSION['user_id'])) return 0;
+    static $cachedUid = null;
+    static $cachedCount = 0;
+    $uid = (int) $_SESSION['user_id'];
+    if ($cachedUid === $uid && !$force) return $cachedCount;
+    $total = 0;
+    if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+        try {
+            $st = $GLOBALS['pdo']->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+            $st->execute([$uid]);
+            $total += (int) $st->fetchColumn();
+        } catch (Throwable $e) {}
+    }
     try {
         if (!function_exists('mk_unread_count')) require_once __DIR__ . '/marketplace/core.php';
-        return mk_unread_count();
-    } catch (Throwable $e) { return 0; }
+        $total += (int) mk_unread_count();
+    } catch (Throwable $e) {}
+    $cachedUid = $uid;
+    $cachedCount = $total;
+    return $total;
 }
 
 /**
@@ -1250,7 +1265,7 @@ function nu_workspace_open($role, $active, $opts = []) {
             ['map',      'Jobs Map',          $u('discover_Jobs.php'),      'map',            0],
             ['calendar', 'Schedule',          $u('schedule.php'),           'clock',          0],
             ['inbox',    'Inbox',             $u('inbox.php'),              'message-circle', $inboxUnread],
-            ['updates',  'Updates',           $u('updates.php'),            'bell',           $unread],
+            ['updates',  'Updates',           $u('notifications.php'),      'bell',           $unread],
             ['profile',  'Profile & Vetting', $u('contractor_setup.php'),   'shield-check',   0],
         ];
         $profileHref  = $u('contractor_setup.php');
@@ -1275,7 +1290,8 @@ function nu_workspace_open($role, $active, $opts = []) {
             ['calendar',      'Schedule',         $u('schedule.php'),              'calendar',       0],
             ['users',         'Manage Users',     $u('admin/manage_users.php'),    'users',          0],
             ['subscriptions', 'Subscriptions',    $u('admin/subscriptions.php'),   'award',          0],
-            ['broadcasts',    'Broadcasts',       $u('admin/notifications.php'),   'bell',           0],
+            ['broadcasts',    'Broadcasts',       $u('admin/notifications.php'),   'send',           0],
+            ['updates',       'Notifications',    $u('notifications.php'),         'bell',           $unread],
         ];
         if (($_SESSION['role'] ?? '') === 'superadmin') {
             $nav[] = ['settings', 'Integrations', $u('operations.php?view=settings'), 'settings', 0];
@@ -1289,15 +1305,13 @@ function nu_workspace_open($role, $active, $opts = []) {
         $aria    = 'Client workspace';
         $wsLabel = 'Client Workspace';
         $roleSub = 'Client Account';
-        $notifUnread = 0;
+        $clientInboxUnread = 0;
         if (!empty($_SESSION['user_id']) && isset($GLOBALS['pdo'])) {
             try {
-                $nSt = $GLOBALS['pdo']->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
-                $nSt->execute([(int) $_SESSION['user_id']]);
-                $notifUnread = (int) $nSt->fetchColumn();
-            } catch (Throwable $e) {
-                $notifUnread = 0;
-            }
+                $mSt = $GLOBALS['pdo']->prepare("SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0");
+                $mSt->execute([(int) $_SESSION['user_id']]);
+                $clientInboxUnread = (int) $mSt->fetchColumn();
+            } catch (Throwable $e) {}
         }
         $nav = [
             ['home',      'Overview',      $u('client_home.php'),        'home',           0],
@@ -1306,8 +1320,8 @@ function nu_workspace_open($role, $active, $opts = []) {
             ['providers', 'Providers',     $u('provider_directory.php'), 'users',          0],
             ['plans',     'Plans',         $u('plans.php'),              'layers',         0],
             ['wmap',      'Weather Map',   $u('weather_map.php'),        'cloud-sun',      0],
-            ['inbox',     'Inbox',         $u('inbox.php'),              'message-circle', 0],
-            ['updates',   'Notifications', $u('notifications.php'),      'bell',           $notifUnread],
+            ['inbox',     'Inbox',         $u('inbox.php'),              'message-circle', $clientInboxUnread],
+            ['updates',   'Notifications', $u('notifications.php'),      'bell',           $unread],
         ];
         $profileHref  = $u('profile.php');
         $toolsHtml = '<form action="' . nu_e($u('provider_directory.php')) . '" method="get" class="nu-dash-search">'

@@ -68,6 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['user_id']) && ($_S
                             VALUES (?, ?, ?, ?, NOW())
                         ");
                         $rIns->execute([$providerId, $clientId, $rating, $review]);
+                        try {
+                            require_once __DIR__ . '/../includes/marketplace/core.php';
+                            if (mk_ready()) {
+                                mk_profile_refresh_stats($providerId);
+                                mk_notify($providerId, null, 'review', 'New ' . $rating . '-star review', mb_substr($review, 0, 120), nu_url('public/provider_profile.php?id=' . $providerId));
+                            }
+                        } catch (Throwable $e) {}
                         flashSuccess('Thank you for leaving a review!');
                     }
                 }
@@ -97,7 +104,7 @@ $reviews   = [];
 $avgRating = 0.0;
 try {
     $rStmt = $pdo->prepare("
-        SELECT pr.*,
+        SELECT pr.rating, pr.review, pr.created_at,
                COALESCE(NULLIF(TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))), ''), u.name, 'Client') AS client_name
         FROM provider_reviews pr
         LEFT JOIN users u ON u.id = pr.client_id
@@ -107,6 +114,23 @@ try {
     ");
     $rStmt->execute([$providerId]);
     $reviews = $rStmt->fetchAll(PDO::FETCH_ASSOC);
+    try {
+        $mrStmt = $pdo->prepare("
+            SELECT r.rating, r.comment AS review, r.created_at, COALESCE(u.name, 'Client') AS client_name
+            FROM reviews r
+            LEFT JOIN users u ON u.id = r.client_id
+            WHERE r.contractor_id = ?
+            ORDER BY r.created_at DESC
+            LIMIT 30
+        ");
+        $mrStmt->execute([$providerId]);
+        $mReviews = $mrStmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($mReviews) {
+            $reviews = array_merge($reviews, $mReviews);
+            usort($reviews, function ($a, $b) { return strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')); });
+            $reviews = array_slice($reviews, 0, 30);
+        }
+    } catch (Throwable $e) {}
     if ($reviews) {
         $avgRating = array_sum(array_column($reviews, 'rating')) / count($reviews);
     }
@@ -115,6 +139,12 @@ try {
 
 $totalApps = 0;
 $completedJobs = 0;
+$cpRow = null;
+try {
+    $cpSt = $pdo->prepare("SELECT * FROM contractor_profiles WHERE user_id = ? LIMIT 1");
+    $cpSt->execute([$providerId]);
+    $cpRow = $cpSt->fetch(PDO::FETCH_ASSOC) ?: null;
+} catch (Throwable $e) {}
 try {
     $aStmt = $pdo->prepare("SELECT COUNT(*) FROM applications WHERE provider_id = ?");
     $aStmt->execute([$providerId]);
@@ -125,23 +155,36 @@ try {
     $completedJobs = (int) $cStmt->fetchColumn();
 } catch (Throwable $e) {
 }
+try {
+    $tStmt = $pdo->prepare("SELECT COUNT(*) FROM tasks WHERE contractor_id = ? AND status = 'approved'");
+    $tStmt->execute([$providerId]);
+    $completedJobs += (int) $tStmt->fetchColumn();
+} catch (Throwable $e) {}
 
 $initials = strtoupper(mb_substr(trim((string) $provider['display_name']), 0, 2));
-$isIdVerified = ob_provider_identity_verified($provider);
-$isStripeVerified = (string) ($provider['stripe_identity_status'] ?? '') === 'verified';
+$isIdVerified = ob_provider_identity_verified($provider, $cpRow);
+$isStripeVerified = (string) ($provider['stripe_identity_status'] ?? '') === 'verified' && $isIdVerified;
+$pdProf = ob_prof_data($provider);
+$grApproved = (($pdProf['google_reviews_status'] ?? '') === 'approved') && !empty($pdProf['google_business_name']);
 $csrf     = csrf_token();
 include_once("../includes/header.php");
 ?>
 <div class="nu-wrap">
   <?php
     $heroActs = '<a class="btn btn-soft btn-sm" href="provider_directory.php">' . nu_lucide('chevron-left', 14) . ' Directory</a>';
-    if (isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] !== $providerId) {
+    if (isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] !== $providerId && (!$cpRow || ($cpRow['vetting_status'] ?? '') === 'approved')) {
         $heroActs .= '<a class="btn btn-primary btn-sm" href="chat.php?user_id=' . (int) $providerId . '">' . nu_lucide('message-circle', 14) . ' Message Provider</a>';
     }
     $heroSub = ($provider['profession'] ?: 'Seasonal Service Provider') . (!empty($provider['location']) ? ' · ' . $provider['location'] : '');
     $verBadgeHtml = $isIdVerified
         ? '<span class="nu-pill nu-pill--ok" style="margin-top:6px;display:inline-flex;align-items:center;gap:4px" title="' . ($isStripeVerified ? 'Biometric government ID and live selfie verified via Stripe Identity' : 'Government ID verified') . '">' . nu_lucide('badge-check', 13) . ' ID Verified</span>'
         : '';
+    if ($grApproved) {
+        $grHref = !empty($pdProf['google_maps_url']) ? nu_e($pdProf['google_maps_url']) : '';
+        $verBadgeHtml .= $grHref !== ''
+            ? ' <a class="nu-pill" style="margin-top:6px;display:inline-flex;align-items:center;gap:4px;text-decoration:none" href="' . $grHref . '" target="_blank" rel="noopener">' . nu_lucide('star', 13) . ' Google Business Verified</a>'
+            : ' <span class="nu-pill" style="margin-top:6px;display:inline-flex;align-items:center;gap:4px">' . nu_lucide('star', 13) . ' Google Business Verified</span>';
+    }
     $asideHtml = '<div class="nu-glass-card" style="display:flex;align-items:center;gap:14px">'
                . '<span class="nu-dir-card__av" style="width:54px;height:54px;font-size:1.1rem">' . nu_e($initials) . '</span>'
                . '<div><div style="font-size:1.15rem;font-weight:800;color:var(--accent)" class="nu-tabnums">★ ' . number_format($avgRating, 1) . '</div>'

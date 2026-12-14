@@ -76,6 +76,9 @@ try {
                     if ($tRow && !empty($tRow['client_id'])) {
                         mk_notify($tRow['client_id'], $tid, 'pay_failed', 'Card hold expired', 'Your payment hold expired before completion. Please contact support or update payment.', nu_url('public/track.php') . '?id=' . $tid);
                     }
+                    if ($tRow && !empty($tRow['contractor_id'])) {
+                        mk_notify($tRow['contractor_id'], $tid, 'pay_failed', 'Client payment hold expired', 'The payment hold on ' . ($tRow['title'] ?? 'this job') . ' expired. Pause work and contact Nuahn Ops before continuing.', nu_url('public/track.php') . '?id=' . $tid);
+                    }
                 }
             }
             break;
@@ -83,13 +86,32 @@ try {
             $pi = (string) ($obj['payment_intent'] ?? '');
             if ($pi && ($tid = $taskFor($pi))) {
                 $pay = mk_payment($tid);
+                $tRow = mk_task($tid);
                 if ($pay) {
-                    // Freeze pending payouts immediately when a Stripe chargeback is opened
-                    mk_payment_set($pay, 'disputed', ['payout_status' => 'none']);
-                    mk_payment_event($pay['id'], 'chargeback', $pay['total'], (string) ($obj['id'] ?? ''), 'wh-' . $eventId, 'Stripe chargeback opened; payout frozen');
+                    // Freeze pending payouts immediately when a Stripe chargeback is opened (preserve already-'paid' records)
+                    $set = ($pay['payout_status'] ?? '') === 'pending' ? ['payout_status' => 'none'] : [];
+                    mk_payment_set($pay, 'disputed', $set);
+                    mk_payment_event($pay['id'], 'chargeback', $pay['total'], (string) ($obj['id'] ?? ''), 'wh-' . $eventId, 'Stripe chargeback opened' . ($set ? '; payout frozen' : ''));
+                }
+                // Surface the chargeback in Ops Disputes queue if no open dispute exists for this task
+                try {
+                    $hasOpen = $pdo->prepare("SELECT 1 FROM disputes WHERE task_id = ? AND status = 'open' LIMIT 1");
+                    $hasOpen->execute([$tid]);
+                    if (!$hasOpen->fetchColumn() && $tRow && !empty($tRow['client_id'])) {
+                        $reason = 'Stripe chargeback (' . substr((string) ($obj['reason'] ?? 'card_dispute'), 0, 60) . ')';
+                        $details = 'Opened automatically from Stripe dispute ' . substr((string) ($obj['id'] ?? ''), 0, 64) . '. Review evidence in Stripe Dashboard.';
+                        $pdo->prepare("INSERT INTO disputes (task_id, opened_by, reason, details, wanted, status) VALUES (?,?,?,?, 'refund', 'open')")
+                            ->execute([$tid, (int) $tRow['client_id'], $reason, $details]);
+                    }
+                } catch (Throwable $e) {
+                    error_log('chargeback dispute insert: ' . $e->getMessage());
+                }
+                $ctrId = (int) (($pay['contractor_id'] ?? 0) ?: ($tRow['contractor_id'] ?? 0));
+                if ($ctrId > 0) {
+                    mk_notify($ctrId, $tid, 'dispute', 'Card dispute received', 'The client\'s bank opened a card dispute on ' . ($tRow['title'] ?? 'your job') . '. Nuahn Ops is reviewing it.', nu_url('public/track.php') . '?id=' . $tid);
                 }
                 mk_audit('payment.chargeback', 'task', $tid, 'Stripe dispute ' . substr((string) ($obj['id'] ?? ''), 0, 40), null, 'system');
-                mk_notify_staff($tid, 'chargeback', 'Card dispute received (payout frozen)', 'A chargeback was opened on a job. Pending payouts were frozen. Review it in Stripe.', nu_url('public/operations.php') . '?view=audit');
+                mk_notify_staff($tid, 'chargeback', 'Card dispute received', 'A Stripe chargeback was opened on ' . ($tRow ? mk_ref($tRow) : 'task #' . $tid) . '. Review it in Disputes & Stripe.', nu_url('public/operations.php') . '?view=disputes');
             }
             break;
 

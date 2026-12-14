@@ -48,9 +48,11 @@ try {
             u.identity_verified,
             u.face_verified,
             u.stripe_identity_status,
-            COALESCE(AVG(pr.rating), 0) AS avg_rating,
-            COUNT(pr.id) AS review_count
+            cp.chk_identity,
+            COALESCE(NULLIF(cp.rating_avg, 0), AVG(pr.rating), 0) AS avg_rating,
+            GREATEST(COALESCE(cp.rating_count, 0), COUNT(pr.id)) AS review_count
         FROM users u
+        JOIN contractor_profiles cp ON cp.user_id = u.id AND cp.vetting_status = 'approved'
         LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
         WHERE u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
     ";

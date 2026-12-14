@@ -888,6 +888,12 @@ function ob_google_reviews_save($uid, $businessName, $mapsUrl, $placeId = '') {
 
 /** True when a provider has completed identity verification (Stripe Identity biometric check or approved staff check). */
 function ob_provider_identity_verified($user, $profile = null) {
+    if (is_array($profile) && (string) ($profile['chk_identity'] ?? '') === 'rejected') {
+        return false;
+    }
+    if (is_array($user) && (string) ($user['chk_identity'] ?? '') === 'rejected') {
+        return false;
+    }
     if (is_array($user)) {
         if (!empty($user['identity_verified'])) return true;
         if ((string) ($user['stripe_identity_status'] ?? '') === 'verified') return true;
@@ -917,6 +923,8 @@ function ob_sync_provider_status($uid, $vettingStatus, array $checks = []) {
             $fields['identity_verified'] = 1;
         } elseif ($checks['chk_identity'] === 'rejected') {
             $fields['identity_verified'] = 0;
+            $fields['face_verified'] = 'failed';
+            $fields['stripe_identity_status'] = 'revoked';
         } else {
             // Preserve Stripe Identity verified status if staff only changed non-identity checks
             $cur = ob_user_get($uid);

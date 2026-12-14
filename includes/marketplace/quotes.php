@@ -39,7 +39,7 @@ function mk_quote($id) {
 }
 /** Current (not superseded) initial quotes for a task, with items. */
 function mk_quotes_for_task($taskId) {
-    $st = mk_db()->prepare("SELECT q.*, TIMESTAMPDIFF(MINUTE, NOW(), q.expires_at) AS left_min, u.name AS contractor_name FROM quotes q JOIN users u ON u.id = q.contractor_id WHERE q.task_id = ? AND q.kind = 'initial' AND q.status <> 'superseded' ORDER BY q.total, q.id");
+    $st = mk_db()->prepare("SELECT q.*, TIMESTAMPDIFF(MINUTE, NOW(), q.expires_at) AS left_min, u.name AS contractor_name FROM quotes q JOIN users u ON u.id = q.contractor_id WHERE q.task_id = ? AND q.kind = 'initial' AND q.status <> 'superseded' AND COALESCE(u.status, 'active') != 'suspended' ORDER BY q.total, q.id");
     $st->execute([(int) $taskId]);
     $rows = $st->fetchAll();
     foreach ($rows as &$r) { $r['items'] = mk_quote_items($r['id']); }
@@ -146,8 +146,19 @@ function mk_quote_revise($taskId, $techId, array $items, $found) {
     if ($sub < 0.01 || $sub > MK_MAX_PRICE) {
         throw new MkError('Extra work subtotal must be between $0.01 and $' . MK_MAX_PRICE . '.');
     }
-    $qid = mk_quote_insert($taskId, $t['accepted_offer_id'], $techId, 'revision', $lines, $sub, ['found' => $found]);
-    if (!mk_transition($taskId, [$t['status']], 'paused', [], 'revised quote ' . $qid . ' awaiting client')) throw new MkError('That job changed. Refresh and try again.', 409);
+    $db = mk_db();
+    $db->beginTransaction();
+    try {
+        $qid = mk_quote_insert($taskId, $t['accepted_offer_id'], $techId, 'revision', $lines, $sub, ['found' => $found]);
+        if (!mk_transition($taskId, [$t['status']], 'paused', [], 'revised quote ' . $qid . ' awaiting client')) {
+            $db->rollBack();
+            throw new MkError('That job changed. Refresh and try again.', 409);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
     mk_notify($t['client_id'], $taskId, 'revision', 'Extra work needs your approval', 'Your mechanic found something on site. Work is paused until you decide.', nu_url('public/track.php') . '?id=' . (int) $taskId . '#revision');
     return $qid;
 }

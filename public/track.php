@@ -29,7 +29,7 @@ $other = $isClient ? ($t['contractor_id'] ? mk_contractor_card($t['contractor_id
 $msgs = mk_messages($id);
 $counts = mk_photo_counts($id);
 $rev = mk_pending_revision($id);
-$dispute = $st === 'disputed' ? mk_dispute_for($id) : null;
+$dispute = mk_dispute_for($id);
 $review = $st === 'approved' ? mk_review_for($id) : null;
 $checklist = json_decode((string) $t['checklist'], true) ?: [];
 $isPlan = mk_is_plan($t);
@@ -86,6 +86,7 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
       if ($isCtr) echo 'Job $' . number_format($sub, 2) . ' · you receive $' . number_format($payout, 2) . ' after Nuahn&rsquo;s ' . rtrim(rtrim(number_format((float) ($pay['commission_pct'] ?? $fallbackPct), 2), '0'), '.') . '% service fee, paid when the client approves.';
       elseif ($t['payment_status'] === 'authorized') echo 'Funds held securely until you approve the work. Your contractor is paid after you approve.';
       elseif (in_array($t['payment_status'], ['captured', 'released'], true)) echo 'Charged $' . number_format((float) $pay['captured_amount'], 2) . '. Thank you.';
+      elseif ($t['payment_status'] === 'partially_refunded') echo 'Charged $' . number_format((float) ($pay['captured_amount'] ?? 0), 2) . ' · refunded $' . number_format((float) ($pay['refunded_amount'] ?? 0), 2) . '.';
       elseif ($t['payment_status'] === 'refunded') echo 'Your hold was released. You were not charged.';
       elseif ($t['payment_status'] === 'disputed') echo 'Funds stay held while Nuahn reviews your report.';
       else echo 'No payment held.'; ?></span></div>
@@ -167,7 +168,7 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
     </section>
 <?php endif; ?>
 
-<?php if ($rev): ?>
+<?php if ($rev && $st === 'paused'): ?>
     <section class="sv-card mk-sec mk-note mk-note--warn" id="revision">
       <h2 class="tk-h"><?= nu_icon('exclamation-triangle-fill') ?> Extra work found on site</h2>
       <p><?= nu_e($rev['found_note']) ?></p>
@@ -200,8 +201,8 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
           <label class="up up--sm"><input type="file" name="photo[]" accept="image/jpeg,image/png,image/webp" multiple required><span><?= nu_icon('camera') ?> Choose after photos</span></label><button class="btn btn-outline btn-sm" type="submit">Upload</button></form>
 <?php endif; ?>
 <?php if ($dispute): ?>
-        <h3 class="mk-sub">Reported problem</h3>
-        <p class="mk-note mk-note--warn"><?= nu_icon('flag-fill') ?> <span><b><?= nu_e($dispute['reason']) ?></b> · wants <?= nu_e($dispute['wanted']) ?>. <?= nu_e($dispute['details']) ?></span></p>
+        <h3 class="mk-sub"><?= ($dispute['status'] ?? 'open') === 'open' ? 'Reported problem' : 'Dispute resolution' ?></h3>
+        <p class="mk-note <?= ($dispute['status'] ?? 'open') === 'open' ? 'mk-note--warn' : '' ?>"><?= nu_icon(($dispute['status'] ?? 'open') === 'open' ? 'flag-fill' : 'check-circle-fill') ?> <span><b><?= nu_e($dispute['reason']) ?></b> · <?= ($dispute['status'] ?? 'open') === 'open' ? 'wants ' . nu_e($dispute['wanted']) . '. ' . nu_e($dispute['details']) : 'Resolved (' . nu_e(str_replace('_', ' ', (string) ($dispute['resolution'] ?? 'settled'))) . ')' . (!empty($dispute['resolution_note']) ? ': ' . nu_e($dispute['resolution_note']) : '.') ?></span></p>
         <?= mk_photo_grid($id, 'dispute') ?>
 <?php endif; ?>
 <?php if ($checklist || ($t['completion_note'] ?? '') !== ''): ?>
@@ -214,7 +215,9 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
 <?php if ($isCtr && !$isPlan): ?>
     <section class="sv-card mk-sec" id="controls">
       <h2 class="tk-h"><?= nu_icon('lightning-charge-fill') ?> Job controls</h2>
-<?php if ($st === 'confirmed'): ?>
+<?php if ($st === 'awaiting_payment'): ?>
+      <p class="mk-sub">Waiting for the client to confirm payment before this visit begins.</p>
+<?php elseif ($st === 'confirmed'): ?>
       <?= mk_form('job_step', ['task_id' => $id, 'step' => 'trip'], '', $back) ?><button class="btn btn-primary btn-block" type="submit"><?= nu_icon('truck') ?> I am on the way</button></form>
 <?php elseif ($st === 'on_the_way'): ?>
       <?= mk_form('job_step', ['task_id' => $id, 'step' => 'arrived'], '', $back) ?><button class="btn btn-primary btn-block" type="submit"><?= nu_icon('house-check') ?> I have arrived</button></form>

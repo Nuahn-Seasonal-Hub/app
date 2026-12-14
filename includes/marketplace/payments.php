@@ -80,6 +80,7 @@ class StripeProvider implements PaymentProvider {
         [$c, $b] = $this->call('POST', '/payment_intents', [
             'amount' => (int) $req['amount_cents'], 'currency' => strtolower($req['currency'] ?? 'cad'),
             'capture_method' => 'manual', 'automatic_payment_methods' => ['enabled' => 'true', 'allow_redirects' => 'never'],
+            'payment_method_options' => ['card' => ['request_incremental_authorization' => 'if_available']],
             'description' => $req['description'] ?? 'Nuahn job hold', 'metadata' => ['task_id' => (string) ($req['task_id'] ?? '')],
         ], $req['idem'] ?? null);
         if ($c >= 200 && $c < 300 && !empty($b['id'])) return ['status' => 'requires_action', 'ref' => $b['id'], 'client_secret' => $b['client_secret'] ?? null];
@@ -255,8 +256,9 @@ function mk_payment_prepare($taskId, $clientId, $contractorId, $subtotal, $tax, 
     }
     $total = (mk_cents($subtotal) + mk_cents($tax)) / 100;
     if ($cur) {
-        mk_db()->prepare("UPDATE payments SET contractor_id = ?, provider = ?, state = 'unpaid', subtotal = ?, tax = ?, total = ?, commission_pct = ?, commission = ?, payout_amount = ?, processor_ref = NULL WHERE id = ?")
+        mk_db()->prepare("UPDATE payments SET contractor_id = ?, provider = ?, state = 'unpaid', subtotal = ?, tax = ?, total = ?, commission_pct = ?, commission = ?, payout_amount = ?, processor_ref = NULL, authorized_at = NULL, refunded_amount = 0, refunded_at = NULL, payout_status = 'none' WHERE id = ?")
             ->execute([$contractorId, $provider, $subtotal, $tax, $total, $sp['pct'], $sp['commission'], $sp['payout'], $cur['id']]);
+        mk_db()->prepare("UPDATE tasks SET payment_status = 'unpaid' WHERE id = ?")->execute([(int) $taskId]);
     } else {
         mk_db()->prepare("INSERT INTO payments (task_id, client_id, contractor_id, provider, state, subtotal, tax, total, commission_pct, commission, payout_amount) VALUES (?,?,?,?, 'unpaid', ?,?,?,?,?,?)")
             ->execute([(int) $taskId, (int) $clientId, $contractorId, $provider, $subtotal, $tax, $total, $sp['pct'], $sp['commission'], $sp['payout']]);
@@ -424,4 +426,14 @@ function mk_payout_mark_paid($taskId, $ref = '') {
         throw $e;
     }
     mk_audit('payout.paid', 'payment', $pay['id'], 'job ' . $taskId);
+    if (!empty($pay['contractor_id']) && function_exists('mk_notify')) {
+        mk_notify(
+            (int) $pay['contractor_id'],
+            (int) $pay['task_id'],
+            'payout',
+            'Payout sent',
+            'Your payout of $' . number_format((float) $pay['payout_amount'], 2) . ' was marked paid' . ($cleanRef !== 'manual' ? ' (ref ' . $cleanRef . ')' : '') . '.',
+            nu_url('public/track.php') . '?id=' . (int) $pay['task_id']
+        );
+    }
 }

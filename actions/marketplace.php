@@ -18,10 +18,7 @@ function mk_deny($code, $title, $message) {
 function mk_go($url) { header('Location: ' . $url, true, 303); exit; }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Allow: POST'); mk_deny(405, 'Not available', 'This address only accepts form submissions.'); }
-if (!isset($_SESSION['user_id'])) {
-    flashError('Please sign in to continue.');
-    mk_go(nu_url('public/login.php'));
-}
+requireLogin();
 if (!mk_csrf_ok()) mk_deny(403, 'Session expired', 'Your form expired or could not be verified. Go back, refresh the page and try again.');
 if (!mk_ready()) mk_deny(503, 'Setting up', 'Bookings are being set up. Please try again in a few minutes.');
 

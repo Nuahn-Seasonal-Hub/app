@@ -46,6 +46,52 @@ try {
     $threads = [];
 }
 
+// Also surface active marketplace booking/quote threads (job_messages) so no booking chat is missed in Inbox
+try {
+    $jmStmt = $pdo->prepare("
+        SELECT
+            t.id AS task_id,
+            t.title AS task_title,
+            t.status AS task_status,
+            jm.body AS last_message,
+            jm.created_at AS last_time,
+            COALESCE(NULLIF(TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))), ''), u.name, 'Booking Thread') AS display_name
+        FROM tasks t
+        INNER JOIN (
+            SELECT task_id, MAX(id) AS last_id
+            FROM job_messages
+            GROUP BY task_id
+        ) latest ON latest.task_id = t.id
+        INNER JOIN job_messages jm ON jm.id = latest.last_id
+        LEFT JOIN users u ON u.id = jm.sender_id
+        WHERE t.client_id = ? OR t.contractor_id = ?
+           OR EXISTS (SELECT 1 FROM task_offers o WHERE o.task_id = t.id AND o.contractor_id = ? AND o.status IN ('sent','accepted'))
+        ORDER BY jm.created_at DESC
+        LIMIT 30
+    ");
+    $jmStmt->execute([$userId, $userId, $userId]);
+    foreach ($jmStmt->fetchAll(PDO::FETCH_ASSOC) as $jt) {
+        $jtHref = ($jt['task_status'] === 'quote_pending')
+            ? nu_url('public/quote.php') . '?task=' . (int) $jt['task_id'] . '#messages'
+            : nu_url('public/track.php') . '?id=' . (int) $jt['task_id'] . '#messages';
+        $threads[] = [
+            'id'           => 0,
+            'display_name' => $jt['task_title'] . ' (' . $jt['display_name'] . ')',
+            'role'         => 'Booking #' . (int) $jt['task_id'],
+            'photo'        => null,
+            'last_message' => $jt['last_message'],
+            'last_time'    => $jt['last_time'],
+            'job_id'       => null,
+            'unread_count' => 0,
+            'custom_href'  => $jtHref,
+        ];
+    }
+    usort($threads, function ($a, $b) {
+        return strcmp((string) ($b['last_time'] ?? ''), (string) ($a['last_time'] ?? ''));
+    });
+} catch (Throwable $e) {
+}
+
 if ($search !== '') {
     $qLower = mb_strtolower($search);
     $threads = array_values(array_filter($threads, function ($t) use ($qLower) {
@@ -91,7 +137,9 @@ include_once("../includes/header.php");
     <div class="nu-thread-list">
       <?php foreach ($threads as $t):
         $initials = strtoupper(mb_substr(trim((string) $t['display_name']), 0, 2));
-        $href = nu_url('public/chat.php') . '?user_id=' . (int) $t['id'] . (!empty($t['job_id']) ? '&job_id=' . (int) $t['job_id'] : '');
+        $href = !empty($t['custom_href'])
+            ? $t['custom_href']
+            : (nu_url('public/chat.php') . '?user_id=' . (int) $t['id'] . (!empty($t['job_id']) ? '&job_id=' . (int) $t['job_id'] : ''));
         $hasUnread = (int) $t['unread_count'] > 0;
       ?>
         <a href="<?= nu_e($href) ?>" class="nu-thread-row<?= $hasUnread ? ' nu-thread-row--unread' : '' ?>">

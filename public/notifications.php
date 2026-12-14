@@ -18,22 +18,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $action = (string) ($_POST['action'] ?? '');
+    $action  = (string) ($_POST['action'] ?? '');
     $notifId = (int) ($_POST['id'] ?? 0);
+    $source  = (string) ($_POST['source'] ?? 'notif');
     if (isset($_POST['filter']) && $_POST['filter'] === 'unread') {
         $filter = 'unread';
     }
 
     try {
         if ($action === 'read' && $notifId > 0) {
-            $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?");
-            $stmt->execute([$notifId, $userId]);
+            if ($source === 'job') {
+                $stmt = $pdo->prepare("UPDATE job_notifications SET read_at = NOW() WHERE id = ? AND user_id = ?");
+                $stmt->execute([$notifId, $userId]);
+            } else {
+                $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?");
+                $stmt->execute([$notifId, $userId]);
+            }
         } elseif ($action === 'delete' && $notifId > 0) {
-            $stmt = $pdo->prepare("DELETE FROM notifications WHERE id = ? AND user_id = ?");
-            $stmt->execute([$notifId, $userId]);
+            if ($source === 'job') {
+                $stmt = $pdo->prepare("DELETE FROM job_notifications WHERE id = ? AND user_id = ?");
+                $stmt->execute([$notifId, $userId]);
+            } else {
+                $stmt = $pdo->prepare("DELETE FROM notifications WHERE id = ? AND user_id = ?");
+                $stmt->execute([$notifId, $userId]);
+            }
         } elseif ($action === 'read_all') {
-            $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?");
-            $stmt->execute([$userId]);
+            try { $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?")->execute([$userId]); } catch (Throwable $e) {}
+            try { $pdo->prepare("UPDATE job_notifications SET read_at = NOW() WHERE user_id = ? AND read_at IS NULL")->execute([$userId]); } catch (Throwable $e) {}
         }
     } catch (Throwable $e) {
     }
@@ -47,18 +58,40 @@ $unreadCount   = 0;
 try {
     $cStmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
     $cStmt->execute([$userId]);
-    $unreadCount = (int) $cStmt->fetchColumn();
+    $unreadCount += (int) $cStmt->fetchColumn();
 
-    $sql = "SELECT * FROM notifications WHERE user_id = ?";
+    $sql = "SELECT id, title, message, is_read, created_at, '' AS link, 'notif' AS source FROM notifications WHERE user_id = ?";
     if ($filter === 'unread') {
         $sql .= " AND is_read = 0";
     }
-    $sql .= " ORDER BY created_at DESC LIMIT 100";
+    $sql .= " ORDER BY created_at DESC LIMIT 80";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$userId]);
     $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
-    $notifications = [];
+}
+
+try {
+    $jcStmt = $pdo->prepare("SELECT COUNT(*) FROM job_notifications WHERE user_id = ? AND read_at IS NULL");
+    $jcStmt->execute([$userId]);
+    $unreadCount += (int) $jcStmt->fetchColumn();
+
+    $jsql = "SELECT id, title, body AS message, (read_at IS NOT NULL) AS is_read, created_at, link, 'job' AS source FROM job_notifications WHERE user_id = ?";
+    if ($filter === 'unread') {
+        $jsql .= " AND read_at IS NULL";
+    }
+    $jsql .= " ORDER BY created_at DESC LIMIT 80";
+    $jStmt = $pdo->prepare($jsql);
+    $jStmt->execute([$userId]);
+    $jobNotifs = $jStmt->fetchAll(PDO::FETCH_ASSOC);
+    if ($jobNotifs) {
+        $notifications = array_merge($notifications, $jobNotifs);
+        usort($notifications, function ($a, $b) {
+            return strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? ''));
+        });
+        $notifications = array_slice($notifications, 0, 100);
+    }
+} catch (Throwable $e) {
 }
 
 $csrf = csrf_token();
@@ -106,11 +139,15 @@ include_once("../includes/header.php");
             <div style="font-size:13px;color:var(--muted);margin-top:4px"><?= nu_e($n['message']) ?></div>
             <div style="font-size:11.5px;color:var(--muted);margin-top:6px;display:inline-flex;align-items:center;gap:5px" class="nu-tabnums"><?= nu_lucide('clock', 12) ?> <?= nu_e(date('M j, Y g:i A', strtotime($n['created_at']))) ?></div>
           </div>
-          <div style="display:flex;gap:6px;flex-shrink:0">
+          <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
+            <?php if (!empty($n['link'])): ?>
+              <a class="btn btn-primary btn-sm" href="<?= nu_e($n['link']) ?>">Open</a>
+            <?php endif; ?>
             <?php if ($isUnread): ?>
               <form method="post" action="notifications.php<?= $filter === 'unread' ? '?filter=unread' : '' ?>">
                 <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
                 <input type="hidden" name="filter" value="<?= nu_e($filter) ?>">
+                <input type="hidden" name="source" value="<?= nu_e($n['source'] ?? 'notif') ?>">
                 <input type="hidden" name="action" value="read">
                 <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
                 <button type="submit" class="btn btn-soft btn-sm" title="Mark as read"><?= nu_lucide('check', 14) ?> Read</button>
@@ -119,6 +156,7 @@ include_once("../includes/header.php");
             <form method="post" action="notifications.php<?= $filter === 'unread' ? '?filter=unread' : '' ?>">
               <input type="hidden" name="_csrf" value="<?= nu_e($csrf) ?>">
               <input type="hidden" name="filter" value="<?= nu_e($filter) ?>">
+              <input type="hidden" name="source" value="<?= nu_e($n['source'] ?? 'notif') ?>">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="id" value="<?= (int) $n['id'] ?>">
               <button type="submit" class="btn btn-danger-soft btn-sm" title="Delete notification" aria-label="Delete"><?= nu_lucide('trash-2', 14) ?></button>

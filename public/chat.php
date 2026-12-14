@@ -202,6 +202,23 @@ if ($jobId > 0) {
         $jobContext = $jStmt->fetch(PDO::FETCH_ASSOC) ?: null;
     } catch (Throwable $e) {
     }
+    if (!$jobContext) {
+        try {
+            require_once __DIR__ . '/../includes/marketplace/bootstrap.php';
+            if (function_exists('mk_task_access')) {
+                $ta = mk_task_access($jobId);
+                if ($ta) {
+                    $jobContext = [
+                        'id' => (int) $ta[0]['id'],
+                        'title' => (string) $ta[0]['title'],
+                        'status' => (string) $ta[0]['status'],
+                        'is_task' => true,
+                    ];
+                }
+            }
+        } catch (Throwable $e) {
+        }
+    }
 }
 
 $initials = strtoupper(mb_substr(trim((string) $otherUser['display_name']), 0, 2));
@@ -222,7 +239,13 @@ nu_workspace_open(nu_workspace_role(), 'inbox');
     </div>
 
     <?php if ($jobContext):
-      $jobCtxHref = nu_role() === 'provider' ? nu_url('public/provider_home.php') : (nu_is_staff() ? nu_url('public/operations.php') : nu_url('public/bookings.php'));
+      if (!empty($jobContext['is_task'])) {
+          $jobCtxHref = ($jobContext['status'] ?? '') === 'quote_pending'
+              ? nu_url('public/quote.php') . '?task=' . (int) $jobContext['id']
+              : nu_url('public/track.php') . '?id=' . (int) $jobContext['id'];
+      } else {
+          $jobCtxHref = nu_role() === 'provider' ? nu_url('public/provider_home.php') : (nu_is_staff() ? nu_url('public/operations.php') : nu_url('public/bookings.php'));
+      }
     ?>
       <div class="chat__ctx">
         <?= nu_icon('calendar-event') ?> <?= nu_e($jobContext['title']) ?>

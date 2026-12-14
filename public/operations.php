@@ -52,7 +52,7 @@ if ($view === 'overview') {
     $ov = array_slice(mk_ops_open_jobs(), 0, 3);
     $ovq = array_slice(mk_vetting_queue(), 0, 3);
     $ovd = array_slice(mk_disputes_list('open'), 0, 3);
-    $online = $db->query("SELECT p.user_id, u.name, p.trades FROM contractor_profiles p JOIN users u ON u.id = p.user_id WHERE p.is_online = 1 AND p.vetting_status = 'approved' ORDER BY u.name LIMIT 8")->fetchAll();
+    $online = $db->query("SELECT p.user_id, u.name, p.trades FROM contractor_profiles p JOIN users u ON u.id = p.user_id WHERE p.is_online = 1 AND p.vetting_status = 'approved' AND COALESCE(u.status, 'active') != 'suspended' ORDER BY u.name LIMIT 8")->fetchAll();
     $payStates = $db->query("SELECT state, COUNT(*) n FROM payments GROUP BY state")->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 include_once("../includes/header.php");

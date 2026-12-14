@@ -9,7 +9,7 @@ require_once("../includes/marketplace/view.php");
 $id = (int) ($_GET['id'] ?? 0);
 $c = (mk_ready() && $id > 0) ? mk_contractor_card($id) : null;
 $own = $c && isset($_SESSION['user_id']) && (int) $_SESSION['user_id'] === $id;
-if (!$c || ($c['vetting'] !== 'approved' && !$own && !mk_is_staff())) {
+if (!$c || (!empty($c['suspended']) && !mk_is_staff()) || ($c['vetting'] !== 'approved' && !$own && !mk_is_staff())) {
     http_response_code(404);
     include_once("../includes/header.php");
     echo '<div class="screen"><div class="sv-card"><h1>Contractor not found</h1><p><a href="' . nu_e(nu_url('public/index.php')) . '">Home</a></p></div></div>';

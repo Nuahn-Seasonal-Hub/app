@@ -28,7 +28,15 @@ if (!empty($_GET['return']) || ($pay && ($pay['state'] ?? '') === 'authorized'))
     $fresh = mk_payment($taskId);
     if ($fresh) $pay = $fresh;
     if (($pay['state'] ?? '') === 'authorized') {
-        try { mk_after_authorized($taskId); } catch (Throwable $e) { error_log('after authorized: ' . $e->getMessage()); }
+        $progressed = true;
+        try { $progressed = mk_after_authorized($taskId); } catch (Throwable $e) { error_log('after authorized: ' . $e->getMessage()); $progressed = false; }
+        if (!$progressed) {
+            flashError('That offer is no longer available. Your card hold has been released.');
+            $fallback = $t['status'] === 'open_for_bids'
+                ? nu_url('public/offers.php') . '?task=' . $taskId
+                : ($t['status'] === 'quote_pending' ? nu_url('public/quote.php') . '?task=' . $taskId : nu_url('public/bookings.php'));
+            header('Location: ' . $fallback); exit;
+        }
         flashSuccess('Payment held securely. Funds are released only when you approve the finished work.');
         header('Location: ' . $track); exit;
     }
@@ -37,7 +45,22 @@ if (!empty($_GET['return']) || ($pay && ($pay['state'] ?? '') === 'authorized'))
 if (!in_array($pay['state'] ?? 'unpaid', ['unpaid', 'failed'], true)) { header('Location: ' . $track); exit; }
 
 $secret = ''; $pk = '';
-if ($pay['provider'] === 'stripe' && $pay['processor_ref']) {
+if (($pay['provider'] === 'stripe' || mk_pay_mode() === 'stripe') && empty($pay['processor_ref']) && $t['status'] === 'awaiting_payment') {
+    // Allow recovering a failed/missing PaymentIntent on an awaiting_payment task (e.g. seasonal visit)
+    try {
+        if (empty($pay['id'])) {
+            $pay = mk_payment_prepare($taskId, (int) $t['client_id'], $t['contractor_id'] ?: null, (float) $pay['subtotal'], (float) $pay['tax']);
+        }
+        $retry = mk_payment_authorize($taskId, ['offer_id' => (int) ($t['snow_event_id'] ?? $t['pending_offer_id'] ?? 0)]);
+        if (($retry['status'] ?? '') === 'authorized') {
+            mk_after_authorized($taskId);
+            flashSuccess('Payment held securely. Funds are released only when you approve the finished work.');
+            header('Location: ' . $track); exit;
+        }
+        $pay = mk_payment($taskId) ?: $pay;
+    } catch (Throwable $e) { error_log('pay retry authorize: ' . $e->getMessage()); }
+}
+if ($pay['provider'] === 'stripe' && !empty($pay['processor_ref'])) {
     try {
         $prov = mk_pay_provider('stripe');
         $s = $prov->status($pay['processor_ref']);

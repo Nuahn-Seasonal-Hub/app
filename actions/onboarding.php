@@ -740,10 +740,7 @@ try {
 
         // ---------- 12. Operations Staff: Decide Google Reviews Status ----------
         case 'google_reviews_decide': {
-            if (!isset($_SESSION['user_id']) || !mk_is_staff()) {
-                http_response_code(403);
-                exit('Forbidden');
-            }
+            requireLogin(STAFF_ROLES);
             $targetUid = (int) ($_POST['user_id'] ?? 0);
             $decision  = in_array($_POST['gr_decision'] ?? '', ['approved', 'rejected', 'in_review'], true)
                 ? (string) $_POST['gr_decision'] : 'in_review';
@@ -753,6 +750,9 @@ try {
                     'google_reviews_checked_at' => date('Y-m-d H:i:s'),
                 ]);
                 mk_audit('google_reviews.' . $decision, 'user', $targetUid, 'staff decision');
+                $grTitle = $decision === 'approved' ? 'Google Business Reviews verified' : ($decision === 'rejected' ? 'Google Business Reviews not approved' : 'Google Business Reviews under review');
+                $grBody  = $decision === 'approved' ? 'Your verified Google Business badge is now live on your profile.' : 'Check your Verification Hub for details.';
+                try { mk_notify($targetUid, null, 'vetting', $grTitle, $grBody, nu_url('public/contractor_setup.php?tab=reviews')); } catch (Throwable $e) {}
                 flashSuccess('Google Reviews status updated to ' . str_replace('_', ' ', $decision) . '.');
             }
             ob_redirect('public/operations.php?view=vetting');
@@ -760,10 +760,7 @@ try {
 
         // ---------- 13. Operations Staff: Run idempotent database/migrations.sql ----------
         case 'run_migrations': {
-            if (!isset($_SESSION['user_id']) || !mk_is_staff()) {
-                http_response_code(403);
-                exit('Forbidden');
-            }
+            requireLogin(STAFF_ROLES);
             $r = ob_run_migrations_file();
             flashSuccess('Database migrations applied (' . (int) $r['users_columns_added'] . ' new user columns added, ' . (int) $r['statements_run'] . ' statements verified).');
             ob_redirect('public/operations.php');

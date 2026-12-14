@@ -24,9 +24,23 @@ function mk_profile_save($uid, array $in) {
     $addr = mk_clean($in['base_address'] ?? '', 255);
     if (mb_strlen($addr) < 5) throw new MkError('Enter your base address (where you start your jobs from).');
     $radius = max(1, min(100, (int) ($in['radius_km'] ?? MK_DEFAULT_RADIUS_KM)));
+    $about = mk_clean($in['about'] ?? '', 1500);
+    $lat = mk_coord($in['lat'] ?? null, -90, 90);
+    $lng = mk_coord($in['lng'] ?? null, -180, 180);
     mk_db()->prepare('UPDATE contractor_profiles SET trades = ?, headline = ?, about = ?, equipment = ?, base_address = ?, base_lat = ?, base_lng = ?, radius_km = ? WHERE user_id = ?')
-        ->execute([implode(',', $trades), mk_clean($in['headline'] ?? '', 160), mk_clean($in['about'] ?? '', 1500), mk_clean($in['equipment'] ?? '', 255), $addr,
-                   mk_coord($in['lat'] ?? null, -90, 90), mk_coord($in['lng'] ?? null, -180, 180), $radius, (int) $uid]);
+        ->execute([implode(',', $trades), mk_clean($in['headline'] ?? '', 160), $about, mk_clean($in['equipment'] ?? '', 255), $addr,
+                   $lat, $lng, $radius, (int) $uid]);
+    // Keep users directory columns in sync with contractor_profiles
+    if (is_file(__DIR__ . '/../onboarding.php')) {
+        require_once __DIR__ . '/../onboarding.php';
+        $tradeLabel = in_array('mobile-mechanics', $trades, true) && in_array('snow-removal', $trades, true)
+            ? 'Snow Removal & Mobile Mechanics'
+            : ($trades[0] === 'mobile-mechanics' ? 'Mobile Mechanics' : 'Snow Removal');
+        $uPatch = ['location' => $addr, 'profession' => $tradeLabel];
+        if ($about !== '') $uPatch['professional_bio'] = $about;
+        if ($lat !== null && $lng !== null) { $uPatch['latitude'] = $lat; $uPatch['longitude'] = $lng; }
+        ob_user_update($uid, $uPatch);
+    }
     mk_audit('profile.saved', 'user', $uid, implode(',', $trades), (int) $uid, 'provider');
 }
 function mk_profile_submit($uid) {
@@ -57,7 +71,10 @@ function mk_documents($uid) {
 function mk_vetting_queue() {
     mk_require_staff();
     return mk_db()->query("SELECT p.*, u.name, u.email, TIMESTAMPDIFF(HOUR, p.submitted_at, NOW()) AS waiting_h FROM contractor_profiles p JOIN users u ON u.id = p.user_id
-        WHERE p.vetting_status IN ('pending','in_review','changes_requested') OR p.chk_licence = 'review' ORDER BY p.submitted_at IS NULL, p.submitted_at")->fetchAll();
+        WHERE p.vetting_status IN ('pending','in_review','changes_requested')
+           OR p.chk_licence = 'review'
+           OR JSON_UNQUOTE(JSON_EXTRACT(u.professional_data, '$.google_reviews_status')) IN ('pending','in_review')
+        ORDER BY p.submitted_at IS NULL, p.submitted_at")->fetchAll();
 }
 function mk_vetting_decide($uid, $decision, array $checks, $note) {
     mk_require_staff();
@@ -198,7 +215,7 @@ function mk_ops_counts() {
     $db = mk_db();
     return [
         'open' => (int) $db->query("SELECT COUNT(*) FROM tasks WHERE status IN ('awaiting_payment','searching','no_provider','quote_pending','open_for_bids') AND NOT (mode = 'seasonal' AND parent_id IS NOT NULL)")->fetchColumn(),
-        'vetting' => (int) $db->query("SELECT COUNT(*) FROM contractor_profiles WHERE vetting_status IN ('pending','in_review','changes_requested') OR chk_licence = 'review'")->fetchColumn(),
+        'vetting' => (int) $db->query("SELECT COUNT(*) FROM contractor_profiles p JOIN users u ON u.id = p.user_id WHERE p.vetting_status IN ('pending','in_review','changes_requested') OR p.chk_licence = 'review' OR JSON_UNQUOTE(JSON_EXTRACT(u.professional_data, '$.google_reviews_status')) IN ('pending','in_review')")->fetchColumn(),
         'disputes' => (int) $db->query("SELECT COUNT(*) FROM disputes WHERE status <> 'resolved'")->fetchColumn(),
         'payouts' => (int) $db->query("SELECT COUNT(*) FROM payments WHERE payout_status = 'pending'")->fetchColumn(),
     ];

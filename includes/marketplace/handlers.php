@@ -211,7 +211,7 @@ function mk_h_message_send() {
         $bidderLink = $t['status'] === 'quote_pending'
             ? nu_url('public/quote.php') . '?task=' . (int) $tid . '#messages'
             : nu_url('public/open_jobs.php');
-        foreach (mk_db()->query('SELECT contractor_id FROM task_offers WHERE task_id = ' . (int) $tid)->fetchAll(PDO::FETCH_COLUMN) as $cid) {
+        foreach (mk_db()->query("SELECT contractor_id FROM task_offers WHERE task_id = " . (int) $tid . " AND status = 'sent'")->fetchAll(PDO::FETCH_COLUMN) as $cid) {
             mk_notify($cid, $tid, 'message', 'New message', $preview, $bidderLink);
         }
     } else {
@@ -255,11 +255,11 @@ function mk_h_weather_reminder() {
 
     $db = mk_db();
     if ($audience === 'client') {
-        $users = $db->query("SELECT id, role FROM users WHERE role = 'client'")->fetchAll();
+        $users = $db->query("SELECT id, role FROM users WHERE role = 'client' AND COALESCE(status, 'active') != 'suspended'")->fetchAll();
     } elseif ($audience === 'provider') {
-        $users = $db->query("SELECT id, role FROM users WHERE role = 'provider'")->fetchAll();
+        $users = $db->query("SELECT id, role FROM users WHERE role = 'provider' AND COALESCE(status, 'active') != 'suspended'")->fetchAll();
     } else {
-        $users = $db->query("SELECT id, role FROM users WHERE role IN ('client','provider')")->fetchAll();
+        $users = $db->query("SELECT id, role FROM users WHERE role IN ('client','provider') AND COALESCE(status, 'active') != 'suspended'")->fetchAll();
     }
 
     $sent = 0;

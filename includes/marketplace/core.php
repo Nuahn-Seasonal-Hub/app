@@ -282,6 +282,11 @@ function mk_trades($profile) { return array_values(array_filter(array_map('trim'
 function mk_is_vetted($uid, $service = null) {
     $p = mk_profile($uid);
     if (!$p || $p['vetting_status'] !== 'approved') return false;
+    try {
+        $uSt = mk_db()->prepare("SELECT COALESCE(status, 'active') FROM users WHERE id = ? LIMIT 1");
+        $uSt->execute([(int) $uid]);
+        if ((string) $uSt->fetchColumn() === 'suspended') return false;
+    } catch (Throwable $e) {}
     if ($service === null) return true;
     if (!in_array($service, mk_trades($p), true)) return false;
     if ($service === 'mobile-mechanics' && ($p['chk_licence'] ?? '') !== 'ok') return false;
@@ -320,14 +325,15 @@ function mk_contractor_card($uid) {
     if ($hasFaceCol) $extraParts[] = 'u.face_verified';
     if ($hasStripeCol) $extraParts[] = 'u.stripe_identity_status';
     $extraSql = $extraParts ? (', ' . implode(', ', $extraParts)) : '';
-    $st = mk_db()->prepare("SELECT u.id, u.name{$extraSql}, p.* FROM users u LEFT JOIN contractor_profiles p ON p.user_id = u.id WHERE u.id = ?");
+    $st = mk_db()->prepare("SELECT u.id, u.name, COALESCE(u.status, 'active') AS account_status{$extraSql}, p.* FROM users u LEFT JOIN contractor_profiles p ON p.user_id = u.id WHERE u.id = ?");
     $st->execute([(int) $uid]);
     $r = $st->fetch();
     if (!$r) return null;
     $trades = mk_trades($r);
-    $stripeVerified = ($r['stripe_identity_status'] ?? '') === 'verified';
-    $idVerified = !empty($r['identity_verified']) || ($r['chk_identity'] ?? '') === 'ok' || $stripeVerified;
-    $bioVerified = $stripeVerified || ($r['face_verified'] ?? '') === 'verified';
+    $idRejected = ($r['chk_identity'] ?? '') === 'rejected';
+    $stripeVerified = !$idRejected && ($r['stripe_identity_status'] ?? '') === 'verified';
+    $idVerified = !$idRejected && (!empty($r['identity_verified']) || ($r['chk_identity'] ?? '') === 'ok' || $stripeVerified);
+    $bioVerified = !$idRejected && ($stripeVerified || ($r['face_verified'] ?? '') === 'verified');
     $badges = [];
     if (($r['vetting_status'] ?? '') === 'approved') $badges[] = 'verified';
     if ($idVerified) $badges[] = 'id_checked';
@@ -339,13 +345,26 @@ function mk_contractor_card($uid) {
         'badges' => $badges, 'vetting' => $r['vetting_status'] ?? 'draft', 'area' => mk_area($r['base_address'] ?? ''), 'online' => !empty($r['is_online']),
         'radius' => (int) ($r['radius_km'] ?? 0), 'lat' => $r['base_lat'] ?? null, 'lng' => $r['base_lng'] ?? null,
         'identity_verified' => $idVerified, 'biometric_verified' => $bioVerified, 'stripe_verified' => $stripeVerified,
+        'suspended' => (($r['account_status'] ?? 'active') === 'suspended'),
     ];
 }
-/** Recompute rating_avg, rating_count and jobs_done after a review or an approval. */
+/** Recompute rating_avg, rating_count and jobs_done after a review or an approval (unifies reviews + provider_reviews). */
 function mk_profile_refresh_stats($uid) {
     $db = mk_db();
-    $st = $db->prepare('SELECT COUNT(*), COALESCE(AVG(rating),0) FROM reviews WHERE contractor_id = ?'); $st->execute([(int) $uid]);
-    [$n, $avg] = $st->fetch(PDO::FETCH_NUM);
+    $n = 0; $sum = 0.0;
+    try {
+        $st = $db->prepare('SELECT COUNT(*), COALESCE(SUM(rating),0) FROM reviews WHERE contractor_id = ?');
+        $st->execute([(int) $uid]);
+        [$c1, $s1] = $st->fetch(PDO::FETCH_NUM);
+        $n += (int) $c1; $sum += (float) $s1;
+    } catch (Throwable $e) {}
+    try {
+        $st2 = $db->prepare('SELECT COUNT(*), COALESCE(SUM(rating),0) FROM provider_reviews WHERE provider_id = ?');
+        $st2->execute([(int) $uid]);
+        [$c2, $s2] = $st2->fetch(PDO::FETCH_NUM);
+        $n += (int) $c2; $sum += (float) $s2;
+    } catch (Throwable $e) {}
+    $avg = $n > 0 ? ($sum / $n) : 0.0;
     $st = $db->prepare("SELECT COUNT(*) FROM tasks WHERE contractor_id = ? AND status = 'approved'"); $st->execute([(int) $uid]);
     $jobs = (int) $st->fetchColumn();
     $db->prepare('UPDATE contractor_profiles SET rating_count = ?, rating_avg = ?, jobs_done = ? WHERE user_id = ?')->execute([(int) $n, round((float) $avg, 2), $jobs, (int) $uid]);

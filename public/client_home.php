@@ -32,8 +32,10 @@ try {
                u.identity_verified,
                u.face_verified,
                u.stripe_identity_status,
-               COALESCE(AVG(pr.rating), 4.9) AS rating
+               cp.chk_identity,
+               COALESCE(NULLIF(cp.rating_avg, 0), AVG(pr.rating), 0) AS rating
         FROM users u
+        JOIN contractor_profiles cp ON cp.user_id = u.id AND cp.vetting_status = 'approved'
         LEFT JOIN provider_reviews pr ON pr.provider_id = u.id
         WHERE u.role = 'provider' AND COALESCE(u.status, 'active') != 'suspended'
         GROUP BY u.id
@@ -70,7 +72,7 @@ include "../includes/header.php";
                       <div style="min-width:0">
                         <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px">
                           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= nu_e($pr['display_name']) ?></span>
-                          <?php if (ob_provider_identity_verified($pr)): ?>
+                          <?php if (ob_provider_identity_verified($pr, $pr)): ?>
                             <span style="color:var(--accent);display:inline-flex" title="ID Verified provider"><?= nu_lucide('badge-check', 14) ?></span>
                           <?php endif; ?>
                         </div>
@@ -81,7 +83,7 @@ include "../includes/header.php";
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between">
                     <a href="provider_profile.php?id=<?= (int) $pr['id'] ?>" class="nu-pill nu-pill--muted" style="text-decoration:none">View profile</a>
-                    <span style="font-size:12px;font-weight:600;color:var(--accent);display:inline-flex;align-items:center;gap:4px" class="nu-tabnums"><?= nu_lucide('star', 13) ?> <?= number_format((float) $pr['rating'], 1) ?></span>
+                    <span style="font-size:12px;font-weight:600;color:var(--accent);display:inline-flex;align-items:center;gap:4px" class="nu-tabnums"><?= nu_lucide('star', 13) ?> <?= (float) $pr['rating'] > 0 ? number_format((float) $pr['rating'], 1) : 'New' ?></span>
                   </div>
                 </div>
               <?php endforeach; ?>

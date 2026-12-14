@@ -95,4 +95,46 @@ foreach ($rows as $row) {
     ];
 }
 
+// Merge active/scheduled marketplace bookings (tasks) so Client, Provider & Staff schedules stay in sync
+try {
+    $tSql = "SELECT id, title, service, status, address, scheduled_for, created_at
+             FROM tasks
+             WHERE status IN ('confirmed','on_the_way','arrived','in_progress','paused','pending_approval','awaiting_payment')";
+    $tParams = [];
+    if (!$isStaff) {
+        $tSql .= " AND (client_id = ? OR contractor_id = ?)";
+        $tParams[] = $userId;
+        $tParams[] = $userId;
+    }
+    $tSql .= " ORDER BY COALESCE(scheduled_for, created_at) DESC LIMIT 100";
+    $tSt = $pdo->prepare($tSql);
+    $tSt->execute($tParams);
+    foreach ($tSt->fetchAll(PDO::FETCH_ASSOC) as $tk) {
+        $whenStr = !empty($tk['scheduled_for']) ? $tk['scheduled_for'] : $tk['created_at'];
+        $ts = strtotime((string) $whenStr);
+        if ($ts === false) continue;
+        $out[] = [
+            'id'              => 'task-' . (int) $tk['id'],
+            'title'           => $tk['title'],
+            'start'           => date('c', $ts),
+            'end'             => date('c', $ts + 3600),
+            'url'             => nu_url('public/track.php') . '?id=' . (int) $tk['id'],
+            'backgroundColor' => '#0f5e8c',
+            'borderColor'     => '#0f5e8c',
+            'editable'        => false,
+            'extendedProps'   => [
+                'description'  => ucfirst(str_replace('_', ' ', (string) $tk['status'])),
+                'location'     => $tk['address'] ?? '',
+                'city'         => '',
+                'weather_risk' => 'none',
+                'status'       => $tk['status'],
+                'event_type'   => 'job',
+                'job_id'       => (int) $tk['id'],
+                'job_title'    => $tk['title'],
+            ],
+        ];
+    }
+} catch (Throwable $e) {
+}
+
 echo json_encode($out);
