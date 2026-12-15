@@ -20,6 +20,7 @@ $sigHeader = (string) ($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '');
 $secrets = array_values(array_unique(array_filter([
     trim((string) ($cfg['webhook'] ?? '')),
     trim((string) ($cfg['identity_webhook'] ?? '')),
+    trim((string) ($cfg['connect_webhook'] ?? '')),
 ])));
 $sigValid = false;
 foreach ($secrets as $sec) {

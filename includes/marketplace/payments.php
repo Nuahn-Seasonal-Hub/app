@@ -143,6 +143,7 @@ function mk_pay_config($refresh = false) {
         'publishable'      => trim((string) getenv('STRIPE_PUBLISHABLE_KEY')) ?: nu_setting_get('stripe_publishable'),
         'webhook'          => trim((string) getenv('STRIPE_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_webhook_secret'),
         'identity_webhook' => trim((string) getenv('STRIPE_IDENTITY_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_identity_webhook_secret'),
+        'connect_webhook'  => trim((string) getenv('STRIPE_CONNECT_WEBHOOK_SECRET')) ?: nu_setting_get('stripe_connect_webhook_secret'),
         'force'            => trim((string) getenv('NUAHN_PAYMENTS')) ?: nu_setting_get('payments_mode'),
     ];
     $file = __DIR__ . '/../../config/payments.local.php';
