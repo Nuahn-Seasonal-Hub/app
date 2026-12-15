@@ -15,9 +15,44 @@
       var msg = root.querySelector('[data-mp-text]');
       var iLat = root.querySelector('[data-mp-lat]');
       var iLng = root.querySelector('[data-mp-lng]');
+      var card = root.querySelector('[data-mp-card]');
+      var cardTitle = root.querySelector('[data-mp-card-title]');
+      var cardSub = root.querySelector('[data-mp-card-sub]');
+      var viewBtns = root.querySelectorAll('[data-mp-view]');
       var lat = parseFloat(root.dataset.lat) || 53.5461;
       var lng = parseFloat(root.dataset.lng) || -113.4938;
       var api = null;
+
+      function updateCard(fullAddress) {
+        if (!card || !cardTitle || !cardSub) return;
+        var txt = String(fullAddress || '').trim();
+        if (!txt) { card.hidden = true; return; }
+        var parts = txt.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        if (parts.length >= 2) {
+          cardTitle.textContent = parts[0] + ', ' + parts[1];
+          cardSub.textContent = parts.slice(2).join(', ') || 'Drag pin onto your exact driveway if needed';
+        } else {
+          cardTitle.textContent = txt;
+          cardSub.textContent = 'Drag pin onto your exact driveway if needed';
+        }
+        card.hidden = false;
+      }
+
+      function setViewMode(mode) {
+        var m = mode === 'street' ? 'street' : 'satellite';
+        viewBtns.forEach(function (b) {
+          var on = b.getAttribute('data-mp-view') === m;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (api && typeof api.setViewMode === 'function') api.setViewMode(m);
+      }
+
+      viewBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          setViewMode(b.getAttribute('data-mp-view'));
+        });
+      });
 
       function emit() {
         root.dispatchEvent(new CustomEvent('mp:change', {
@@ -40,6 +75,7 @@
           P.reverse(lat, lng).then(function (t) {
             if (t) {
               addr.value = t;
+              updateCard(t);
               msg.textContent = 'Selected: ' + t;
               emit();
             }
@@ -64,11 +100,18 @@
 
       place(lat, lng, true);
 
-      // If an address was pre-filled (e.g. from homepage search or saved profile), center the map on it
-      if (addr.value.trim() && P && P.geocode) {
-        P.geocode(addr.value.trim()).then(function (r) {
-          if (r) place(r.lat, r.lng, true, 16);
-        });
+      // If an address was pre-filled (e.g. from homepage search or saved profile), center the aerial house snapshot on it
+      if (addr.value.trim()) {
+        updateCard(addr.value.trim());
+        if (P && P.geocode) {
+          P.geocode(addr.value.trim()).then(function (r) {
+            if (r) {
+              if (r.label) updateCard(r.label);
+              setViewMode('satellite');
+              place(r.lat, r.lng, true, 20);
+            }
+          });
+        }
       }
 
       function hideSuggest() {
@@ -91,18 +134,20 @@
         addr.removeAttribute('aria-invalid');
         hideSuggest();
         activeSugIdx = -1;
+        updateCard(it.label);
+        setViewMode('satellite');
         if (typeof it.lat === 'number' && typeof it.lng === 'number' && !isNaN(it.lat) && !isNaN(it.lng)) {
-          place(it.lat, it.lng, false, 17);
-          msg.textContent = 'Pinned: ' + it.label;
+          place(it.lat, it.lng, false, 20);
+          msg.textContent = 'House snapshot pinned: ' + it.label;
           return;
         }
-        msg.textContent = 'Locating address…';
+        msg.textContent = 'Loading aerial house snapshot…';
         var resolver = (P && typeof P.resolvePlace === 'function') ? P.resolvePlace(it) : (P && P.geocode ? P.geocode(it.label) : Promise.resolve(null));
         resolver.then(function (r) {
           if (r && !isNaN(r.lat) && !isNaN(r.lng)) {
-            if (r.label) addr.value = r.label;
-            place(r.lat, r.lng, false, 17);
-            msg.textContent = 'Pinned: ' + (r.label || it.label);
+            if (r.label) { addr.value = r.label; updateCard(r.label); }
+            place(r.lat, r.lng, false, 20);
+            msg.textContent = 'House snapshot pinned: ' + (r.label || it.label);
           } else {
             msg.textContent = 'Could not locate that exact address — click the map to drop a pin.';
           }
@@ -152,8 +197,10 @@
             if (r) {
               if (r.label) addr.value = r.label;
               addr.removeAttribute('aria-invalid');
-              place(r.lat, r.lng, false, 17);
-              msg.textContent = 'Address found. Drag the pin onto your exact driveway if needed.';
+              updateCard(r.label || t);
+              setViewMode('satellite');
+              place(r.lat, r.lng, false, 20);
+              msg.textContent = 'House found. Drag the pin onto your exact driveway if needed.';
             } else {
               msg.textContent = 'Could not find that exact address — try adding city/province or click the map.';
             }
@@ -194,13 +241,15 @@
           }
           navigator.geolocation.getCurrentPosition(function (pos) {
             var la = pos.coords.latitude, ln = pos.coords.longitude;
-            place(la, ln, false, 17);
+            setViewMode('satellite');
+            place(la, ln, false, 20);
             msg.textContent = 'Moved pin to your current location.';
             if (P && P.reverse) {
               P.reverse(la, ln).then(function (label) {
                 if (label) {
                   addr.value = label;
                   addr.removeAttribute('aria-invalid');
+                  updateCard(label);
                   msg.textContent = 'Current location: ' + label;
                   emit();
                 }

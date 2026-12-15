@@ -1034,10 +1034,24 @@ function nu_map_picker($o = []) {
     </span>
     <button class="btn btn-soft btn-sm" type="button" data-mp-find>Find</button>
   </div>
-  <div class="mp__map" data-mp-map>
-    <div class="mp__canvas" data-mp-canvas role="application" aria-label="Interactive street map. Click or drag the pin to your property."></div>
-    <button class="mp__pin" type="button" data-mp-pin aria-label="Property pin. Drag it, or use the arrow keys, to move it." style="left:50%;top:50%" hidden><span class="mp__pulse"></span><?= nu_icon('geo-alt-fill') ?></button>
-    <button class="mp__loc" type="button" data-mp-locate><?= nu_icon('crosshair') ?> Use my location</button>
+  <div class="mp__snap">
+    <div class="mp__map" data-mp-map>
+      <div class="mp__canvas" data-mp-canvas role="application" aria-label="Interactive aerial property map. Click or drag the pin to your house or driveway."></div>
+      <div class="mp__view-toggle" role="group" aria-label="Map view mode">
+        <button type="button" class="is-active" data-mp-view="satellite" aria-pressed="true">Satellite</button>
+        <button type="button" data-mp-view="street" aria-pressed="false">Map</button>
+      </div>
+      <button class="mp__pin" type="button" data-mp-pin aria-label="Property pin. Drag it, or use the arrow keys, to move it." style="left:50%;top:50%" hidden><span class="mp__pulse"></span><?= nu_icon('geo-alt-fill') ?></button>
+      <button class="mp__loc" type="button" data-mp-locate><?= nu_icon('crosshair') ?> Use my location</button>
+    </div>
+    <div class="mp__card" data-mp-card<?= trim((string) $o['address']) === '' ? ' hidden' : '' ?>>
+      <span class="mp__card-ic" aria-hidden="true"><?= nu_icon('geo-alt-fill') ?></span>
+      <div class="mp__card-body">
+        <strong class="mp__card-title" data-mp-card-title><?= nu_e(trim((string) $o['address'])) ?></strong>
+        <span class="mp__card-sub" data-mp-card-sub>Canada · Drag pin to adjust exact driveway</span>
+      </div>
+      <span class="mp__card-badge">House view</span>
+    </div>
   </div>
   <p class="mp__msg" data-mp-msg role="status"><?= nu_icon('pin-map') ?> <span data-mp-text>Search your street address, click the map, or drag the pin onto your property.</span></p>
   <input type="hidden" name="<?= $n ?>_lat" data-mp-lat value="<?= (float) $o['lat'] ?>"><input type="hidden" name="<?= $n ?>_lng" data-mp-lng value="<?= (float) $o['lng'] ?>">

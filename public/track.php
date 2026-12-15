@@ -302,7 +302,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var home = JSON.parse(el.dataset.home);
   var pinHtml = '<div class="home-marker"><svg viewBox="0 0 16 16"><path d="M8.7 1.5a1 1 0 0 0-1.4 0L.6 8.1a.5.5 0 0 0 .7.7L2 8.2v5.3A1.5 1.5 0 0 0 3.5 15h9a1.5 1.5 0 0 0 1.5-1.5V8.2l.6.6a.5.5 0 0 0 .7-.7z"/></svg></div>';
   if (typeof window.nuahnMountPinMap === 'function') {
-    window.nuahnMountPinMap(el, { lat: home[0], lng: home[1], zoom: 15, markerHtml: pinHtml, iconSize: [30, 30], iconAnchor: [15, 30] });
+    window.nuahnMountPinMap(el, { lat: home[0], lng: home[1], zoom: 19, markerHtml: pinHtml, iconSize: [30, 30], iconAnchor: [15, 30] });
   } else if (window.L) {
     var map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView(home, 15);
     if (typeof nuahnTileLayer === 'function') { nuahnTileLayer(map); }

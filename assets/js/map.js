@@ -23,8 +23,20 @@ function nuahnMapSeason() {
     return document.documentElement.getAttribute('data-season') || 'winter';
 }
 
-function nuahnPinHtml() {
-    return '<div class="nu-leaflet-pin"><svg viewBox="0 0 24 32" width="34" height="44" aria-hidden="true"><path d="M12 1C6.2 1 1.5 5.7 1.5 11.5C1.5 19.4 12 31 12 31S22.5 19.4 22.5 11.5C22.5 5.7 17.8 1 12 1Z" fill="currentColor" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11.5" r="4.2" fill="#fff"/></svg></div>';
+function nuahnPinHtml(isAerial) {
+    var fill = isAerial ? '#E53935' : 'currentColor';
+    return '<div class="nu-leaflet-pin"><svg viewBox="0 0 24 32" width="34" height="44" aria-hidden="true"><path d="M12 1C6.2 1 1.5 5.7 1.5 11.5C1.5 19.4 12 31 12 31S22.5 19.4 22.5 11.5C22.5 5.7 17.8 1 12 1Z" fill="' + fill + '" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11.5" r="4.2" fill="#fff"/></svg></div>';
+}
+
+function nuahnSatelliteTileSpec() {
+    return {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        options: {
+            attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics',
+            maxNativeZoom: 19,
+            maxZoom: 20
+        }
+    };
 }
 
 function nuahnMakeEl(html, cls) {
@@ -386,7 +398,7 @@ function reverseGeocode(lat, lng, callback) {
     });
 }
 
-// ---------- Picker Mount (Google Maps Primary -> Jawg/Leaflet Fallback) ----------
+// ---------- Picker Mount (Google Maps Satellite House Snapshot Primary -> Esri Satellite / Jawg Fallback) ----------
 function mountLeafletPicker(canvas, state, opts) {
     if (typeof L === 'undefined') return null;
     canvas.innerHTML = '';
@@ -394,12 +406,25 @@ function mountLeafletPicker(canvas, state, opts) {
         scrollWheelZoom: false,
         zoomControl: true,
         attributionControl: true
-    }).setView([state.lat, state.lng], state.zoom || 15);
-    nuahnTileLayer(map);
+    }).setView([state.lat, state.lng], state.zoom || 19);
+
+    var satSpec = nuahnSatelliteTileSpec();
+    var streetSpec = nuahnTileSpec(nuahnMapTheme(), nuahnMapSeason());
+    var satLayer = L.tileLayer(satSpec.url, satSpec.options);
+    var streetLayer = L.tileLayer(streetSpec.url, streetSpec.options);
+    var mode = state.viewMode || 'satellite';
+    if (mode === 'satellite') satLayer.addTo(map);
+    else streetLayer.addTo(map);
+    _nuahnMapLayers.push({ map: map, layer: streetLayer });
 
     var marker = L.marker([state.lat, state.lng], {
         draggable: true,
-        icon: nuahnPinIcon()
+        icon: L.divIcon({
+            className: 'nu-leaflet-pin-wrap',
+            html: nuahnPinHtml(true),
+            iconSize: [34, 44],
+            iconAnchor: [17, 42]
+        })
     }).addTo(map);
 
     marker.on('dragend', function () {
@@ -427,11 +452,22 @@ function mountLeafletPicker(canvas, state, opts) {
 
     return {
         map: map,
+        setViewMode: function (nextMode) {
+            mode = nextMode === 'street' ? 'street' : 'satellite';
+            state.viewMode = mode;
+            if (mode === 'satellite') {
+                if (map.hasLayer(streetLayer)) map.removeLayer(streetLayer);
+                if (!map.hasLayer(satLayer)) satLayer.addTo(map);
+            } else {
+                if (map.hasLayer(satLayer)) map.removeLayer(satLayer);
+                if (!map.hasLayer(streetLayer)) streetLayer.addTo(map);
+            }
+        },
         setPosition: function (la, ln, zoom) {
             state.lat = la; state.lng = ln;
             if (zoom) state.zoom = zoom;
             marker.setLatLng([la, ln]);
-            map.setView([la, ln], zoom || Math.max(map.getZoom(), 15), { animate: true });
+            map.setView([la, ln], Math.min(20, zoom || Math.max(map.getZoom(), 19)), { animate: true });
             setTimeout(function () { map.invalidateSize(); }, 60);
         }
     };
@@ -441,7 +477,7 @@ function mountLeafletPicker(canvas, state, opts) {
 window.NuahnMapProvider = {
     mount: function (container, opts) {
         var canvas = container.querySelector('[data-mp-canvas]') || container;
-        var state = { lat: opts.lat || 53.5461, lng: opts.lng || -113.4938, zoom: 15 };
+        var state = { lat: opts.lat || 53.5461, lng: opts.lng || -113.4938, zoom: opts.zoom || 19, viewMode: 'satellite' };
         var active = null;
 
         if (!nuahnHasGoogleKey()) {
@@ -469,16 +505,19 @@ window.NuahnMapProvider = {
             var gMap = new mapsLib.Map(canvas, {
                 center: { lat: state.lat, lng: state.lng },
                 zoom: state.zoom,
+                mapTypeId: state.viewMode === 'street' ? 'roadmap' : 'satellite',
+                tilt: 0,
                 mapId: nuahnGoogleMapId(),
                 colorScheme: nuahnGoogleColorScheme(coreLib),
                 gestureHandling: 'cooperative',
                 mapTypeControl: false,
                 streetViewControl: false,
                 fullscreenControl: false,
+                rotateControl: false,
                 internalUsageAttributionIds: ['gmp_git_agentskills_v1']
             });
 
-            var pinWrap = nuahnMakeEl(nuahnPinHtml(), 'nu-leaflet-pin-wrap');
+            var pinWrap = nuahnMakeEl(nuahnPinHtml(true), 'nu-leaflet-pin-wrap');
             var adv = new markerLib.AdvancedMarkerElement({
                 map: gMap,
                 position: { lat: state.lat, lng: state.lng },
@@ -508,12 +547,18 @@ window.NuahnMapProvider = {
 
             active = {
                 map: gMap,
+                setViewMode: function (nextMode) {
+                    state.viewMode = nextMode === 'street' ? 'street' : 'satellite';
+                    gMap.setMapTypeId(state.viewMode === 'street' ? 'roadmap' : 'satellite');
+                    gMap.setTilt(0);
+                },
                 setPosition: function (la, ln, zoom) {
                     state.lat = la; state.lng = ln;
                     if (zoom) state.zoom = zoom;
                     adv.position = { lat: la, lng: ln };
                     gMap.panTo({ lat: la, lng: ln });
                     if (zoom) gMap.setZoom(zoom);
+                    gMap.setTilt(0);
                 }
             };
         }).catch(function () {
@@ -521,6 +566,10 @@ window.NuahnMapProvider = {
         });
 
         return {
+            setViewMode: function (nextMode) {
+                state.viewMode = nextMode === 'street' ? 'street' : 'satellite';
+                if (active && active.setViewMode) active.setViewMode(state.viewMode);
+            },
             setPosition: function (la, ln, zoom) {
                 state.lat = la; state.lng = ln;
                 if (zoom) state.zoom = zoom;
@@ -534,20 +583,21 @@ window.NuahnMapProvider = {
     reverse: nuahnReverse
 };
 
-// ---------- Single-Pin Read-Only Map (track.php) ----------
+// ---------- Single-Pin Aerial House Snapshot Map (track.php) ----------
 function nuahnMountPinMap(el, opts) {
     if (!el) return;
     opts = opts || {};
     var lat = Number(opts.lat), lng = Number(opts.lng);
     if (isNaN(lat) || isNaN(lng)) return;
-    var zoom = opts.zoom || 15;
-    var markerHtml = opts.markerHtml || nuahnPinHtml();
+    var zoom = opts.zoom || 19;
+    var markerHtml = opts.markerHtml || nuahnPinHtml(true);
 
     function mountLeaflet() {
         if (typeof L === 'undefined') return;
         el.innerHTML = '';
-        var map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView([lat, lng], zoom);
-        nuahnTileLayer(map);
+        var map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView([lat, lng], Math.min(19, zoom));
+        var sat = nuahnSatelliteTileSpec();
+        L.tileLayer(sat.url, sat.options).addTo(map);
         var ic = L.divIcon({
             className: '',
             html: markerHtml,
@@ -583,13 +633,17 @@ function nuahnMountPinMap(el, opts) {
         var gMap = new mapsLib.Map(el, {
             center: { lat: lat, lng: lng },
             zoom: zoom,
+            mapTypeId: 'satellite',
+            tilt: 0,
             mapId: nuahnGoogleMapId(),
             colorScheme: nuahnGoogleColorScheme(coreLib),
             gestureHandling: 'cooperative',
-            mapTypeControl: false,
+            mapTypeControl: true,
+            mapTypeControlOptions: { mapTypeIds: ['satellite', 'roadmap'] },
             streetViewControl: false,
             fullscreenControl: false,
             zoomControl: false,
+            rotateControl: false,
             internalUsageAttributionIds: ['gmp_git_agentskills_v1']
         });
         var adv = new markerLib.AdvancedMarkerElement({
