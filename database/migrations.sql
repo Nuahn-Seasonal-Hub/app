@@ -1025,3 +1025,53 @@ PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
 
 SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contractor_profiles' AND INDEX_NAME = 'idx_cp_stripe_acct') = 0, "ALTER TABLE `contractor_profiles` ADD KEY `idx_cp_stripe_acct` (`stripe_account_id`)", 'DO 0');
 PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+-- Live provider en-route GPS tracking & ETA cache (one active row per task)
+CREATE TABLE IF NOT EXISTS `task_live_tracking` (
+  `task_id` int NOT NULL,
+  `contractor_id` int NOT NULL,
+  `lat` decimal(9,6) NOT NULL,
+  `lng` decimal(9,6) NOT NULL,
+  `heading` smallint unsigned DEFAULT NULL,
+  `speed_mps` decimal(6,2) DEFAULT NULL,
+  `accuracy_m` smallint unsigned DEFAULT NULL,
+  `eta_seconds` int unsigned DEFAULT NULL,
+  `distance_meters` int unsigned DEFAULT NULL,
+  `route_polyline` mediumtext COLLATE utf8mb4_unicode_ci,
+  `route_source` enum('google_routes','haversine') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'haversine',
+  `route_computed_at` datetime DEFAULT NULL,
+  `route_origin_lat` decimal(9,6) DEFAULT NULL,
+  `route_origin_lng` decimal(9,6) DEFAULT NULL,
+  `route_error_until` datetime DEFAULT NULL,
+  `is_sharing` tinyint(1) NOT NULL DEFAULT 1,
+  `baseline_eta_seconds` int unsigned DEFAULT NULL,
+  `notified_arriving_at` datetime DEFAULT NULL,
+  `notified_delay_at` datetime DEFAULT NULL,
+  `notified_paused_at` datetime DEFAULT NULL,
+  `last_event_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `last_event_title` varchar(160) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `last_event_body` varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `last_event_at` datetime DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`task_id`),
+  KEY `idx_tlt_contractor` (`contractor_id`, `updated_at`),
+  CONSTRAINT `fk_tlt_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Idempotent milestone notification columns for existing task_live_tracking tables
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'baseline_eta_seconds') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `baseline_eta_seconds` int unsigned DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'notified_arriving_at') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `notified_arriving_at` datetime DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'notified_delay_at') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `notified_delay_at` datetime DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'notified_paused_at') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `notified_paused_at` datetime DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'last_event_type') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `last_event_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'last_event_title') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `last_event_title` varchar(160) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'last_event_body') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `last_event_body` varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'last_event_at') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `last_event_at` datetime DEFAULT NULL", 'DO 0');
+PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;

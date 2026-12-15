@@ -8,10 +8,12 @@
 // cancel (before the contractor is on the way), approve / report a problem (approve.php), review.
 // Contractor sees the same plus the job controls: on the way / arrived / start, before and after photo upload, submit completion
 // (server-side photo gate), an on-site revised quote (client must re-approve; the job pauses), withdraw (before arriving).
-// Live GPS of the contractor is NOT built yet (marked on the page); the map shows the job pin only.
+// Live GPS of the contractor is streamed via public/track_api.php and rendered by public/assets/live-track.js
+// with smooth marker animation, route polyline, and live ETA (Google Maps Routes API v2 + Haversine fallback).
 require_once("../config/init.php");
 requireLogin(['client', 'provider', 'superadmin', 'manager', 'admin']);
 require_once("../includes/marketplace/view.php");
+require_once("../services/LiveTrackingService.php");
 $id = (int) ($_GET['id'] ?? 0);
 $a = mk_task_access($id);
 if ($a && in_array($a[1], ['bidder', 'board'], true)) { header('Location: ' . nu_url('public/open_jobs.php')); exit; }
@@ -44,6 +46,9 @@ $payout = (float) ($pay['payout_amount'] ?? mk_you_get($sub, $fallbackPct));
 $canBeforePhoto = in_array($st, ['arrived', 'in_progress', 'paused'], true);
 $canAfterPhoto = in_array($st, ['in_progress', 'paused'], true);
 $hasPin = $t['lat'] !== null && $t['lng'] !== null;
+$liveSnap = LiveTrackingService::getSnapshot(mk_db(), $t);
+$liveTr = $liveSnap['tracking'] ?? [];
+$isEnRoute = $st === 'on_the_way';
 $pill = ['confirmed' => ['calendar-check', 'Confirmed'], 'on_the_way' => ['truck', 'On the way'], 'arrived' => ['house-check', 'Arrived'], 'in_progress' => ['tools', 'In progress'], 'paused' => ['pause-circle', 'Paused: waiting for approval'],
          'approved' => ['check-circle-fill', 'Approved'], 'disputed' => ['flag-fill', 'Disputed'], 'cancelled' => ['x-circle', 'Cancelled'], 'searching' => ['broadcast', 'Searching'], 'no_provider' => ['exclamation-circle', 'No technician yet'],
          'pending_approval' => ['hourglass-split', 'Waiting for client approval']][$st] ?? ['circle', ucfirst(str_replace('_', ' ', $st))];
@@ -104,8 +109,17 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
           <div class="tk-eta__head">
             <span class="tk-pill<?= in_array($st, ['approved'], true) ? ' is-done' : '' ?>"><?= nu_icon($pill[0]) ?><span><?= nu_e($pill[1]) ?></span></span>
             <strong class="tk-eta__title"><?= nu_e($statusMeta[0]) ?></strong>
-            <span class="tk-eta__u"><?= nu_e($statusMeta[1]) ?></span>
+            <span class="tk-eta__u" data-trk-status-sub><?= nu_e($statusMeta[1]) ?></span>
           </div>
+<?php if ($isEnRoute): ?>
+          <div class="tk-live-eta" data-trk-eta-box aria-live="polite">
+            <div class="tk-live-eta__row">
+              <span class="tk-live-badge<?= empty($liveTr['active']) || !empty($liveTr['is_stale']) ? ' is-stale' : (!empty($liveTr['arriving_soon']) ? ' is-arriving' : '') ?>" data-trk-live-badge><?= !empty($liveTr['active']) ? (!empty($liveTr['is_stale']) ? 'Signal delayed' : (!empty($liveTr['arriving_soon']) ? 'Arriving' : 'Live')) : 'Waiting' ?></span>
+              <span class="tk-live-eta__val nu-tabnums" data-trk-eta-val><?= nu_e(!empty($liveTr['arriving_soon']) ? 'Arriving now' : (!empty($liveTr['eta_label']) ? $liveTr['eta_label'] : 'En route')) ?></span>
+            </div>
+            <span class="tk-live-eta__sub" data-trk-eta-sub><?= nu_e(!empty($liveTr['active']) ? (!empty($liveTr['distance_label']) ? $liveTr['distance_label'] . ' away' : 'Updating live arrival time…') : 'Waiting for provider GPS signal…') ?></span>
+          </div>
+<?php endif; ?>
           <dl class="tk-eta__facts">
             <div>
               <dt><?= $isCtr ? 'Your payout' : 'Job total' ?></dt>
@@ -116,14 +130,30 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
               <dd class="nu-tabnums"><?= (int) ($counts['before'] ?? 0) ?> before · <?= (int) ($counts['after'] ?? 0) ?> after</dd>
             </div>
           </dl>
+<?php if ($isClient && in_array($st, ['confirmed', 'on_the_way'], true)): ?>
+          <div class="tk-alert-row" data-trk-alert-row>
+            <button type="button" class="btn btn-soft btn-sm" data-trk-notify-btn><?= nu_icon('bell') ?> <span>Enable browser alerts</span></button>
+            <a class="tk-alert-row__link" href="<?= nu_e(nu_url('public/profile_notifications.php')) ?>">Email &amp; SMS settings</a>
+          </div>
+<?php endif; ?>
         </div>
-        <div class="tk-map">
+        <div class="tk-map<?= ($isEnRoute && !empty($liveTr['active'])) ? (!empty($liveTr['is_stale']) ? ' is-stale' : ' is-live') : '' ?>">
 <?php if ($hasPin): ?>
-          <div id="trk-map" data-home="<?= nu_e(json_encode([(float) $t['lat'], (float) $t['lng']])) ?>" role="img" aria-label="Map showing the job location"></div>
+          <div id="trk-map"
+               data-home="<?= nu_e(json_encode([(float) $t['lat'], (float) $t['lng']])) ?>"
+               data-task-id="<?= (int) $id ?>"
+               data-status="<?= nu_e($st) ?>"
+               data-role="<?= nu_e($rel) ?>"
+               data-api-url="<?= nu_e(nu_url('public/track_api.php')) ?>"
+               data-csrf="<?= nu_e(mk_csrf_token()) ?>"
+               data-initial="<?= nu_e(json_encode($liveSnap, JSON_UNESCAPED_SLASHES)) ?>"
+               role="img"
+               aria-label="Live map showing the job location and provider route"></div>
+          <button type="button" class="tk-map__recenter" data-trk-recenter<?= ($isEnRoute && !empty($liveTr['active'])) ? '' : ' hidden' ?> aria-label="Recenter map on provider and property"><?= nu_icon('geo-alt-fill') ?> Recenter</button>
 <?php else: ?>
           <div class="mk-nomap"><?= nu_icon('geo-alt') ?><span>No map pin set for this address.</span></div>
 <?php endif; ?>
-          <p class="tk-map__note"><?= nu_icon('geo-alt') ?> Job location pin. Live contractor GPS is pending.</p>
+          <p class="tk-map__note"><?= nu_icon($isEnRoute ? 'truck' : 'geo-alt') ?> <span data-trk-note><?= nu_e($isEnRoute ? (!empty($liveTr['active']) ? 'Live route' . (!empty($liveTr['eta_label']) ? ' · ' . $liveTr['eta_label'] : '') : 'Provider is on the way · waiting for live GPS signal') : ($st === 'arrived' ? 'Provider has arrived at the property.' : 'Job location pin. Live tracking begins when the provider is on the way.')) ?></span></p>
         </div>
       </div>
 <?php if ($st !== 'cancelled'): ?>
@@ -220,6 +250,20 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
 <?php elseif ($st === 'confirmed'): ?>
       <?= mk_form('job_step', ['task_id' => $id, 'step' => 'trip'], '', $back) ?><button class="btn btn-primary btn-block" type="submit"><?= nu_icon('truck') ?> I am on the way</button></form>
 <?php elseif ($st === 'on_the_way'): ?>
+      <div class="tk-share-bar" data-trk-share-bar>
+        <div class="tk-share-bar__info">
+          <span class="tk-share-dot is-active" data-trk-share-dot aria-hidden="true"></span>
+          <div>
+            <b>Live arrival tracking</b>
+            <span data-trk-share-msg>Starting GPS sharing so your client can see your ETA…</span>
+          </div>
+        </div>
+        <div class="tk-share-bar__acts">
+          <button type="button" class="btn btn-soft btn-sm" data-trk-share-retry hidden>Retry GPS</button>
+          <button type="button" class="btn btn-outline btn-sm" data-trk-share-toggle aria-pressed="true">Pause sharing</button>
+        </div>
+      </div>
+      <p class="mk-sub">Your live location is shared with the client only while you are on the way and stops automatically when you arrive.</p>
       <?= mk_form('job_step', ['task_id' => $id, 'step' => 'arrived'], '', $back) ?><button class="btn btn-primary btn-block" type="submit"><?= nu_icon('house-check') ?> I have arrived</button></form>
 <?php elseif ($st === 'arrived'): ?>
       <?= mk_form('job_step', ['task_id' => $id, 'step' => 'start'], '', $back) ?><button class="btn btn-primary btn-block" type="submit"<?= ($counts['before'] ?? 0) < 1 ? ' disabled aria-disabled="true"' : '' ?>><?= nu_icon('play-fill') ?> Start work</button></form>
@@ -295,22 +339,8 @@ nu_workspace_open(nu_workspace_role(), $wsTab, ['content_class' => 'tk' . ($st =
 <?php endif; ?>
   </div>
 <?php nu_workspace_close(); ?>
+<div class="tk-live-toast" data-trk-toast role="status" aria-live="polite" hidden></div>
 <?php if ($hasPin): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  var el = document.getElementById('trk-map'); if (!el) return;
-  var home = JSON.parse(el.dataset.home);
-  var pinHtml = '<div class="home-marker"><svg viewBox="0 0 16 16"><path d="M8.7 1.5a1 1 0 0 0-1.4 0L.6 8.1a.5.5 0 0 0 .7.7L2 8.2v5.3A1.5 1.5 0 0 0 3.5 15h9a1.5 1.5 0 0 0 1.5-1.5V8.2l.6.6a.5.5 0 0 0 .7-.7z"/></svg></div>';
-  if (typeof window.nuahnMountPinMap === 'function') {
-    window.nuahnMountPinMap(el, { lat: home[0], lng: home[1], zoom: 19, markerHtml: pinHtml, iconSize: [30, 30], iconAnchor: [15, 30] });
-  } else if (window.L) {
-    var map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView(home, 15);
-    if (typeof nuahnTileLayer === 'function') { nuahnTileLayer(map); }
-    else { L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map); }
-    var hIc = L.divIcon({ className: '', html: pinHtml, iconSize: [30, 30], iconAnchor: [15, 30] });
-    L.marker(home, { icon: hIc, keyboard: false }).addTo(map);
-  }
-});
-</script>
+<script src="<?= nu_asset('public/assets/live-track.js') ?>" defer></script>
 <?php endif; ?>
 <?php include_once("../includes/footer.php"); ?>

@@ -54,6 +54,7 @@ function mk_routes() {
         'payout_send_stripe'=> [$s, 'mk_h_payout_send_stripe'],
         'nudge'            => [$s, 'mk_h_nudge'],
         'settings_save'    => [$s, 'mk_h_settings_save'],
+        'sms_test'         => [$s, 'mk_h_sms_test'],
     ];
 }
 
@@ -364,11 +365,11 @@ function mk_h_settings_save() {
     require_once __DIR__ . '/../settings.php';
     $group = (string) mk_in('group', 'all');
     $uid = mk_uid();
-    $secretKeys = ['stripe_secret', 'stripe_webhook_secret', 'stripe_identity_webhook_secret', 'stripe_connect_webhook_secret', 'twilio_token', 'resend_api_key', 'google_maps_api_key', 'jawg_access_token', 'google_places_key', 'azure_face_key'];
-    $plainKeys  = ['stripe_publishable', 'payments_mode', 'twilio_sid', 'twilio_from', 'mail_from', 'google_maps_map_id', 'azure_face_endpoint'];
+    $secretKeys = ['stripe_secret', 'stripe_webhook_secret', 'stripe_identity_webhook_secret', 'stripe_connect_webhook_secret', 'twilio_token', 'twilio_api_key_secret', 'resend_api_key', 'google_maps_api_key', 'jawg_access_token', 'google_places_key', 'azure_face_key'];
+    $plainKeys  = ['stripe_publishable', 'payments_mode', 'twilio_sid', 'twilio_api_key_sid', 'twilio_from', 'twilio_messaging_service_sid', 'mail_from', 'google_maps_map_id', 'azure_face_endpoint'];
     $allowed = [
         'stripe' => ['stripe_publishable', 'stripe_secret', 'stripe_webhook_secret', 'stripe_identity_webhook_secret', 'stripe_connect_webhook_secret', 'payments_mode'],
-        'twilio' => ['twilio_sid', 'twilio_token', 'twilio_from'],
+        'twilio' => ['twilio_sid', 'twilio_api_key_sid', 'twilio_api_key_secret', 'twilio_token', 'twilio_from', 'twilio_messaging_service_sid'],
         'email'  => ['resend_api_key', 'mail_from'],
         'extras' => ['google_maps_api_key', 'google_maps_map_id', 'jawg_access_token', 'google_places_key', 'azure_face_endpoint', 'azure_face_key'],
     ];
@@ -392,6 +393,25 @@ function mk_h_settings_save() {
     }
     mk_audit('settings.updated', 'settings', 0, $group . ': ' . ($changed ? implode(', ', $changed) : 'no changes'), $uid);
     return [mk_page('operations.php') . '?view=settings#' . rawurlencode($group), 'Integration settings saved.'];
+}
+function mk_h_sms_test() {
+    if (mk_role() !== 'superadmin') {
+        throw new MkError('Only superadmins may send test SMS messages.', 403);
+    }
+    require_once __DIR__ . '/../../services/SmsService.php';
+    $to = trim((string) mk_in('test_phone', ''));
+    if ($to === '') {
+        throw new MkError('Enter a destination phone number (e.g. +17805551234).');
+    }
+    if (!SmsService::isConfigured()) {
+        throw new MkError('Add a Twilio From Number (or Messaging Service SID) first before sending a test SMS.', 409);
+    }
+    $res = SmsService::send($to, 'Nuahn Seasonal Hub: Live Twilio SMS notifications are working!');
+    if (empty($res['ok'])) {
+        throw new MkError('Test SMS failed: ' . (string) ($res['error'] ?? 'Unknown Twilio error'), 409);
+    }
+    mk_audit('sms.test_sent', 'settings', 0, 'to=' . SmsService::normalizePhone($to) . ' sid=' . ($res['sid'] ?? ''), mk_uid());
+    return [mk_page('operations.php') . '?view=settings#twilio', 'Test SMS sent! (SID: ' . ($res['sid'] ?? 'ok') . ')'];
 }
 
 /** Same-site relative back link from the form (blocks open redirects). */

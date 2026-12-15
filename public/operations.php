@@ -321,8 +321,11 @@ include_once("../includes/header.php");
     $resendKey = ob_cfg('resend_api_key');
     $mailFrom = ob_cfg('mail_from', 'no-reply@nuahnseasonalhub.com');
     $twSid = ob_cfg('twilio_sid');
+    $twApiKeySid = ob_cfg('twilio_api_key_sid');
+    $twApiKeySecret = ob_cfg('twilio_api_key_secret');
     $twTok = ob_cfg('twilio_token');
     $twFrom = ob_cfg('twilio_from');
+    $twMsgSvc = ob_cfg('twilio_messaging_service_sid');
     $gpKey = ob_cfg('google_places_key');
     $mapCfg = nu_map_config();
     $gmKey = (string) ($mapCfg['google_maps_key'] ?? '');
@@ -396,10 +399,10 @@ include_once("../includes/header.php");
       </form>
     </section>
 
-    <!-- Twilio SMS OTP -->
+    <!-- Twilio SMS Notifications & OTP -->
     <section class="op-card" id="twilio">
-      <h2 class="op-h2"><?= nu_icon('phone') ?> Twilio SMS OTP <span class="chip <?= $smsLive ? 'chip--success' : 'chip--warning' ?>"><?= $smsLive ? 'Live SMS' : 'Sandbox (inline OTP)' ?></span></h2>
-      <p class="op-sub" style="margin-bottom:var(--s4)">Configure Twilio to send real 6-digit SMS verification codes during client &amp; contractor signup.</p>
+      <h2 class="op-h2"><?= nu_icon('phone') ?> Twilio SMS Notifications &amp; OTP <span class="chip <?= $smsLive ? 'chip--success' : 'chip--warning' ?>"><?= $smsLive ? 'Live SMS' : 'Needs From Number' ?></span></h2>
+      <p class="op-sub" style="margin-bottom:var(--s4)">Powers live provider arrival alerts, booking updates, and 6-digit SMS verification codes. Supports API Key auth (recommended) or Auth Token.</p>
       <?= mk_form('settings_save', ['group' => 'twilio'], 'class="mk-form"', 'operations.php?view=settings#twilio') ?>
         <div class="fld-row">
           <label class="fld">
@@ -411,17 +414,45 @@ include_once("../includes/header.php");
             <input class="input" type="text" name="twilio_from" value="<?= nu_e($twFrom) ?>" placeholder="+15875551234">
           </label>
         </div>
-        <label class="fld">
-          <span class="label">Twilio Auth Token <?php if ($twTok !== ''): ?><span class="chip chip--success">Saved: <?= nu_e(nu_setting_mask($twTok)) ?></span><?php endif; ?></span>
-          <input class="input" type="password" name="twilio_token" autocomplete="new-password" placeholder="<?= $twTok !== '' ? 'Leave blank to keep saved token' : 'Enter Twilio Auth Token' ?>">
-        </label>
-        <div class="row-flex mt-3" style="gap:12px;align-items:center">
+        <div class="fld-row">
+          <label class="fld">
+            <span class="label">API Key SID (recommended)</span>
+            <input class="input" type="text" name="twilio_api_key_sid" value="<?= nu_e($twApiKeySid) ?>" placeholder="SKxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+          </label>
+          <label class="fld">
+            <span class="label">API Key Secret <?php if ($twApiKeySecret !== ''): ?><span class="chip chip--success">Saved: <?= nu_e(nu_setting_mask($twApiKeySecret)) ?></span><?php endif; ?></span>
+            <input class="input" type="password" name="twilio_api_key_secret" autocomplete="new-password" placeholder="<?= $twApiKeySecret !== '' ? 'Leave blank to keep saved secret' : 'Enter API Key Secret' ?>">
+          </label>
+        </div>
+        <div class="fld-row">
+          <label class="fld">
+            <span class="label">Auth Token (fallback) <?php if ($twTok !== ''): ?><span class="chip chip--success">Saved: <?= nu_e(nu_setting_mask($twTok)) ?></span><?php endif; ?></span>
+            <input class="input" type="password" name="twilio_token" autocomplete="new-password" placeholder="<?= $twTok !== '' ? 'Leave blank to keep saved token' : 'Enter Twilio Auth Token' ?>">
+          </label>
+          <label class="fld">
+            <span class="label">Messaging Service SID (optional)</span>
+            <input class="input" type="text" name="twilio_messaging_service_sid" value="<?= nu_e($twMsgSvc) ?>" placeholder="MGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+          </label>
+        </div>
+        <div class="row-flex mt-3" style="gap:12px;align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary" type="submit">Save Twilio settings</button>
+<?php if ($twApiKeySecret !== ''): ?>
+          <label class="check"><input type="checkbox" name="clear_twilio_api_key_secret" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear API secret</span></label>
+<?php endif; ?>
 <?php if ($twTok !== ''): ?>
-          <label class="check"><input type="checkbox" name="clear_twilio_token" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear saved token</span></label>
+          <label class="check"><input type="checkbox" name="clear_twilio_token" value="1"><span class="check__box"><?= nu_icon('check-lg') ?></span><span class="check__t">Clear auth token</span></label>
 <?php endif; ?>
         </div>
       </form>
+      <div class="mt-3" style="padding-top:14px;border-top:1px solid var(--line)">
+        <?= mk_form('sms_test', [], 'class="mk-form mk-form--row"', 'operations.php?view=settings#twilio') ?>
+          <input class="input" type="tel" name="test_phone" placeholder="Test phone number (e.g. +17805551234)" required style="max-width:280px">
+          <button class="btn btn-outline" type="submit"<?= $smsLive ? '' : ' disabled' ?>>Send test SMS</button>
+        </form>
+<?php if (!$smsLive): ?>
+        <p class="mk-sub" style="margin-top:6px">Add a Twilio From Number or Messaging Service SID above and save to enable live SMS testing.</p>
+<?php endif; ?>
+      </div>
     </section>
 
     <!-- Resend Email Delivery -->

@@ -13,12 +13,15 @@ function ob_cfg($key = null, $default = '') {
         $file = __DIR__ . '/../config/onboarding.local.php';
         $cfg = is_file($file) ? (array) include $file : [];
         $envMap = [
-            'twilio_sid'        => 'TWILIO_SID',
-            'twilio_token'      => 'TWILIO_TOKEN',
-            'twilio_from'       => 'TWILIO_FROM',
-            'google_places_key' => 'GOOGLE_PLACES_KEY',
-            'mail_from'         => 'MAIL_FROM',
-            'resend_api_key'    => 'RESEND_API_KEY',
+            'twilio_sid'                   => 'TWILIO_SID',
+            'twilio_api_key_sid'           => 'TWILIO_API_KEY_SID',
+            'twilio_api_key_secret'        => 'TWILIO_API_KEY_SECRET',
+            'twilio_token'                 => 'TWILIO_TOKEN',
+            'twilio_from'                  => 'TWILIO_FROM',
+            'twilio_messaging_service_sid' => 'TWILIO_MESSAGING_SERVICE_SID',
+            'google_places_key'            => 'GOOGLE_PLACES_KEY',
+            'mail_from'                    => 'MAIL_FROM',
+            'resend_api_key'               => 'RESEND_API_KEY',
         ];
         // Prefer immutable env vars over DB settings for secret credentials
         foreach ($envMap as $k => $env) {
@@ -31,9 +34,10 @@ function ob_cfg($key = null, $default = '') {
     return $key === null ? $cfg : ($cfg[$key] ?? $default);
 }
 
-/** Whether live SMS OTP delivery via Twilio is configured. */
+/** Whether live SMS OTP & notification delivery via Twilio is configured. */
 function ob_sms_live() {
-    return ob_cfg('twilio_sid') !== '' && ob_cfg('twilio_token') !== '' && ob_cfg('twilio_from') !== '';
+    require_once __DIR__ . '/../services/SmsService.php';
+    return SmsService::isConfigured();
 }
 
 /** Return the set of columns currently present on the `users` table (safe even before migrations run). */
@@ -272,31 +276,11 @@ function ob_otp_send($phoneE164, $purpose = 'signup') {
     ];
 
     if (ob_sms_live()) {
-        $sid   = ob_cfg('twilio_sid');
-        $tok   = ob_cfg('twilio_token');
-        $from  = ob_cfg('twilio_from');
-        $url   = "https://api.twilio.com/2010-04-01/Accounts/" . rawurlencode($sid) . "/Messages.json";
-        $body  = http_build_query([
-            'To'   => $phoneE164,
-            'From' => $from,
-            'Body' => "Your Nuahn Seasonal Hub verification code is {$code}. It expires in 10 minutes.",
-        ]);
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $body,
-            CURLOPT_USERPWD        => $sid . ':' . $tok,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT        => 10,
-            CURLOPT_FOLLOWLOCATION => false,
-        ]);
-        $resp = curl_exec($ch);
-        $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if ($http < 200 || $http >= 300) {
+        require_once __DIR__ . '/../services/SmsService.php';
+        $res = SmsService::send($phoneE164, "Your Nuahn Seasonal Hub verification code is {$code}. It expires in 10 minutes.");
+        if (empty($res['ok'])) {
             unset($_SESSION[$key]);
-            error_log('Twilio OTP failed (' . $http . '): ' . (string) $resp);
+            error_log('Twilio OTP failed: ' . (string) ($res['error'] ?? 'unknown'));
             throw new MkError('Could not send SMS right now. Please check the number and try again.');
         }
         return ['sent' => true, 'sandbox' => false, 'phone' => $phoneE164];

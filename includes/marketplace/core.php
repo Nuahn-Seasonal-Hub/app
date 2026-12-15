@@ -94,13 +94,32 @@ function mk_audit($action, $entity = '', $entityId = null, $detail = '', $actorI
     } catch (Throwable $e) { error_log('mk_audit: ' . $e->getMessage()); }
 }
 
-/** In-app notification. SMS/email delivery is pending (see docs/BOOKING-BACKEND.md); mk_notify is the single hook to extend. */
+/** In-app notification + automatic Twilio SMS for high-priority job events when user opted into sms_pref. */
 function mk_notify($userId, $taskId, $type, $title, $body = '', $link = '') {
     if (!$userId) return;
     try {
         $st = mk_db()->prepare('INSERT INTO job_notifications (user_id, task_id, type, title, body, link) VALUES (?,?,?,?,?,?)');
         $st->execute([(int) $userId, $taskId ?: null, substr($type, 0, 40), substr($title, 0, 160), substr($body, 0, 400), substr($link, 0, 200)]);
     } catch (Throwable $e) { error_log('mk_notify: ' . $e->getMessage()); }
+
+    // High-priority marketplace events also dispatch SMS when Twilio is live and user opted in.
+    // Tracking milestones (tracking_*) send their own tailored SMS via TrackingNotificationService.
+    $smsTypes = ['new_job', 'offer', 'accepted', 'visit', 'review', 'withdrawn', 'cancelled', 'dispute', 'pay_failed'];
+    if (in_array((string) $type, $smsTypes, true)) {
+        try {
+            require_once __DIR__ . '/../../services/SmsService.php';
+            if (SmsService::isConfigured()) {
+                $smsText = 'Nuahn: ' . trim((string) $title) . ($body !== '' ? ' — ' . trim((string) $body) : '');
+                if ($link !== '' && function_exists('nu_app_url')) {
+                    $abs = preg_match('#^https?://#i', (string) $link) ? (string) $link : nu_app_url(ltrim((string) $link, '/'));
+                    $smsText .= ' ' . $abs;
+                }
+                SmsService::notifyUser(mk_db(), (int) $userId, $smsText, true);
+            }
+        } catch (Throwable $e) {
+            error_log('mk_notify sms: ' . $e->getMessage());
+        }
+    }
 }
 function mk_notify_staff($taskId, $type, $title, $body = '', $link = '') {
     $rows = mk_db()->query("SELECT id FROM users WHERE role IN ('superadmin','manager','admin')")->fetchAll(PDO::FETCH_COLUMN);

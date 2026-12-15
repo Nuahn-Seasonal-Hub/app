@@ -435,8 +435,18 @@ function mk_job_step($taskId, $contractorId, $step) {
     [$from, $to, $set] = $map[$step];
     if ($step === 'start' && (mk_photo_counts($taskId)['before'] ?? 0) < 1) throw new MkError('Upload at least one BEFORE photo before starting the work.', 409);
     if (!mk_transition($taskId, $from, $to, $set, 'by contractor')) throw new MkError('That step is not available for the job\'s current status.', 409);
-    $msg = ['on_the_way' => 'is on the way', 'arrived' => 'has arrived', 'in_progress' => 'has started the work'][$to];
-    mk_notify($t['client_id'], $taskId, 'status', ucfirst(str_replace('_', ' ', $to)), ($t['contractor_name'] ?? 'Your contractor') . ' ' . $msg . '.', nu_url('public/track.php') . '?id=' . (int) $taskId);
+    if ($to !== 'on_the_way') {
+        require_once __DIR__ . '/../../services/LiveTrackingService.php';
+        LiveTrackingService::stopSharing(mk_db(), (int) $taskId, (int) $contractorId);
+    }
+    if (in_array($to, ['on_the_way', 'arrived'], true)) {
+        require_once __DIR__ . '/../../services/TrackingNotificationService.php';
+        $etaLabel = !empty($t['eta_minutes']) ? ((int) $t['eta_minutes'] . ' min') : '';
+        TrackingNotificationService::notifyMilestone(mk_db(), $t, $to, ['eta_label' => $etaLabel]);
+    } else {
+        $msg = ['in_progress' => 'has started the work'][$to] ?? 'updated the job';
+        mk_notify($t['client_id'], $taskId, 'status', ucfirst(str_replace('_', ' ', $to)), ($t['contractor_name'] ?? 'Your contractor') . ' ' . $msg . '.', nu_url('public/track.php') . '?id=' . (int) $taskId);
+    }
 }
 
 /** Add a photo. before: allowed once arrived..in_progress; after: only during in_progress/paused. */
@@ -504,6 +514,8 @@ function mk_job_cancel_contractor($taskId, $contractorId, $reason = '') {
         throw $e;
     }
     mk_broadcast($taskId);
+    require_once __DIR__ . '/../../services/LiveTrackingService.php';
+    LiveTrackingService::stopSharing(mk_db(), (int) $taskId, (int) $contractorId);
     mk_notify($t['client_id'], $taskId, 'withdrawn', 'Your contractor withdrew', $reason . '. Your task is open again' . ($t['mode'] === 'roadside' ? ' and the request was sent to other technicians.' : '. Funds were released.'), mk_job_link(mk_task($taskId), 'client'));
 }
 
