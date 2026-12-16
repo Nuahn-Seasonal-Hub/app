@@ -1,15 +1,11 @@
-/* Nuahn Seasonal Hub — Hero seasonal atmosphere & live season sync. */
+/* Nuahn Seasonal Hub — Hero seasonal atmosphere, Canadian maple leaves & 3-day Weather HUD. */
 (function () {
   'use strict';
 
   var d = document;
   var root = d.documentElement;
   var hero = d.querySelector('.nu-v4-hero');
-  var canvas = d.getElementById('nuHeroFx');
-  if (!hero || !canvas) return;
-
-  var ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!hero) return;
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -27,6 +23,84 @@
     if (lbl) lbl.textContent = meta.label;
     if (ttl) ttl.textContent = meta.title2;
   }
+
+  /* ========================================================================
+     1. Interactive 3-Day Weather HUD
+     ======================================================================== */
+  var WX_ICONS = {
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2" fill="currentColor" fill-opacity="0.18"/><path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/></svg>',
+    partly: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v1.6M5.6 5.6l1.1 1.1M3 12h1.6M16.9 6.7l1.1-1.1"/><path d="M8.5 12.2a3.5 3.5 0 0 1 6.6-1.5"/><path d="M7.5 19h9.2a3.3 3.3 0 0 0 .4-6.58A4.6 4.6 0 0 0 8.3 11a3.5 3.5 0 0 0-.8 8Z" fill="currentColor" fill-opacity="0.14"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 18.5h10.4a3.8 3.8 0 0 0 .5-7.56A5.2 5.2 0 0 0 7.6 9.6a4 4 0 0 0-.8 8.9Z" fill="currentColor" fill-opacity="0.15"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15.2h10.8a3.4 3.4 0 0 0 .4-6.76A4.8 4.8 0 0 0 8.3 7.3a3.6 3.6 0 0 0-1.8 7.9Z" fill="currentColor" fill-opacity="0.14"/><path d="M8.5 18.2l-1 2.6M12.5 18.2l-1 2.6M16.5 18.2l-1 2.6"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.8h10.8a3.4 3.4 0 0 0 .4-6.76A4.8 4.8 0 0 0 8.3 6.9a3.6 3.6 0 0 0-1.8 7.9Z" fill="currentColor" fill-opacity="0.14"/><circle cx="8.5" cy="18.4" r="1" fill="currentColor"/><circle cx="12.2" cy="19.8" r="1" fill="currentColor"/><circle cx="15.8" cy="18.4" r="1" fill="currentColor"/></svg>'
+  };
+
+  function initWeatherHud() {
+    var hud = d.getElementById('nuWxHud');
+    if (!hud) return;
+    var raw = hud.getAttribute('data-days');
+    if (!raw) return;
+    var days;
+    try { days = JSON.parse(raw); } catch (_) { return; }
+    if (!Array.isArray(days) || !days.length) return;
+
+    var tempEl = hud.querySelector('[data-wx-temp]');
+    var condEl = hud.querySelector('[data-wx-cond]');
+    var iconEl = hud.querySelector('[data-wx-icon]');
+    var metaEl = hud.querySelector('[data-wx-meta]');
+    var dateEl = hud.querySelector('[data-wx-date]');
+    var thumbEl = hud.querySelector('[data-wx-thumb]');
+    var btns = Array.prototype.slice.call(hud.querySelectorAll('[data-wx-day]'));
+
+    function renderDay(idx) {
+      var i = Math.max(0, Math.min(days.length - 1, idx));
+      var day = days[i];
+      if (!day) return;
+
+      hud.classList.add('is-switching');
+      window.setTimeout(function () {
+        if (tempEl) tempEl.textContent = day.temp + '°';
+        if (condEl) condEl.textContent = day.label;
+        if (iconEl) iconEl.innerHTML = WX_ICONS[day.cat] || WX_ICONS.cloud;
+        if (dateEl) dateEl.textContent = day.fullDate;
+        if (metaEl) {
+          var parts = ['H ' + day.hi + '°', 'L ' + day.lo + '°'];
+          if (day.prob > 0) parts.push(day.prob + '% precip');
+          else if (day.wind > 0) parts.push(day.wind + ' km/h');
+          metaEl.textContent = parts.join(' · ');
+        }
+        hud.classList.remove('is-switching');
+      }, 90);
+
+      if (thumbEl && btns.length) {
+        thumbEl.style.transform = 'translateX(' + (i * 100) + '%)';
+      }
+      btns.forEach(function (btn, bIdx) {
+        var on = bIdx === i;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.getAttribute('data-wx-day'), 10);
+        if (!isNaN(idx)) renderDay(idx);
+      });
+    });
+
+    // Ensure initial thumb position
+    if (thumbEl) thumbEl.style.transform = 'translateX(0%)';
+  }
+  initWeatherHud();
+
+  /* ========================================================================
+     2. Seasonal Canvas Atmosphere (Snow / Blossom Petals / Birds / Maple Leaves)
+     ======================================================================== */
+  var canvas = d.getElementById('nuHeroFx');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
   var W = 0, H = 0, DPR = 1;
   var season = root.getAttribute('data-season') || 'winter';
@@ -49,7 +123,6 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
 
-  /* ---- Particle builders per season ---- */
   function createFlake(initial) {
     var layer = Math.random();
     var r = layer < 0.5 ? rand(1.4, 2.8) : (layer < 0.85 ? rand(2.8, 4.6) : rand(4.6, 6.8));
@@ -91,21 +164,26 @@
   }
 
   function createLeaf(initial) {
-    var palette = ['#C84B1D', '#D96B27', '#E3922B', '#A8381A', '#D67C32', '#B9461E'];
+    // ~80% iconic Canadian maple leaves, ~20% classic autumn leaves
+    var isMaple = Math.random() < 0.80;
+    var palette = isMaple
+      ? ['#C22E1A', '#D64522', '#B92519', '#DC6424', '#E38B24', '#A8261B']
+      : ['#D96B27', '#E3922B', '#C84B1D', '#D67C32'];
     return {
       x: initial ? rand(-20, W + 20) : rand(-40, W + 40),
       y: initial ? rand(-10, H) : rand(-36, -10),
-      size: rand(7.5, 14),
+      size: isMaple ? rand(9, 15.5) : rand(7.5, 13),
+      maple: isMaple,
       vx: rand(10, 34) * (Math.random() < 0.25 ? -1 : 1),
-      vy: rand(22, 46),
+      vy: rand(20, 44),
       swayAmp: rand(18, 42),
       swayFreq: rand(0.8, 1.7),
       phase: rand(0, Math.PI * 2),
       rot: rand(0, Math.PI * 2),
-      vrot: rand(-1.8, 1.8),
-      flipFreq: rand(1.2, 2.6),
+      vrot: rand(-1.5, 1.5),
+      flipFreq: rand(1.1, 2.4),
       color: palette[Math.floor(Math.random() * palette.length)],
-      alpha: rand(0.58, 0.88)
+      alpha: rand(0.62, 0.90)
     };
   }
 
@@ -114,7 +192,7 @@
     var depth = rand(0.55, 1.15);
     return {
       x: initial ? rand(0, W) : (dir > 0 ? rand(-140, -30) : rand(W + 30, W + 140)),
-      y: rand(H * 0.14, H * 0.56),
+      y: rand(H * 0.14, H * 0.54),
       baseY: 0,
       dir: dir,
       speed: rand(36, 66) * depth,
@@ -138,7 +216,7 @@
       var nPetals = Math.round(28 * densityScale);
       for (var j = 0; j < nPetals; j++) particles.push(createPetal(true));
     } else if (season === 'fall') {
-      var nLeaves = Math.round(24 * densityScale);
+      var nLeaves = Math.round(28 * densityScale);
       for (var k = 0; k < nLeaves; k++) particles.push(createLeaf(true));
     } else if (season === 'summer') {
       var nBirds = Math.max(5, Math.round(8 * densityScale));
@@ -150,9 +228,8 @@
     }
   }
 
-  /* ---- Drawing routines ---- */
   function drawSnowflake(p) {
-    var fadeBottom = p.y > H * 0.78 ? Math.max(0, 1 - (p.y - H * 0.78) / (H * 0.22)) : 1;
+    var fadeBottom = p.y > H * 0.82 ? Math.max(0, 1 - (p.y - H * 0.82) / (H * 0.18)) : 1;
     var a = p.alpha * fadeBottom;
     if (a <= 0.01) return;
 
@@ -190,7 +267,7 @@
   }
 
   function drawPetal(p, t) {
-    var fadeBottom = p.y > H * 0.8 ? Math.max(0, 1 - (p.y - H * 0.8) / (H * 0.2)) : 1;
+    var fadeBottom = p.y > H * 0.82 ? Math.max(0, 1 - (p.y - H * 0.82) / (H * 0.18)) : 1;
     var a = p.alpha * fadeBottom;
     if (a <= 0.01) return;
 
@@ -212,35 +289,78 @@
     ctx.restore();
   }
 
+  function drawMapleLeafPath(s) {
+    // Classic recognizable Canadian 11-point maple leaf silhouette normalized to radius s
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.98);
+    ctx.lineTo(s * 0.18, -s * 0.58);
+    ctx.lineTo(s * 0.38, -s * 0.66);
+    ctx.lineTo(s * 0.32, -s * 0.24);
+    ctx.lineTo(s * 0.68, -s * 0.42);
+    ctx.lineTo(s * 0.62, -s * 0.16);
+    ctx.lineTo(s * 0.94, -s * 0.06);
+    ctx.lineTo(s * 0.64, s * 0.14);
+    ctx.lineTo(s * 0.72, s * 0.34);
+    ctx.lineTo(s * 0.34, s * 0.28);
+    ctx.lineTo(s * 0.36, s * 0.52);
+    ctx.lineTo(s * 0.06, s * 0.42);
+    ctx.lineTo(s * 0.04, s * 0.92);
+    ctx.lineTo(-s * 0.04, s * 0.92);
+    ctx.lineTo(-s * 0.06, s * 0.42);
+    ctx.lineTo(-s * 0.36, s * 0.52);
+    ctx.lineTo(-s * 0.34, s * 0.28);
+    ctx.lineTo(-s * 0.72, s * 0.34);
+    ctx.lineTo(-s * 0.64, s * 0.14);
+    ctx.lineTo(-s * 0.94, -s * 0.06);
+    ctx.lineTo(-s * 0.62, -s * 0.16);
+    ctx.lineTo(-s * 0.68, -s * 0.42);
+    ctx.lineTo(-s * 0.32, -s * 0.24);
+    ctx.lineTo(-s * 0.38, -s * 0.66);
+    ctx.lineTo(-s * 0.18, -s * 0.58);
+    ctx.closePath();
+  }
+
   function drawLeaf(p, t) {
-    var fadeBottom = p.y > H * 0.82 ? Math.max(0, 1 - (p.y - H * 0.82) / (H * 0.18)) : 1;
+    var fadeBottom = p.y > H * 0.84 ? Math.max(0, 1 - (p.y - H * 0.84) / (H * 0.16)) : 1;
     var a = p.alpha * fadeBottom;
     if (a <= 0.01) return;
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    ctx.scale(0.55 + 0.45 * Math.abs(Math.cos(t * p.flipFreq + p.phase)), 1);
+    ctx.scale(0.58 + 0.42 * Math.abs(Math.cos(t * p.flipFreq + p.phase)), 1);
     ctx.globalAlpha = a;
     ctx.fillStyle = p.color;
 
     var s = p.size;
-    // Stylized autumn leaf silhouette
-    ctx.beginPath();
-    ctx.moveTo(0, -s * 0.72);
-    ctx.quadraticCurveTo(s * 0.58, -s * 0.22, s * 0.42, s * 0.28);
-    ctx.quadraticCurveTo(s * 0.14, s * 0.48, 0, s * 0.62);
-    ctx.quadraticCurveTo(-s * 0.14, s * 0.48, -s * 0.42, s * 0.28);
-    ctx.quadraticCurveTo(-s * 0.58, -s * 0.22, 0, -s * 0.72);
-    ctx.fill();
-
-    // Subtle central vein / stem
-    ctx.strokeStyle = 'rgba(60, 22, 8, 0.28)';
-    ctx.lineWidth = 0.85;
-    ctx.beginPath();
-    ctx.moveTo(0, -s * 0.45);
-    ctx.lineTo(0, s * 0.82);
-    ctx.stroke();
+    if (p.maple) {
+      drawMapleLeafPath(s);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(65, 16, 6, 0.25)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.65);
+      ctx.lineTo(0, s * 0.5);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(s * 0.55, -s * 0.08);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-s * 0.55, -s * 0.08);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.72);
+      ctx.quadraticCurveTo(s * 0.58, -s * 0.22, s * 0.42, s * 0.28);
+      ctx.quadraticCurveTo(s * 0.14, s * 0.48, 0, s * 0.62);
+      ctx.quadraticCurveTo(-s * 0.14, s * 0.48, -s * 0.42, s * 0.28);
+      ctx.quadraticCurveTo(-s * 0.58, -s * 0.22, 0, -s * 0.72);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 22, 8, 0.28)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.45);
+      ctx.lineTo(0, s * 0.82);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -265,16 +385,13 @@
     ctx.lineJoin = 'round';
 
     ctx.beginPath();
-    // Left wing arc
     ctx.moveTo(-s, -wingLift);
     ctx.quadraticCurveTo(-s * 0.45, -s * 0.28 - wingLift * 0.55, 0, 0);
-    // Right wing arc
     ctx.quadraticCurveTo(s * 0.45, -s * 0.28 - wingLift * 0.55, s, -wingLift);
     ctx.stroke();
     ctx.restore();
   }
 
-  /* ---- Main animation loop ---- */
   function tick(now) {
     rafId = null;
     if (!inView || d.hidden || reduceMotion) return;
@@ -291,13 +408,9 @@
         f.y += f.vy * dt;
         f.x += (f.vx + Math.sin(t * f.swayFreq + f.phase) * f.swayAmp * 0.5) * dt;
         f.rot += f.vrot * dt;
-        if (f.y > H + 12) {
-          particles[i] = createFlake(false);
-        } else if (f.x < -25) {
-          f.x = W + 20;
-        } else if (f.x > W + 25) {
-          f.x = -20;
-        }
+        if (f.y > H + 12) particles[i] = createFlake(false);
+        else if (f.x < -25) f.x = W + 20;
+        else if (f.x > W + 25) f.x = -20;
         drawSnowflake(f);
       }
     } else if (season === 'spring') {
@@ -306,9 +419,7 @@
         p.y += p.vy * dt;
         p.x += (p.vx + Math.sin(t * p.swayFreq + p.phase) * p.swayAmp * 0.45) * dt;
         p.rot += p.vrot * dt;
-        if (p.y > H + 16 || p.x > W + 40) {
-          particles[j] = createPetal(false);
-        }
+        if (p.y > H + 16 || p.x > W + 40) particles[j] = createPetal(false);
         drawPetal(p, t);
       }
     } else if (season === 'fall') {
@@ -317,9 +428,7 @@
         l.y += l.vy * dt;
         l.x += (l.vx + Math.sin(t * l.swayFreq + l.phase) * l.swayAmp * 0.55) * dt;
         l.rot += l.vrot * dt;
-        if (l.y > H + 20 || l.x < -50 || l.x > W + 50) {
-          particles[k] = createLeaf(false);
-        }
+        if (l.y > H + 20 || l.x < -50 || l.x > W + 50) particles[k] = createLeaf(false);
         drawLeaf(l, t);
       }
     } else if (season === 'summer') {
