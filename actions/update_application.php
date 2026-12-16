@@ -70,17 +70,30 @@ if ($status && $application_id > 0) {
         $role
     ]);
 
-    // Notify provider (strip CR/LF from job title to prevent mail header injection)
+    // Notify provider via Resend (strip CR/LF from job title to prevent mail header injection)
+    require_once __DIR__ . '/../includes/onboarding.php';
     $safeTitle = preg_replace('/[\r\n]+/', ' ', (string) ($app['title'] ?? ''));
     $providerSubject = "Your application for '{$safeTitle}' has been $status";
-    $providerBody = "Hello,\n\nYour application for the job '{$safeTitle}' has been $status by {$role}.\n\nRegards,\nNuahn";
-    @mail($app['provider_email'], $providerSubject, $providerBody);
+    $providerIntro = "Your application for the job '{$safeTitle}' has been {$status} by {$role}.";
+    $providerBody = "Hello,\n\n{$providerIntro}\n\nRegards,\nNuahn Seasonal Hub";
+    $providerHtml = ob_email_template([
+        'heading'  => 'Application ' . ucfirst($status),
+        'greeting' => 'Hello,',
+        'intro'    => $providerIntro,
+    ]);
+    ob_send_email($app['provider_email'], $providerSubject, $providerHtml, $providerBody, true);
 
-    // Notify client
+    // Notify client via Resend
     if (!$isClient) {
         $clientSubject = "Application for your job '{$safeTitle}' has been $status";
-        $clientBody = "Hello,\n\nAn application for your job '{$safeTitle}' has been $status by {$role}.\n\nRegards,\nNuahn";
-        @mail($app['client_email'], $clientSubject, $clientBody);
+        $clientIntro = "An application for your job '{$safeTitle}' has been {$status} by {$role}.";
+        $clientBody = "Hello,\n\n{$clientIntro}\n\nRegards,\nNuahn Seasonal Hub";
+        $clientHtml = ob_email_template([
+            'heading'  => 'Application ' . ucfirst($status),
+            'greeting' => 'Hello,',
+            'intro'    => $clientIntro,
+        ]);
+        ob_send_email($app['client_email'], $clientSubject, $clientHtml, $clientBody, true);
     }
 
     flashSuccess("Application $status successfully.");

@@ -41,7 +41,6 @@ function mk_routes() {
         'premium_provider_toggle' => [$p, 'mk_h_premium_provider_toggle'],
         'stripe_connect_start'    => [$p, 'mk_h_stripe_connect_start'],
         'stripe_connect_dashboard'=> [$p, 'mk_h_stripe_connect_dashboard'],
-        'payout_email_save'       => [$p, 'mk_h_payout_email_save'],
         // shared
         'message_send'     => [$any, 'mk_h_message_send'],
         'notif_read'       => [$any, 'mk_h_notif_read'],
@@ -55,6 +54,7 @@ function mk_routes() {
         'nudge'            => [$s, 'mk_h_nudge'],
         'settings_save'    => [$s, 'mk_h_settings_save'],
         'sms_test'         => [$s, 'mk_h_sms_test'],
+        'email_test'       => [$s, 'mk_h_email_test'],
     ];
 }
 
@@ -205,7 +205,7 @@ function mk_h_stripe_connect_start() {
     StripeConnectService::ensureSchema($db);
     $svc = new StripeConnectService();
     if (!$svc->isConfigured()) {
-        throw new MkError('Stripe Connect payouts are not configured on this server yet. You can save your Interac e-Transfer email below in the meantime.', 409);
+        throw new MkError('Stripe Connect bank payouts are not configured on this server yet.', 409);
     }
     $p = mk_profile_ensure($uid);
     $acctId = trim((string) ($p['stripe_account_id'] ?? ''));
@@ -246,20 +246,6 @@ function mk_h_stripe_connect_dashboard() {
         throw new MkError($link['message'] ?? 'Could not open Stripe payout dashboard.', 409);
     }
     return [$link['url'], null];
-}
-function mk_h_payout_email_save() {
-    require_once __DIR__ . '/../../services/StripeConnectService.php';
-    $uid = mk_uid();
-    $db = mk_db();
-    StripeConnectService::ensureSchema($db);
-    mk_profile_ensure($uid);
-    $email = trim((string) mk_in('payout_email', ''));
-    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        throw new MkError('Enter a valid email address for Interac e-Transfer payouts.');
-    }
-    $db->prepare('UPDATE contractor_profiles SET payout_email = ? WHERE user_id = ?')->execute([$email !== '' ? $email : null, $uid]);
-    mk_audit('payout.email_updated', 'contractor', $uid, $email !== '' ? 'set' : 'cleared', $uid, 'provider');
-    return [mk_safe_back(mk_page('contractor_setup.php') . '?tab=payouts'), $email !== '' ? 'Interac e-Transfer payout email saved.' : 'Fallback payout email cleared.'];
 }
 
 // ---------- shared ----------
@@ -412,6 +398,37 @@ function mk_h_sms_test() {
     }
     mk_audit('sms.test_sent', 'settings', 0, 'to=' . SmsService::normalizePhone($to) . ' sid=' . ($res['sid'] ?? ''), mk_uid());
     return [mk_page('operations.php') . '?view=settings#twilio', 'Test SMS sent! (SID: ' . ($res['sid'] ?? 'ok') . ')'];
+}
+function mk_h_email_test() {
+    if (mk_role() !== 'superadmin') {
+        throw new MkError('Only superadmins may send test emails.', 403);
+    }
+    require_once __DIR__ . '/../onboarding.php';
+    $to = strtolower(trim((string) filter_var(trim((string) mk_in('test_email', '')), FILTER_VALIDATE_EMAIL)));
+    if ($to === '') {
+        throw new MkError('Enter a valid destination email address.');
+    }
+    if (ob_cfg('resend_api_key') === '') {
+        throw new MkError('Add and save a Resend API Key first before sending a test email.', 409);
+    }
+    $html = ob_email_template([
+        'heading'  => 'Resend email delivery is working',
+        'greeting' => 'Hi there,',
+        'intro'    => 'This is a live test email sent from Operations → Integrations & Settings on Nuahn Seasonal Hub via Resend.',
+        'footnote' => 'No action is needed — you can safely delete this test message.',
+    ]);
+    $text = "Hi there,\n\nThis is a live test email sent from Operations -> Integrations & Settings on Nuahn Seasonal Hub via Resend.\n\n— Nuahn Seasonal Hub";
+    $res = ob_send_email($to, 'Test email · Nuahn Seasonal Hub', $html, $text, true);
+    if (empty($res['delivered'])) {
+        throw new MkError('Test email failed: ' . (string) ($res['error'] ?? 'Unknown Resend error'), 409);
+    }
+    $msgId = (string) ($res['id'] ?? '');
+    $fromUsed = (string) ($res['from'] ?? ob_cfg('mail_from', 'no-reply@nuahnseasonalhub.com'));
+    mk_audit('email.test_sent', 'settings', 0, 'to=' . $to . ' from=' . $fromUsed . ($msgId !== '' ? ' id=' . $msgId : ''), mk_uid());
+    return [
+        mk_page('operations.php') . '?view=settings#email',
+        'Test email sent via Resend! (From: ' . $fromUsed . ($msgId !== '' ? ', ID: ' . $msgId : '') . ')',
+    ];
 }
 
 /** Same-site relative back link from the form (blocks open redirects). */

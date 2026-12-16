@@ -209,31 +209,42 @@ class TrackingNotificationService
         }
 
         if ($resendKey !== '' && function_exists('curl_init')) {
-            $ch = curl_init('https://api.resend.com/emails');
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => json_encode([
-                    'from' => 'Nuahn Seasonal Hub <' . $from . '>',
-                    'to' => [$toEmail],
-                    'subject' => $subject,
-                    'html' => $htmlBody,
-                    'text' => $textBody,
-                ]),
-                CURLOPT_HTTPHEADER => [
-                    'Authorization: Bearer ' . $resendKey,
-                    'Content-Type: application/json',
-                ],
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_CONNECTTIMEOUT => 3,
-                CURLOPT_TIMEOUT => 5,
-            ]);
-            $resp = curl_exec($ch);
-            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($resp !== false && $code >= 200 && $code < 300) {
-                return ['ok' => true, 'skipped' => false, 'provider' => 'resend'];
+            $senders = ['Nuahn Seasonal Hub <' . $from . '>'];
+            if (stripos($from, '@resend.dev') === false) {
+                $senders[] = 'Nuahn Seasonal Hub <onboarding@resend.dev>';
             }
-            error_log('TrackingNotificationService Resend HTTP ' . $code . ', falling back to SMTP');
+            foreach ($senders as $fromHeader) {
+                $ch = curl_init('https://api.resend.com/emails');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => json_encode([
+                        'from' => $fromHeader,
+                        'to' => [$toEmail],
+                        'subject' => $subject,
+                        'html' => $htmlBody,
+                        'text' => $textBody,
+                    ]),
+                    CURLOPT_HTTPHEADER => [
+                        'Authorization: Bearer ' . $resendKey,
+                        'Content-Type: application/json',
+                    ],
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_TIMEOUT => 5,
+                ]);
+                $resp = curl_exec($ch);
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlErr = ($resp === false) ? curl_error($ch) : '';
+                curl_close($ch);
+                if ($resp !== false && $code >= 200 && $code < 300) {
+                    return ['ok' => true, 'skipped' => false, 'provider' => 'resend'];
+                }
+                $detail = $curlErr !== '' ? ('cURL: ' . $curlErr) : ('HTTP ' . $code . ': ' . (string) $resp);
+                error_log('TrackingNotificationService Resend (' . $fromHeader . ' -> ' . $toEmail . ') failed: ' . $detail);
+                if ($code !== 403) {
+                    break;
+                }
+            }
         }
 
         if (!function_exists('sendNotification')) {

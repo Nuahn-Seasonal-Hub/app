@@ -521,56 +521,92 @@ function ob_bot_guard_verify($minSeconds = 2, $maxSeconds = 7200) {
 }
 
 /** Send an email via Resend HTTP API (with automatic fallback to onboarding@resend.dev if custom domain is still verifying, or PHP mail()). */
-function ob_send_email($toEmail, $subject, $html, $text) {
+function ob_send_email($toEmail, $subject, $html, $text, $bypassRateLimit = false) {
     $ip = ob_client_ip();
     $normTo = strtolower(trim((string) $toEmail));
-    // Hard DB-backed anti-abuse guardrails + global daily circuit breaker under Resend's 100/day free cap
-    if (!ob_rate_limit_check('mail_ip_10m:' . $ip, 3, 600, false)
-        || !ob_rate_limit_check('mail_ip_1h:' . $ip, 6, 3600, false)
-        || !ob_rate_limit_check('mail_to_1h:' . hash('sha256', $normTo), 3, 3600, false)
-        || !ob_rate_limit_check('mail_global_1h', 25, 3600, false)
-        || !ob_rate_limit_check('mail_global_24h', 75, 86400, false)) {
-        error_log('ob_send_email blocked by rate limit (ip=' . $ip . ', to=' . $normTo . ')');
-        return ['delivered' => false, 'provider' => 'rate_limited', 'error' => 'Email rate limit exceeded'];
+    $subject = trim((string) preg_replace('/[\r\n]+/', ' ', (string) $subject));
+    if (!$bypassRateLimit) {
+        // Hard DB-backed anti-abuse guardrails + global daily circuit breaker under Resend's 100/day free cap
+        if (!ob_rate_limit_check('mail_ip_10m:' . $ip, 3, 600, false)
+            || !ob_rate_limit_check('mail_ip_1h:' . $ip, 6, 3600, false)
+            || !ob_rate_limit_check('mail_to_1h:' . hash('sha256', $normTo), 3, 3600, false)
+            || !ob_rate_limit_check('mail_global_1h', 25, 3600, false)
+            || !ob_rate_limit_check('mail_global_24h', 75, 86400, false)) {
+            error_log('ob_send_email blocked by rate limit (ip=' . $ip . ', to=' . $normTo . ')');
+            return ['delivered' => false, 'provider' => 'rate_limited', 'error' => 'Email rate limit exceeded'];
+        }
+        ob_rate_limit_check('mail_ip_10m:' . $ip, 3, 600, true);
+        ob_rate_limit_check('mail_ip_1h:' . $ip, 6, 3600, true);
+        ob_rate_limit_check('mail_to_1h:' . hash('sha256', $normTo), 3, 3600, true);
+        ob_rate_limit_check('mail_global_1h', 25, 3600, true);
+        ob_rate_limit_check('mail_global_24h', 75, 86400, true);
     }
-    ob_rate_limit_check('mail_ip_10m:' . $ip, 3, 600, true);
-    ob_rate_limit_check('mail_ip_1h:' . $ip, 6, 3600, true);
-    ob_rate_limit_check('mail_to_1h:' . hash('sha256', $normTo), 3, 3600, true);
-    ob_rate_limit_check('mail_global_1h', 25, 3600, true);
-    ob_rate_limit_check('mail_global_24h', 75, 86400, true);
 
     $fromAddr = ob_cfg('mail_from', 'no-reply@nuahnseasonalhub.com');
     $resendKey = ob_cfg('resend_api_key');
-    if ($resendKey !== '' && function_exists('curl_init')) {
+    if ($resendKey !== '') {
         $senders = ['Nuahn Seasonal Hub <' . $fromAddr . '>'];
         if (stripos($fromAddr, '@resend.dev') === false) {
             $senders[] = 'Nuahn Seasonal Hub <onboarding@resend.dev>';
         }
         $lastErr = '';
         foreach ($senders as $fromHeader) {
-            $ch = curl_init('https://api.resend.com/emails');
-            curl_setopt_array($ch, [
-                CURLOPT_POST           => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_CONNECTTIMEOUT => 5,
-                CURLOPT_TIMEOUT        => 12,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $resendKey, 'Content-Type: application/json'],
-                CURLOPT_POSTFIELDS     => json_encode([
-                    'from'    => $fromHeader,
-                    'to'      => [$toEmail],
-                    'subject' => $subject,
-                    'html'    => $html,
-                    'text'    => $text,
-                ]),
+            $payload = json_encode([
+                'from'    => $fromHeader,
+                'to'      => [$toEmail],
+                'subject' => $subject,
+                'html'    => $html,
+                'text'    => $text,
             ]);
-            $resp = curl_exec($ch);
-            $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($http >= 200 && $http < 300) {
-                return ['delivered' => true, 'provider' => 'resend', 'from' => $fromHeader];
+            $resp = false;
+            $http = 0;
+            $transportErr = '';
+            if (function_exists('curl_init')) {
+                $ch = curl_init('https://api.resend.com/emails');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST           => true,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 5,
+                    CURLOPT_TIMEOUT        => 12,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $resendKey, 'Content-Type: application/json'],
+                    CURLOPT_POSTFIELDS     => $payload,
+                ]);
+                $resp = curl_exec($ch);
+                $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $transportErr = ($resp === false) ? ('cURL error: ' . curl_error($ch)) : '';
+                curl_close($ch);
+            } elseif (ini_get('allow_url_fopen')) {
+                $ctx = stream_context_create([
+                    'http' => [
+                        'method'        => 'POST',
+                        'header'        => "Authorization: Bearer {$resendKey}\r\nContent-Type: application/json\r\n",
+                        'content'       => (string) $payload,
+                        'timeout'       => 12,
+                        'ignore_errors' => true,
+                    ],
+                ]);
+                $resp = @file_get_contents('https://api.resend.com/emails', false, $ctx);
+                if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\b/', $http_response_header[0], $m)) {
+                    $http = (int) $m[1];
+                }
+                if ($resp === false) {
+                    $err = error_get_last();
+                    $transportErr = 'HTTP stream error: ' . (string) ($err['message'] ?? 'request failed');
+                }
+            } else {
+                $transportErr = 'Neither cURL nor allow_url_fopen is enabled in PHP';
             }
-            $lastErr = 'HTTP ' . $http . ': ' . (string) $resp;
+            if ($resp !== false && $http >= 200 && $http < 300) {
+                $decoded = json_decode((string) $resp, true);
+                return [
+                    'delivered' => true,
+                    'provider'  => 'resend',
+                    'from'      => $fromHeader,
+                    'id'        => is_array($decoded) ? (string) ($decoded['id'] ?? '') : '',
+                ];
+            }
+            $lastErr = $transportErr !== '' ? $transportErr : ('HTTP ' . $http . ': ' . (string) $resp);
             error_log('Resend send (' . $fromHeader . ' -> ' . $toEmail . ') failed: ' . $lastErr);
             if ($http !== 403) break; // only retry with onboarding@resend.dev on 403 unverified domain
         }

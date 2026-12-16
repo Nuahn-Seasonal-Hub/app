@@ -233,10 +233,10 @@ include_once("../includes/header.php");
             <td>
               <?php if (!empty($p['stripe_payouts_enabled'])): ?>
                 <span class="chip chip--success">Stripe Connect Active</span>
-              <?php elseif (!empty($p['payout_email'])): ?>
-                <span class="chip chip--blue">e-Transfer: <?= nu_e($p['payout_email']) ?></span>
+              <?php elseif (!empty($p['stripe_account_id'])): ?>
+                <span class="chip chip--warning">Bank Setup Pending</span>
               <?php else: ?>
-                <span class="chip chip--warning">Not connected</span>
+                <span class="chip chip--warning">Bank Not Connected</span>
               <?php endif; ?>
             </td>
             <td>$<?= number_format((float) $p['captured_amount'], 2) ?></td>
@@ -253,8 +253,8 @@ include_once("../includes/header.php");
         </tbody>
       </table>
       </div>
-<?php if (!$payouts): nu_empty('wallet2', 'No payouts pending', 'Approved jobs transfer automatically to Stripe Connect accounts when active, or queue here for manual payout.'); endif; ?>
-      <p class="op-mini"><?= nu_icon('info-circle') ?> Automated Stripe Connect Express transfers fire immediately when a job is approved (for connected contractors). Jobs for contractors without an active Stripe Connect bank account queue here until they connect or Ops pays them manually.</p>
+<?php if (!$payouts): nu_empty('wallet2', 'No payouts pending', 'Approved jobs transfer automatically to the contractor’s connected bank account via Stripe Connect Express.'); endif; ?>
+      <p class="op-mini"><?= nu_icon('info-circle') ?> Payouts are bank-only via Stripe Connect Express. Automated bank transfers fire immediately when a job is approved; jobs for contractors who have not finished connecting their bank account queue here until they complete Stripe bank setup.</p>
     </section>
 
 <?php elseif ($view === 'snow'): ?>
@@ -477,6 +477,15 @@ include_once("../includes/header.php");
 <?php endif; ?>
         </div>
       </form>
+      <div class="mt-3" style="padding-top:14px;border-top:1px solid var(--line)">
+        <?= mk_form('email_test', [], 'class="mk-form mk-form--row"', 'operations.php?view=settings#email') ?>
+          <input class="input" type="email" name="test_email" placeholder="Test email address (e.g. you@example.com)" required style="max-width:280px">
+          <button class="btn btn-outline" type="submit"<?= $resendKey !== '' ? '' : ' disabled' ?>>Send test email</button>
+        </form>
+<?php if ($resendKey === ''): ?>
+        <p class="mk-sub" style="margin-top:6px">Add and save a Resend API Key above (or set <code>RESEND_API_KEY</code> in Railway) to enable live email testing.</p>
+<?php endif; ?>
+      </div>
     </section>
 
     <!-- Maps, Places & Identity -->
