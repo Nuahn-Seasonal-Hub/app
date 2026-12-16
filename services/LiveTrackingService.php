@@ -23,7 +23,6 @@ class LiveTrackingService
         if (self::$schemaEnsured) {
             return;
         }
-        self::$schemaEnsured = true;
         try {
             if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
                 return;
@@ -60,6 +59,14 @@ class LiveTrackingService
                   CONSTRAINT `fk_tlt_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
             );
+            $db->exec("CREATE TABLE IF NOT EXISTS `task_tracking_consent` (
+                  `task_id` int NOT NULL,
+                  `contractor_id` int NOT NULL,
+                  `paused` tinyint(1) NOT NULL,
+                  `generation` int unsigned NOT NULL,
+                  PRIMARY KEY (`task_id`),
+                  CONSTRAINT `fk_ttc_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             // Idempotently add milestone columns if table was created prior to notifications support
             $cols = [
                 'baseline_eta_seconds' => 'int unsigned DEFAULT NULL',
@@ -77,6 +84,7 @@ class LiveTrackingService
                     $db->exec("ALTER TABLE `task_live_tracking` ADD COLUMN `$col` $def");
                 }
             }
+            self::$schemaEnsured = true;
         } catch (Throwable $e) {
             error_log('LiveTrackingService::ensureSchema: ' . $e->getMessage());
         }
@@ -332,6 +340,78 @@ class LiveTrackingService
         return false;
     }
 
+    /** Read consent and the last fix from one database snapshot. Older stopped rows remain paused. */
+    private static function trackingState(PDO $db, int $taskId): array
+    {
+        $st = $db->prepare(
+            'SELECT l.*, t.status AS job_status, t.contractor_id AS assigned_contractor,
+                    COALESCE(c.paused, l.is_sharing = 0, 0) AS sharing_paused,
+                    COALESCE(c.generation, 0) AS sharing_generation
+             FROM tasks t
+             LEFT JOIN task_live_tracking l ON l.task_id = t.id AND l.contractor_id = t.contractor_id
+             LEFT JOIN task_tracking_consent c ON c.task_id = t.id AND c.contractor_id = t.contractor_id
+             WHERE t.id = ?'
+        );
+        $st->execute([$taskId]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /** Serialize consent changes and the final GPS write for this job, not the route lookup. */
+    private static function withTrackingLock(PDO $db, int $taskId, int $contractorId, callable $operation): bool
+    {
+        $db->beginTransaction();
+        try {
+            $st = $db->prepare('SELECT contractor_id, status FROM tasks WHERE id = ? FOR UPDATE');
+            $st->execute([$taskId]);
+            $current = $st->fetch(PDO::FETCH_ASSOC);
+            $result = $current && (int) $current['contractor_id'] === $contractorId
+                && $current['status'] === 'on_the_way' && $operation();
+            $db->commit();
+            return $result;
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Persist explicit Pause/Resume, even when there is no GPS sample yet. */
+    public static function setSharingPaused(PDO $db, array $task, int $contractorId, bool $paused, ?int $expectedGeneration = null): array
+    {
+        self::ensureSchema($db);
+        $taskId = (int) $task['id'];
+        $notify = false;
+        $accepted = self::withTrackingLock($db, $taskId, $contractorId, function () use ($db, $taskId, $contractorId, $paused, $expectedGeneration, &$notify): bool {
+            $current = self::trackingState($db, $taskId);
+            if (!$paused && $expectedGeneration !== (int) $current['sharing_generation']) {
+                throw new DomainException('Sharing changed. Check the current status before resuming.');
+            }
+            if ((bool) $current['sharing_paused'] === $paused) {
+                return true;
+            }
+            $db->prepare(
+                'INSERT INTO task_tracking_consent (task_id, contractor_id, paused, generation)
+                 VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE contractor_id = VALUES(contractor_id),
+                 paused = VALUES(paused), generation = VALUES(generation)'
+            )->execute([$taskId, $contractorId, (int) $paused, (int) $current['sharing_generation'] + 1]);
+            if ($paused) {
+                $notify = !empty($current['is_sharing']);
+                $db->prepare('UPDATE task_live_tracking SET is_sharing = 0 WHERE task_id = ? AND contractor_id = ?')
+                    ->execute([$taskId, $contractorId]);
+                // The mirrored estimate must not look live in server-rendered cards while paused.
+                $db->prepare('UPDATE tasks SET eta_minutes = NULL WHERE id = ?')->execute([$taskId]);
+            }
+            return true;
+        });
+        if (!$accepted) {
+            throw new DomainException('Live location sharing is only active while you are on the way.');
+        }
+        if ($notify) {
+            require_once __DIR__ . '/TrackingNotificationService.php';
+            TrackingNotificationService::notifyMilestone($db, $task, 'sharing_paused');
+        }
+        return self::getSnapshot($db, $task);
+    }
+
     /**
      * Record a live GPS ping from the assigned contractor, refresh ETA/polyline (throttled), and return snapshot.
      */
@@ -373,9 +453,15 @@ class LiveTrackingService
             }
         }
 
-        $st = $db->prepare('SELECT * FROM task_live_tracking WHERE task_id = ? LIMIT 1');
-        $st->execute([$taskId]);
-        $existing = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        $state = self::trackingState($db, $taskId);
+        $generation = $input['sharing_generation'] ?? null;
+        if (!is_int($generation) || !$state || (int) $state['assigned_contractor'] !== $contractorId
+            || $state['job_status'] !== 'on_the_way' || $state['sharing_paused']
+            || $generation !== (int) $state['sharing_generation']) {
+            throw new DomainException('Sharing changed. Refresh the job before sending a new location.');
+        }
+        // Route and location from before Pause must not be reused when Resume is waiting for a fix.
+        $existing = !empty($state['is_sharing']) ? $state : null;
 
         // If device didn't supply heading, derive it from movement since last ping (if moved >= 8m)
         if ($heading === null && $existing) {
@@ -467,39 +553,56 @@ class LiveTrackingService
                   route_error_until = VALUES(route_error_until),
                   is_sharing = 1,
                   updated_at = VALUES(updated_at)";
-        $db->prepare($sql)->execute([
-            $taskId,
-            $contractorId,
-            $lat,
-            $lng,
-            $heading,
-            $speedMps,
-            $accuracyM,
-            $etaSec,
-            $distM,
-            $polyline,
-            $routeSource,
-            $routeComputedAt,
-            $routeOriginLat,
-            $routeOriginLng,
-            $routeErrorUntil,
-            $nowSql,
-        ]);
-
-        // Mirror live ETA minutes onto tasks.eta_minutes so dashboards & cards stay in sync
-        if ($etaSec !== null) {
-            $etaMins = max(1, (int) round($etaSec / 60));
-            try {
-                $db->prepare('UPDATE tasks SET eta_minutes = ? WHERE id = ?')->execute([$etaMins, $taskId]);
-            } catch (Throwable $e) {
-                error_log('LiveTrackingService mirror eta_minutes: ' . $e->getMessage());
+        $saved = self::withTrackingLock($db, $taskId, $contractorId, function () use (
+            $db, $taskId, $contractorId, $generation, $sql, $lat, $lng, $heading, $speedMps,
+            $accuracyM, $etaSec, $distM, $polyline, $routeSource, $routeComputedAt,
+            $routeOriginLat, $routeOriginLng, $routeErrorUntil, $nowSql
+        ): bool {
+            $current = self::trackingState($db, $taskId);
+            if ($current['sharing_paused'] || $generation !== (int) $current['sharing_generation']) {
+                return false;
             }
+            $db->prepare($sql)->execute([
+                $taskId,
+                $contractorId,
+                $lat,
+                $lng,
+                $heading,
+                $speedMps,
+                $accuracyM,
+                $etaSec,
+                $distM,
+                $polyline,
+                $routeSource,
+                $routeComputedAt,
+                $routeOriginLat,
+                $routeOriginLng,
+                $routeErrorUntil,
+                $nowSql,
+            ]);
+
+            // Mirror live ETA minutes onto tasks.eta_minutes so dashboards & cards stay in sync
+            if ($etaSec !== null) {
+                $etaMins = max(1, (int) round($etaSec / 60));
+                try {
+                    $db->prepare('UPDATE tasks SET eta_minutes = ? WHERE id = ?')->execute([$etaMins, $taskId]);
+                } catch (Throwable $e) {
+                    error_log('LiveTrackingService mirror eta_minutes: ' . $e->getMessage());
+                }
+            }
+
+            return true;
+        });
+        if (!$saved) {
+            throw new DomainException('Sharing changed. Refresh the job before sending a new location.');
         }
 
-        // Evaluate & dispatch milestone notifications (arriving_soon, eta_delayed) and clear paused flag
-        self::evaluatePingNotifications($db, $task, $existing, $etaSec, $distM, $nowTs, $nowSql);
-
-        return self::getSnapshot($db, $task);
+        $snapshot = self::getSnapshot($db, $task);
+        if (!empty($snapshot['tracking']['active']) && $snapshot['tracking']['sharing_generation'] === $generation) {
+            self::evaluatePingNotifications($db, $task, $state, $etaSec, $distM, $nowTs, $nowSql);
+            return self::getSnapshot($db, $task);
+        }
+        return $snapshot;
     }
 
     /**
@@ -573,30 +676,13 @@ class LiveTrackingService
         }
     }
 
-    /** Mark live location sharing as stopped (e.g. provider paused sharing or arrived on site). */
-    public static function stopSharing(PDO $db, int $taskId, ?int $contractorId = null, ?array $notifyTask = null): void
+    /** End the location feed when the job advances (not an explicit provider Pause). */
+    public static function stopSharing(PDO $db, int $taskId, int $contractorId): void
     {
         self::ensureSchema($db);
         try {
-            if ($contractorId !== null) {
-                $db->prepare('UPDATE task_live_tracking SET is_sharing = 0 WHERE task_id = ? AND contractor_id = ?')
-                    ->execute([$taskId, $contractorId]);
-            } else {
-                $db->prepare('UPDATE task_live_tracking SET is_sharing = 0 WHERE task_id = ?')
-                    ->execute([$taskId]);
-            }
-            // If explicitly paused while still en route, alert the client once per pause
-            if ($notifyTask !== null && ($notifyTask['status'] ?? '') === 'on_the_way') {
-                $st = $db->prepare('SELECT notified_paused_at FROM task_live_tracking WHERE task_id = ? LIMIT 1');
-                $st->execute([$taskId]);
-                $pausedAt = $st->fetchColumn();
-                if (empty($pausedAt)) {
-                    $db->prepare('UPDATE task_live_tracking SET notified_paused_at = ? WHERE task_id = ?')
-                        ->execute([gmdate('Y-m-d H:i:s'), $taskId]);
-                    require_once __DIR__ . '/TrackingNotificationService.php';
-                    TrackingNotificationService::notifyMilestone($db, $notifyTask, 'sharing_paused');
-                }
-            }
+            $db->prepare('UPDATE task_live_tracking SET is_sharing = 0 WHERE task_id = ? AND contractor_id = ?')
+                ->execute([$taskId, $contractorId]);
         } catch (Throwable $e) {
             error_log('LiveTrackingService::stopSharing: ' . $e->getMessage());
         }
@@ -613,13 +699,16 @@ class LiveTrackingService
 
         $row = null;
         try {
-            $st = $db->prepare('SELECT * FROM task_live_tracking WHERE task_id = ? LIMIT 1');
-            $st->execute([$taskId]);
-            $row = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+            $row = self::trackingState($db, $taskId);
+            $status = $row['job_status'] ?? $status;
         } catch (Throwable $e) {
             error_log('LiveTrackingService::getSnapshot: ' . $e->getMessage());
         }
 
+        $paused = $status === 'on_the_way' && !empty($row['sharing_paused']);
+        $awaitingFreshFix = !empty($row['sharing_generation']) && empty($row['is_sharing']);
+        $fallbackEta = !$paused && !$awaitingFreshFix && isset($task['eta_minutes']) && is_numeric($task['eta_minutes'])
+            ? (int) $task['eta_minutes'] : null;
         $tracking = [
             'active' => false,
             'is_sharing' => false,
@@ -629,8 +718,8 @@ class LiveTrackingService
             'speed_mps' => null,
             'accuracy_m' => null,
             'eta_seconds' => null,
-            'eta_minutes' => isset($task['eta_minutes']) && is_numeric($task['eta_minutes']) ? (int) $task['eta_minutes'] : null,
-            'eta_label' => isset($task['eta_minutes']) && is_numeric($task['eta_minutes']) ? self::formatEtaLabel(((int) $task['eta_minutes']) * 60) : '',
+            'eta_minutes' => $fallbackEta,
+            'eta_label' => $fallbackEta !== null ? self::formatEtaLabel($fallbackEta * 60) : '',
             'arrival_iso' => null,
             'distance_meters' => null,
             'distance_label' => '',
@@ -642,7 +731,7 @@ class LiveTrackingService
             'updated_at' => null,
         ];
 
-        if ($row && $status === 'on_the_way') {
+        if (!$paused && !empty($row['is_sharing']) && $status === 'on_the_way') {
             $updatedTs = !empty($row['updated_at']) ? strtotime($row['updated_at'] . ' UTC') : false;
             $ageSec = $updatedTs !== false ? max(0, time() - $updatedTs) : 0;
             $etaSec = $row['eta_seconds'] !== null ? (int) $row['eta_seconds'] : null;
@@ -676,7 +765,8 @@ class LiveTrackingService
         }
 
         $lastEvent = null;
-        if ($row && !empty($row['last_event_type']) && !empty($row['last_event_at'])) {
+        if ($row && !empty($row['last_event_type']) && !empty($row['last_event_at'])
+            && ($row['last_event_type'] !== 'sharing_paused' || $paused)) {
             $evTs = strtotime($row['last_event_at'] . ' UTC');
             $lastEvent = [
                 'type' => (string) $row['last_event_type'],
@@ -691,7 +781,10 @@ class LiveTrackingService
             'task_id' => $taskId,
             'status' => $status,
             'destination' => ($destLat !== null && $destLng !== null) ? ['lat' => $destLat, 'lng' => $destLng] : null,
-            'tracking' => $tracking,
+            'tracking' => $tracking + [
+                'sharing_paused' => $paused,
+                'sharing_generation' => $row ? (int) $row['sharing_generation'] : null,
+            ],
             'last_event' => $lastEvent,
         ];
     }

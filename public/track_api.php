@@ -1,7 +1,7 @@
 <?php
 // public/track_api.php — JSON API for Uber-style live provider en-route tracking & ETA.
 //   GET  ?id=<task_id>  — Returns current job status, destination pin, live provider coords, heading, ETA & polyline.
-//   POST                — Assigned contractor pushes live GPS ping (action=ping) or pauses sharing (action=stop).
+//   POST                — Assigned contractor pushes live GPS ping (action=ping) or changes sharing (action=stop/resume).
 //                         Requires valid session, provider role, task ownership, status === 'on_the_way', and CSRF token.
 
 require_once __DIR__ . '/../config/init.php';
@@ -69,22 +69,21 @@ if ($method === 'POST') {
     [$task] = $access;
 
     $action = (string) ($in['action'] ?? 'ping');
-    if ($action === 'stop') {
-        LiveTrackingService::stopSharing(mk_db(), $taskId, mk_uid(), $task);
-        trk_json(200, LiveTrackingService::getSnapshot(mk_db(), $task));
-    }
-
-    if (($task['status'] ?? '') !== 'on_the_way') {
-        trk_json(409, [
-            'ok' => false,
-            'error' => 'Live location sharing is only active while you are on the way.',
-            'status' => (string) ($task['status'] ?? ''),
-        ]);
-    }
-
     try {
-        $snap = LiveTrackingService::recordPing(mk_db(), $task, mk_uid(), $in);
+        if ($action === 'stop' || $action === 'resume') {
+            $generation = $in['sharing_generation'] ?? null;
+            $snap = LiveTrackingService::setSharingPaused(
+                mk_db(), $task, mk_uid(), $action === 'stop', is_int($generation) ? $generation : null
+            );
+        } elseif ($action === 'ping') {
+            $snap = LiveTrackingService::recordPing(mk_db(), $task, mk_uid(), $in);
+        } else {
+            trk_json(422, ['ok' => false, 'error' => 'Unknown tracking action.']);
+        }
         trk_json(200, $snap);
+    } catch (DomainException $e) {
+        $snap = LiveTrackingService::getSnapshot(mk_db(), $task);
+        trk_json(409, array_replace($snap, ['ok' => false, 'error' => $e->getMessage()]));
     } catch (InvalidArgumentException $e) {
         trk_json(422, ['ok' => false, 'error' => $e->getMessage()]);
     } catch (Throwable $e) {
