@@ -228,6 +228,7 @@ $isExactProv = in_array($activeCity, $caProvinces, true);
     })();
     </script>
 
+<?php if (!empty($_SESSION['user_id'])): ?>
 <?php
 $homeProviders = [];
 try {
@@ -357,6 +358,7 @@ $avPalette = ['#0F5E8C', '#157A54', '#B44B1E', '#C47A0A', '#3B4256', '#2B5B84'];
       <span>No providers listed yet in this area.</span>
       <a class="nu-v4-pro-all" href="<?= nu_e(nu_url('public/provider_onboarding.php')) ?>">Become a provider <?= nu_lucide('arrow-right', 14) ?></a>
     </div>
+<?php endif; ?>
 <?php endif; ?>
   </div>
 </div>
