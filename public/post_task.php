@@ -56,16 +56,12 @@ $wizSteps = [
 $GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
 $svHero = nu_fixture('services')['snow-removal'] ?? null;
+$svHeroSlug = 'snow-removal';
+$svCtaAnchor = '#ptWiz';
 $svHeroLocked = false;
 include __DIR__ . '/../includes/service_hero.php';
 ?>
-<div class="screen pt pt--wiz">
-  <div class="screen__head">
-    <div>
-      <h2>Post a snow task</h2>
-      <p>Five quick steps to describe your property and target budget. Verified local contractors send offers.</p>
-    </div>
-  </div>
+<div class="screen pt pt--wiz" id="ptWiz">
 
   <?php if ($wrongRole): ?>
   <p class="of-posted" role="status"><?= nu_icon('info-circle') ?> <span>You are signed in as <b><?= nu_e(isRole('provider') ? 'a contractor' : 'staff') ?></b>. Posting tasks needs a client account.</span></p>

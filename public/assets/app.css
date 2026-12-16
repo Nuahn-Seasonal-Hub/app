@@ -10554,18 +10554,144 @@ body:has(.auth) .app-main {
 }
 
 /* ==========================================================================
-   Landing Hero Seasonal Scene (Sky + Distant City + Landscape Tree + Weather HUD)
+   Site-Wide Seasonal Hero Background (Sky + Sun + FX) & Service CTA Card
    ========================================================================== */
+.nu-hero-ambient {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate;
+}
+.nu-hero-ambient > :not(.nu-hero-sky):not(.nu-hero-sun):not(.nu-hero-fx):not(.nu-hero-skyline) {
+  position: relative;
+  z-index: 2;
+}
+/* Auth aside panel: clip seasonal sky, sun & FX cleanly inside its 12px framed inner panel */
+.auth__aside.nu-hero-ambient > .nu-hero-sky,
+.auth__aside.nu-hero-ambient > .nu-hero-sun,
+.auth__aside.nu-hero-ambient > .nu-hero-fx {
+  inset: 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  border-radius: 22px;
+}
+
+/* Standard Seasonal Action Card directly below every service photo hero */
+.nu-sv-cta-wrap {
+  padding-top: 12px;
+  padding-bottom: 6px;
+}
+.nu-sv-cta-band {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 26px;
+  padding: clamp(20px, 2.8vw, 28px) clamp(22px, 3.4vw, 36px);
+  background: var(--nu-hero-grad);
+  border: 1px solid var(--line);
+  box-shadow: var(--sh-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.nu-sv-cta-band__copy {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.nu-sv-cta-band__title {
+  font-family: var(--font) !important;
+  font-size: clamp(1.2rem, 1.05rem + 0.7vw, 1.55rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0 0 5px !important;
+}
+.nu-sv-cta-band__sub {
+  font-size: 0.9rem !important;
+  line-height: 1.5 !important;
+  color: var(--ink-2);
+  margin: 0 !important;
+  max-width: 58ch;
+}
+.nu-sv-cta-band__actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.nu-sv-cta-band__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  background: transparent;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
+}
+.nu-sv-cta-band__link:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-color: var(--ink);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+[data-theme="dark"] .nu-sv-cta-band__link {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+[data-theme="dark"] .nu-sv-cta-band__link:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+.nu-sv-cta-band__btn {
+  flex-shrink: 0;
+}
+@media (max-width: 720px) {
+  .nu-sv-cta-band {
+    border-radius: 22px;
+    padding: 18px 18px;
+    gap: 14px;
+  }
+  .nu-sv-cta-band__actions {
+    width: 100%;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .nu-sv-cta-band__link {
+    padding: 2px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+    white-space: normal;
+  }
+  .nu-sv-cta-band__link:hover {
+    transform: none;
+    color: var(--accent);
+    text-decoration-color: var(--accent);
+  }
+}
 .nu-v4-hero--scene {
   isolation: isolate;
-  padding: clamp(114px, 11vw, 140px) clamp(22px, 4vw, 48px) clamp(104px, 10vw, 134px);
+  padding: clamp(114px, 11vw, 144px) clamp(22px, 4vw, 48px) clamp(118px, 12vw, 156px);
   transition: background .55s ease;
 }
 .nu-v4-hero--scene .nu-v4-hero__grid {
   position: relative;
-  z-index: 4;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: clamp(20px, 3vw, 38px);
+  z-index: 3;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: clamp(20px, 3vw, 40px);
   align-items: center;
 }
 @media (max-width: 900px) {
@@ -10628,22 +10754,33 @@ body:has(.auth) .app-main {
   100% { transform: scale(1.04) translate3d(-6px, 4px, 0); opacity: 1; }
 }
 
-/* Layer 1: Shared abstract city skyline pulled back into the far distance */
+/* Layer 1: Seasonal animation canvas (snowflakes / petals / birds / Canadian maple leaves) */
+.nu-hero-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  display: block;
+}
+
+/* Layer 2: Shared abstract transparent city skyline anchored along lower third */
 .nu-hero-skyline {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 12%;
-  height: 22%;
-  max-height: 108px;
-  z-index: 1;
+  bottom: 0;
+  height: 36%;
+  max-height: 175px;
+  z-index: 2;
   pointer-events: none;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 14%, rgba(0,0,0,0.8) 64%, transparent 94%);
-  mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 14%, rgba(0,0,0,0.8) 64%, transparent 94%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,1) 18%, rgba(0,0,0,1) 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,1) 18%, rgba(0,0,0,1) 100%);
 }
 .nu-hero-skyline picture {
   width: 100%;
@@ -10655,186 +10792,60 @@ body:has(.auth) .app-main {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 36% bottom;
+  object-position: center bottom;
   display: block;
-  opacity: 0.16;
+  opacity: 0.27;
   mix-blend-mode: multiply;
   transition: filter .55s ease, opacity .55s ease;
 }
-:root[data-season="winter"] .nu-hero-skyline img { opacity: 0.17; filter: none; }
-:root[data-season="spring"] .nu-hero-skyline img { opacity: 0.15; filter: hue-rotate(-32deg) saturate(1.1); }
-:root[data-season="summer"] .nu-hero-skyline img { opacity: 0.14; filter: sepia(0.55) hue-rotate(-10deg) saturate(1.15); }
-:root[data-season="fall"]   .nu-hero-skyline img { opacity: 0.16; filter: sepia(0.6) hue-rotate(-22deg) saturate(1.2); }
+:root[data-season="winter"] .nu-hero-skyline img { opacity: 0.27; filter: none; }
+:root[data-season="spring"] .nu-hero-skyline img { opacity: 0.24; filter: hue-rotate(-32deg) saturate(1.1); }
+:root[data-season="summer"] .nu-hero-skyline img { opacity: 0.22; filter: sepia(0.55) hue-rotate(-10deg) saturate(1.15); }
+:root[data-season="fall"]   .nu-hero-skyline img { opacity: 0.25; filter: sepia(0.6) hue-rotate(-22deg) saturate(1.2); }
 
 [data-theme="dark"] .nu-hero-skyline img {
   mix-blend-mode: normal;
-  opacity: 0.34;
-  filter: brightness(0.45) contrast(1.1);
+  opacity: 0.52;
+  filter: brightness(0.45) contrast(1.15);
 }
 
-/* Layer 2: Receding landscape, close-up semi-abstract right-side tree & seasonal ground */
-.nu-hero-landscape {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  overflow: hidden;
-}
-.nu-hero-landscape__svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Distant hills & foreground ground colors per season */
-.nu-hill-far, .nu-hill-mid, .nu-ground-base {
-  transition: fill .55s ease, opacity .55s ease;
-}
-:root[data-season="winter"] .nu-hill-far     { fill: #BBD4E8; opacity: 0.42; }
-:root[data-season="winter"] .nu-hill-mid     { fill: #D9E9F5; opacity: 0.64; }
-:root[data-season="winter"] .nu-ground-base  { fill: #F4F9FD; opacity: 0.92; }
-
-:root[data-season="spring"] .nu-hill-far     { fill: #8EC6AC; opacity: 0.32; }
-:root[data-season="spring"] .nu-hill-mid     { fill: #6FB594; opacity: 0.36; }
-:root[data-season="spring"] .nu-ground-base  { fill: #4E9976; opacity: 0.42; }
-
-:root[data-season="summer"] .nu-hill-far     { fill: #D6B77A; opacity: 0.30; }
-:root[data-season="summer"] .nu-hill-mid     { fill: #8FA85E; opacity: 0.32; }
-:root[data-season="summer"] .nu-ground-base  { fill: #6E8F47; opacity: 0.40; }
-
-:root[data-season="fall"]   .nu-hill-far     { fill: #C98B68; opacity: 0.34; }
-:root[data-season="fall"]   .nu-hill-mid     { fill: #B26A46; opacity: 0.36; }
-:root[data-season="fall"]   .nu-ground-base  { fill: #8E4A2A; opacity: 0.42; }
-
-[data-theme="dark"][data-season="winter"] .nu-hill-far    { fill: #1A334B; opacity: 0.55; }
-[data-theme="dark"][data-season="winter"] .nu-hill-mid    { fill: #244564; opacity: 0.65; }
-[data-theme="dark"][data-season="winter"] .nu-ground-base { fill: #C5DDF0; opacity: 0.28; }
-[data-theme="dark"][data-season="winter"] .nu-ground--winter { opacity: 0.34; }
-
-[data-theme="dark"][data-season="spring"] .nu-hill-far    { fill: #163327; opacity: 0.55; }
-[data-theme="dark"][data-season="spring"] .nu-hill-mid    { fill: #1C4233; opacity: 0.60; }
-[data-theme="dark"][data-season="spring"] .nu-ground-base { fill: #235440; opacity: 0.65; }
-
-[data-theme="dark"][data-season="summer"] .nu-hill-far    { fill: #3B2E16; opacity: 0.50; }
-[data-theme="dark"][data-season="summer"] .nu-hill-mid    { fill: #2D381C; opacity: 0.58; }
-[data-theme="dark"][data-season="summer"] .nu-ground-base { fill: #334321; opacity: 0.66; }
-
-[data-theme="dark"][data-season="fall"]   .nu-hill-far    { fill: #3C2217; opacity: 0.54; }
-[data-theme="dark"][data-season="fall"]   .nu-hill-mid    { fill: #4E291A; opacity: 0.60; }
-[data-theme="dark"][data-season="fall"]   .nu-ground-base { fill: #5C2F1C; opacity: 0.68; }
-
-/* Close-up semi-abstract tree on the right (faint & fading smoothly upwards) */
-.nu-tree-trunk {
-  fill: #243444;
-  opacity: 0.34;
-  transition: fill .55s ease, opacity .55s ease;
-}
-.nu-tree-branch {
-  stroke: #243444;
-  stroke-width: 4.2;
-  opacity: 0.28;
-  transition: stroke .55s ease, opacity .55s ease;
-}
-.nu-tree-frost {
-  stroke: #ffffff;
-  stroke-width: 2.2;
-  opacity: 0;
-  transition: opacity .55s ease;
-}
-:root[data-season="winter"] .nu-tree-frost  { opacity: 0.62; }
-:root[data-season="spring"] .nu-tree-trunk  { fill: #254033; opacity: 0.30; }
-:root[data-season="spring"] .nu-tree-branch { stroke: #254033; opacity: 0.25; }
-:root[data-season="summer"] .nu-tree-trunk  { fill: #47361E; opacity: 0.28; }
-:root[data-season="summer"] .nu-tree-branch { stroke: #47361E; opacity: 0.22; }
-:root[data-season="fall"]   .nu-tree-trunk  { fill: #432418; opacity: 0.32; }
-:root[data-season="fall"]   .nu-tree-branch { stroke: #432418; opacity: 0.26; }
-
-[data-theme="dark"] .nu-tree-trunk  { fill: #070E16; opacity: 0.56; }
-[data-theme="dark"] .nu-tree-branch { stroke: #0A1420; opacity: 0.48; }
-
-/* Seasonal canopy clusters */
-.nu-tree-canopy {
-  opacity: 0;
-  transition: opacity .6s ease;
-}
-:root[data-season="summer"] .nu-tree-canopy--summer { opacity: 0.24; fill: #4C7C3B; }
-:root[data-season="spring"] .nu-tree-canopy--spring { opacity: 0.28; }
-.nu-spring-leaf    { fill: #4E9C77; opacity: 0.72; }
-.nu-spring-blossom { fill: #F6B3C5; opacity: 0.85; }
-:root[data-season="fall"] .nu-tree-canopy--fall { opacity: 0.28; }
-.nu-fall-amber   { fill: #E28A24; opacity: 0.82; }
-.nu-fall-crimson { fill: #BF2A1A; opacity: 0.78; }
-.nu-fall-copper  { fill: #CF5B24; opacity: 0.80; }
-
-/* Seasonal foreground ground details (Snow / Grass / Spring Flowers / Maple Leaves) */
-.nu-ground-detail {
-  opacity: 0;
-  transition: opacity .55s ease;
-}
-:root[data-season="winter"] .nu-ground--winter { opacity: 1; }
-:root[data-season="summer"] .nu-ground--summer { opacity: 0.75; }
-:root[data-season="spring"] .nu-ground--spring { opacity: 0.92; }
-:root[data-season="fall"]   .nu-ground--fall   { opacity: 0.95; }
-
-.nu-grass-tufts  { stroke: #496D2E; stroke-width: 2.1; }
-.nu-spring-stems { stroke: #2F7D59; stroke-width: 1.7; }
-[data-theme="dark"] .nu-grass-tufts  { stroke: #6C9448; }
-[data-theme="dark"] .nu-spring-stems { stroke: #4DAA7E; }
-
-/* Layer 3: Seasonal animation canvas (snowflakes / petals / birds / maple leaves) */
-.nu-hero-fx {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 3;
-  pointer-events: none;
-  display: block;
-}
-
-/* Layer 4: Right-side Weather HUD Overlay */
+/* Layer 3: Open-Air Weather HUD directly on the hero canvas (no card box) */
 .nu-wx-hud {
   position: relative;
-  z-index: 4;
+  z-index: 3;
   justify-self: end;
   width: 100%;
-  max-width: 344px;
-  padding: 18px 20px 16px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.44);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.62);
-  box-shadow: 0 14px 36px rgba(15, 30, 45, 0.08);
+  max-width: 310px;
+  margin-top: -40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   color: var(--ink);
-  transition: background .4s ease, border-color .4s ease;
-}
-[data-theme="dark"] .nu-wx-hud {
-  background: rgba(10, 20, 32, 0.48);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
 }
 .nu-wx-hud__top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 7px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: .04em;
+  letter-spacing: .06em;
+  text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .nu-wx-hud__loc {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.nu-wx-hud__sep {
+  opacity: 0.5;
 }
 .nu-wx-hud__date {
   white-space: nowrap;
@@ -10843,6 +10854,7 @@ body:has(.auth) .app-main {
 .nu-wx-hud__main {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 14px;
   margin-bottom: 16px;
   transition: opacity .15s ease, transform .15s ease;
@@ -10852,8 +10864,8 @@ body:has(.auth) .app-main {
   transform: translateY(2px);
 }
 .nu-wx-hud__icon {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   color: var(--accent);
   display: inline-flex;
@@ -10861,21 +10873,21 @@ body:has(.auth) .app-main {
   justify-content: center;
 }
 .nu-wx-hud__icon svg {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   display: block;
 }
 .nu-wx-hud__temp {
-  font-size: clamp(2.65rem, 3.6vw, 3.35rem);
+  font-size: clamp(3rem, 4.2vw, 4rem);
   font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
   color: var(--ink);
   flex-shrink: 0;
 }
 .nu-wx-hud__info {
   min-width: 0;
-  flex: 1;
+  text-align: left;
 }
 .nu-wx-hud__cond {
   font-size: 0.95rem;
@@ -10891,35 +10903,24 @@ body:has(.auth) .app-main {
   line-height: 1.3;
 }
 
-/* 3-day subtle date slider */
+/* Minimal borderless 3-day date slider with sliding underline indicator */
 .nu-wx-hud__slider {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  padding: 3px;
-  border-radius: 14px;
-  background: rgba(15, 30, 45, 0.06);
-  border: 1px solid rgba(15, 30, 45, 0.06);
-}
-[data-theme="dark"] .nu-wx-hud__slider {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.08);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  padding-top: 10px;
 }
 .nu-wx-hud__thumb {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 3);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 2px 8px rgba(15, 30, 45, 0.10);
+  top: -1px;
+  left: 0;
+  height: 2px;
+  width: calc(100% / 3);
+  border-radius: 99px;
+  background: var(--accent);
   transition: transform .26s cubic-bezier(.22, 1, .36, 1);
   pointer-events: none;
-}
-[data-theme="dark"] .nu-wx-hud__thumb {
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 .nu-wx-hud__day {
   position: relative;
@@ -10927,19 +10928,20 @@ body:has(.auth) .app-main {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 6px 4px;
-  border-radius: 11px;
+  padding: 4px 2px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
   color: var(--muted);
-  transition: color .2s ease;
+  opacity: 0.72;
+  transition: color .2s ease, opacity .2s ease;
 }
 .nu-wx-hud__day:hover,
 .nu-wx-hud__day.is-active {
   color: var(--ink);
+  opacity: 1;
 }
 .nu-wx-hud__day-name {
   font-size: 11px;
@@ -10949,31 +10951,81 @@ body:has(.auth) .app-main {
 .nu-wx-hud__day-date {
   font-size: 10px;
   font-weight: 500;
-  opacity: 0.78;
+  opacity: 0.8;
   line-height: 1.2;
 }
 
 @media (max-width: 900px) {
   .nu-wx-hud {
     justify-self: start;
-    max-width: 380px;
+    max-width: 320px;
+    margin-top: 0;
+  }
+  .nu-wx-hud__top,
+  .nu-wx-hud__main {
+    justify-content: flex-start;
   }
 }
 @media (max-width: 768px) {
   .page-landing .nu-v4-hero--scene {
-    padding: 86px 18px 88px !important;
+    padding: 86px 18px 96px !important;
   }
   .nu-hero-skyline {
-    bottom: 10%;
-    height: 18%;
-    max-height: 82px;
+    height: 30%;
+    max-height: 118px;
+  }
+  .nu-hero-skyline img {
+    opacity: 0.20;
   }
   .nu-wx-hud {
     max-width: 100%;
-    padding: 15px 16px 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-season="summer"] .nu-hero-sun { animation: none; }
   .nu-wx-hud__thumb { transition: none; }
+}
+
+/* Mobile header inside hero curves: pull icons off curved edges & keep app name visible */
+@media (max-width: 768px) {
+  .topnav .brand .logo__text {
+    display: inline !important;
+    font-size: 0.92rem !important;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .topnav .brand .logo {
+    gap: 7px;
+  }
+  .topnav .brand .logo-mark {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .page-landing .topnav,
+  .has-framed-hero .topnav {
+    top: 34px !important;
+  }
+  .page-landing .topnav .topnav__inner,
+  .has-framed-hero .topnav .topnav__inner {
+    padding-inline: 36px !important;
+    height: 44px !important;
+  }
+  body:not(.page-landing):not(.has-framed-hero):not(.is-auth-screen):not(.is-console):not(:has(.nu-dash-shell)) .topnav {
+    top: 34px !important;
+  }
+  body:not(.page-landing):not(.has-framed-hero):not(.is-auth-screen):not(.is-console):not(:has(.nu-dash-shell)) .topnav__inner {
+    padding-inline: 34px !important;
+  }
+  .page-landing .nu-v4-hero--scene,
+  .page-landing .nu-v4-hero {
+    padding-top: 98px !important;
+  }
+  .has-framed-hero .sv-hero {
+    padding-top: 96px !important;
+  }
+}
+@media (max-width: 390px) {
+  .topnav .brand .logo__text {
+    font-size: 0.82rem !important;
+  }
 }

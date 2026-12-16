@@ -134,6 +134,7 @@ $bodyClass = [
   <script src="<?= nu_asset('public/assets/vendor/chart.umd.js') ?>" defer></script>
 <?php endif; ?>
   <script src="<?= nu_asset('public/assets/app.js') ?>" defer></script>
+  <script src="<?= nu_asset('public/assets/hero-seasons.js') ?>" defer></script>
 <?php if (function_exists('nu_recaptcha_enabled') && nu_recaptcha_enabled()): ?>
   <meta name="recaptcha-site-key" content="<?= nu_e(nu_recaptcha_site_key()) ?>">
   <script src="https://www.google.com/recaptcha/api.js?render=<?= rawurlencode(nu_recaptcha_site_key()) ?>" async defer></script>

@@ -49,6 +49,7 @@ function sv_premium($sv, $visit) {
 $GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
 $svHero = $sv;
+$svHeroSlug = $slug;
 $svHeroLocked = $locked;
 include __DIR__ . '/../includes/service_hero.php';
 ?>

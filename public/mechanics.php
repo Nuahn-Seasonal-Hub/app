@@ -19,6 +19,7 @@ if (mk_ready()) {
 $GLOBALS['nuFramedHero'] = true;
 include_once("../includes/header.php");
 $svHero = nu_fixture('services')['mobile-mechanics'] ?? null;
+$svHeroSlug = 'mobile-mechanics';
 $svHeroLocked = false;
 include __DIR__ . '/../includes/service_hero.php';
 ?>
