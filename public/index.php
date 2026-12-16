@@ -36,11 +36,20 @@ $sm = $seasonMeta[$nuSeason ?? 'winter'] ?? $seasonMeta['winter'];
 ?>
 <div class="wrap nu-v4-wrap">
   <div class="nu-v4-frame">
-    <section class="nu-v4-hero">
+    <section class="nu-v4-hero nu-v4-hero--scene">
+      <div class="nu-hero-sky" aria-hidden="true"></div>
+      <div class="nu-hero-sun" aria-hidden="true"></div>
+      <canvas class="nu-hero-fx" id="nuHeroFx" aria-hidden="true"></canvas>
+      <div class="nu-hero-skyline" aria-hidden="true">
+        <picture>
+          <source srcset="<?= nu_e(nu_url('public/assets/img/hero/city-skyline.webp')) ?>" type="image/webp">
+          <img src="<?= nu_e(nu_url('public/assets/img/hero/city-skyline.png')) ?>" alt="" decoding="async">
+        </picture>
+      </div>
       <div class="nu-v4-hero__grid">
         <div>
-          <div class="nu-v4-eyebrow">EVERY SEASON &middot; ONE TRUSTED HUB &middot; <?= nu_e($sm['label']) ?></div>
-          <h1 class="nu-v4-title">Effortless Home<br><span><?= nu_e($sm['title2']) ?></span> On Demand</h1>
+          <div class="nu-v4-eyebrow">EVERY SEASON &middot; ONE TRUSTED HUB &middot; <span data-hero-season-label><?= nu_e($sm['label']) ?></span></div>
+          <h1 class="nu-v4-title">Effortless Home<br><span data-hero-season-title><?= nu_e($sm['title2']) ?></span> On Demand</h1>
           <p class="nu-v4-lead">Connect with vetted local pros for snow clearing, mobile mechanics, and year-round seasonal care &mdash; with escrow protection and photo proof.</p>
           <div class="lhero__actions">
             <a class="nu-cta-pill" href="#services">
@@ -53,25 +62,9 @@ $sm = $seasonMeta[$nuSeason ?? 'winter'] ?? $seasonMeta['winter'];
             </a>
           </div>
         </div>
-
-        <div>
-          <a class="nu-spot-card" href="<?= nu_e(nu_book_url('snow-removal')) ?>">
-            <div class="nu-spot-card__top">
-              <div>
-                <span class="nu-pill">Next Available</span>
-                <div class="nu-spot-card__title"><?= nu_e($sm['feat']) ?></div>
-                <div class="nu-spot-card__sub"><?= nu_lucide('map-pin', 14) ?> <?= nu_e($weather['city'] ?? 'Edmonton, AB') ?> &middot; Today</div>
-              </div>
-              <span class="nu-spot-card__go" aria-hidden="true"><?= nu_lucide('arrow-right', 15) ?></span>
-            </div>
-            <div class="nu-spot-card__foot">
-              <span class="nu-tabnums">Est. $75 &ndash; $110 CAD</span>
-              <span class="nu-spot-card__rate nu-tabnums"><?= nu_lucide('star', 13) ?> 4.9 (124)</span>
-            </div>
-          </a>
-        </div>
       </div>
     </section>
+    <script src="<?= nu_e(nu_asset('public/assets/hero-seasons.js')) ?>" defer></script>
 
 <?php
 $isProviderUser = isRole('provider');

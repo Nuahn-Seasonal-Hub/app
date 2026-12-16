@@ -10552,3 +10552,142 @@ body:has(.auth) .app-main {
 [data-theme="dark"] .nu-ws__side-nav a.is-on .nu-ws__side-badge {
   background: rgba(20, 23, 31, .14);
 }
+
+/* ==========================================================================
+   Landing Hero Seasonal Scene (Abstract Sky + Shared City Skyline + FX)
+   ========================================================================== */
+.nu-v4-hero--scene {
+  isolation: isolate;
+  padding: clamp(114px, 11vw, 144px) clamp(22px, 4vw, 48px) clamp(118px, 12vw, 156px);
+  transition: background .55s ease;
+}
+.nu-v4-hero--scene .nu-v4-hero__grid {
+  position: relative;
+  z-index: 3;
+  grid-template-columns: minmax(0, 620px);
+}
+
+/* Layer 1: Subtle seasonal abstract sky image over the seasonal gradient */
+.nu-hero-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  opacity: 0.62;
+  transition: opacity .55s ease;
+}
+:root[data-season="winter"] .nu-hero-sky { background-image: url('img/hero/sky-winter.webp'); opacity: 0.60; }
+:root[data-season="spring"] .nu-hero-sky { background-image: url('img/hero/sky-spring.webp'); opacity: 0.62; }
+:root[data-season="summer"] .nu-hero-sky { background-image: url('img/hero/sky-summer.webp'); opacity: 0.72; }
+:root[data-season="fall"]   .nu-hero-sky { background-image: url('img/hero/sky-fall.webp');   opacity: 0.62; }
+
+[data-theme="dark"] .nu-hero-sky {
+  opacity: 0.16;
+  mix-blend-mode: soft-light;
+}
+
+/* Layer 1b: Warm golden summer sunlight rays (Summer only) */
+.nu-hero-sun {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .65s ease;
+  background:
+    radial-gradient(circle at 86% 14%, rgba(255, 248, 214, 0.85) 0%, rgba(255, 224, 130, 0.42) 22%, rgba(255, 205, 92, 0) 56%),
+    conic-gradient(from 200deg at 86% 14%,
+      rgba(255, 240, 175, 0) 0deg,
+      rgba(255, 240, 175, 0.24) 14deg,
+      rgba(255, 240, 175, 0) 28deg,
+      rgba(255, 240, 175, 0.18) 44deg,
+      rgba(255, 240, 175, 0) 60deg,
+      rgba(255, 240, 175, 0.22) 78deg,
+      rgba(255, 240, 175, 0) 96deg,
+      rgba(255, 240, 175, 0) 360deg);
+}
+:root[data-season="summer"] .nu-hero-sun {
+  opacity: 1;
+  animation: nuSunBreathe 8s ease-in-out infinite alternate;
+}
+[data-theme="dark"][data-season="summer"] .nu-hero-sun {
+  opacity: 0.34;
+}
+@keyframes nuSunBreathe {
+  0%   { transform: scale(1) translate3d(0, 0, 0); opacity: 0.85; }
+  100% { transform: scale(1.04) translate3d(-6px, 4px, 0); opacity: 1; }
+}
+
+/* Layer 2: Seasonal animation canvas (snowflakes / petals / birds / leaves) */
+.nu-hero-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  display: block;
+}
+
+/* Layer 3: Shared abstract transparent city skyline anchored along lower third */
+.nu-hero-skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  max-height: 175px;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,1) 18%, rgba(0,0,0,1) 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,1) 18%, rgba(0,0,0,1) 100%);
+}
+.nu-hero-skyline picture {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.nu-hero-skyline img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  display: block;
+  opacity: 0.27;
+  mix-blend-mode: multiply;
+  transition: filter .55s ease, opacity .55s ease;
+}
+:root[data-season="winter"] .nu-hero-skyline img { opacity: 0.27; filter: none; }
+:root[data-season="spring"] .nu-hero-skyline img { opacity: 0.24; filter: hue-rotate(-32deg) saturate(1.1); }
+:root[data-season="summer"] .nu-hero-skyline img { opacity: 0.22; filter: sepia(0.55) hue-rotate(-10deg) saturate(1.15); }
+:root[data-season="fall"]   .nu-hero-skyline img { opacity: 0.25; filter: sepia(0.6) hue-rotate(-22deg) saturate(1.2); }
+
+[data-theme="dark"] .nu-hero-skyline img {
+  mix-blend-mode: normal;
+  opacity: 0.52;
+  filter: brightness(0.45) contrast(1.15);
+}
+
+@media (max-width: 768px) {
+  .page-landing .nu-v4-hero--scene {
+    padding: 86px 18px 96px !important;
+  }
+  .nu-hero-skyline {
+    height: 30%;
+    max-height: 118px;
+  }
+  .nu-hero-skyline img {
+    opacity: 0.20;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-season="summer"] .nu-hero-sun { animation: none; }
+}
