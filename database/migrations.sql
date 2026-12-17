@@ -1075,3 +1075,13 @@ SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_S
 PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
 SET @nu_sql := IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_live_tracking' AND COLUMN_NAME = 'last_event_at') = 0, "ALTER TABLE `task_live_tracking` ADD COLUMN `last_event_at` datetime DEFAULT NULL", 'DO 0');
 PREPARE nu_stmt FROM @nu_sql; EXECUTE nu_stmt; DEALLOCATE PREPARE nu_stmt;
+
+-- Provider consent is independent of the first GPS sample.
+CREATE TABLE IF NOT EXISTS `task_tracking_consent` (
+  `task_id` int NOT NULL,
+  `contractor_id` int NOT NULL,
+  `paused` tinyint(1) NOT NULL,
+  `generation` int unsigned NOT NULL,
+  PRIMARY KEY (`task_id`),
+  CONSTRAINT `fk_ttc_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

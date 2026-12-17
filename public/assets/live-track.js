@@ -402,6 +402,18 @@
       }
     }
 
+    function clearVehicle() {
+      if (animRaf !== null) cancelAnimationFrame(animRaf);
+      animRaf = null;
+      curPos = targetPos = animStartPos = null;
+      lastPolylineStr = null;
+      hasFittedRoute = false;
+      if (gVehMarker) { gVehMarker.map = null; gVehMarker = null; }
+      if (gPolyline) { gPolyline.setMap(null); gPolyline = null; }
+      if (lVehMarker) { lMap.removeLayer(lVehMarker); lVehMarker = null; }
+      if (lPolyline) { lMap.removeLayer(lPolyline); lPolyline = null; }
+    }
+
     function updateEtaUi(snap) {
       if (!snap || !snap.tracking) return;
       var tr = snap.tracking;
@@ -419,6 +431,21 @@
             : 'Job location pin.';
         }
         if (recenterBtn) recenterBtn.hidden = true;
+        return;
+      }
+
+      if (tr.sharing_paused) {
+        if (recenterBtn) recenterBtn.hidden = true;
+        if (etaBox) etaBox.hidden = false;
+        if (etaBadgeEl) {
+          etaBadgeEl.classList.add('is-stale');
+          etaBadgeEl.classList.remove('is-arriving');
+          etaBadgeEl.textContent = 'Paused';
+        }
+        if (etaValEl) etaValEl.textContent = 'En route';
+        if (etaSubEl) etaSubEl.textContent = 'Live arrival updates are paused.';
+        if (statusSubEl) statusSubEl.textContent = 'Location sharing paused';
+        if (noteEl) noteEl.textContent = 'Provider paused live GPS sharing';
         return;
       }
 
@@ -465,16 +492,25 @@
         if (recenterBtn) recenterBtn.hidden = true;
         if (etaBadgeEl) {
           etaBadgeEl.classList.add('is-stale');
+          etaBadgeEl.classList.remove('is-arriving');
           etaBadgeEl.textContent = 'Waiting';
         }
-        if (etaValEl && tr.eta_label) etaValEl.textContent = '~' + tr.eta_label;
+        if (etaValEl) etaValEl.textContent = tr.eta_label ? '~' + tr.eta_label : 'En route';
+        if (statusSubEl) statusSubEl.textContent = 'Heading to job location';
         if (etaSubEl) etaSubEl.textContent = 'Waiting for provider GPS signal…';
         if (noteEl) noteEl.textContent = 'Provider is on the way · waiting for live GPS signal';
       }
     }
 
+    var mostRecentSnap = initialSnap;
+    var syncProvider = null;
     function applySnapshot(snap) {
       if (!snap || !snap.ok) return;
+      var currentGen = mostRecentSnap && mostRecentSnap.tracking && mostRecentSnap.tracking.sharing_generation;
+      var incomingGen = snap.tracking && snap.tracking.sharing_generation;
+      if (Number.isInteger(currentGen) && Number.isInteger(incomingGen) && incomingGen < currentGen) return;
+      mostRecentSnap = snap;
+      if (syncProvider) syncProvider(snap);
 
       // Fire browser desktop + toast alert for any newly received milestone (client & staff view)
       if (role !== 'contractor' && snap.last_event) {
@@ -507,6 +543,8 @@
           renderPolyline(tr.route_polyline, tr.lat, tr.lng);
         }
         fitToRoute(false);
+      } else {
+        clearVehicle();
       }
     }
 
@@ -531,7 +569,7 @@
       L.marker([destLat, destLng], { icon: homeIcon, keyboard: false }).addTo(lMap);
       lMap.on('dragstart zoomstart', function () { userInteracted = true; });
 
-      if (initialSnap) applySnapshot(initialSnap);
+      if (mostRecentSnap) applySnapshot(mostRecentSnap);
     }
 
     function mountGoogle() {
@@ -584,7 +622,7 @@
           if (hasFittedRoute) userInteracted = true;
         });
 
-        if (initialSnap) applySnapshot(initialSnap);
+        if (mostRecentSnap) applySnapshot(mostRecentSnap);
       }).catch(function () {
         mountLeaflet();
       });
@@ -648,10 +686,26 @@
     // ---------- Provider GPS Broadcaster (when role === 'contractor' && status === 'on_the_way') ----------
     if (role === 'contractor' && status === 'on_the_way' && shareBar) {
       var watchId = null;
-      var sharingEnabled = true;
+      var sharingEnabled = false;
+      var initialized = false;
+      var generation = null;
+      var watchCycle = 0;
+      var changing = false;
       var lastSentAt = 0;
       var lastSentCoords = null;
       var pingInFlight = false;
+      // If Pause could not reach the server, keep this browser stopped across a reload.
+      var pendingKey = 'nuahn.tracking.pause-pending.' + taskId;
+      var pendingPause = false;
+      try { pendingPause = localStorage.getItem(pendingKey) === '1'; } catch (_) {}
+
+      function rememberPause(pending) {
+        pendingPause = pending;
+        try {
+          if (pending) localStorage.setItem(pendingKey, '1');
+          else localStorage.removeItem(pendingKey);
+        } catch (_) {}
+      }
 
       function setShareUi(state, msg) {
         if (shareDotEl) {
@@ -660,37 +714,17 @@
         }
         if (shareMsgEl && msg) shareMsgEl.textContent = msg;
         if (shareToggleBtn) {
-          shareToggleBtn.textContent = sharingEnabled ? 'Pause sharing' : 'Resume sharing';
+          shareToggleBtn.textContent = pendingPause ? 'Retry Pause' : (sharingEnabled ? 'Pause sharing' : 'Resume sharing');
           shareToggleBtn.setAttribute('aria-pressed', sharingEnabled ? 'true' : 'false');
+          shareToggleBtn.disabled = changing || (!pendingPause && !Number.isInteger(generation)) || status !== 'on_the_way';
         }
         if (shareRetryBtn) {
-          shareRetryBtn.hidden = state !== 'warn';
+          shareRetryBtn.hidden = !sharingEnabled || state !== 'warn';
         }
       }
 
-      function sendPing(pos, force) {
-        if (!sharingEnabled || pingInFlight || !pos || !pos.coords) return;
-        var lat = pos.coords.latitude;
-        var lng = pos.coords.longitude;
-        var now = Date.now();
-        var moved = lastSentCoords ? haversineMeters(lastSentCoords.lat, lastSentCoords.lng, lat, lng) : 9999;
-
-        if (!force && (now - lastSentAt) < 4000 && !(moved >= 15 && (now - lastSentAt) >= 2000)) {
-          return;
-        }
-
-        pingInFlight = true;
-        var payload = {
-          action: 'ping',
-          task_id: taskId,
-          lat: lat,
-          lng: lng,
-          heading: (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading)) ? pos.coords.heading : null,
-          speed_mps: (typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed)) ? pos.coords.speed : null,
-          accuracy_m: (typeof pos.coords.accuracy === 'number' && !isNaN(pos.coords.accuracy)) ? pos.coords.accuracy : null
-        };
-
-        fetch(apiUrl, {
+      function postTracking(payload) {
+        return fetch(apiUrl, {
           method: 'POST',
           credentials: 'same-origin',
           headers: {
@@ -698,108 +732,156 @@
             'X-CSRF-Token': csrf,
             'Accept': 'application/json'
           },
-          body: JSON.stringify(payload)
-        })
-          .then(function (r) { return r.json().catch(function () { return null; }); })
-          .then(function (data) {
-            if (data && data.ok) {
-              lastSentAt = Date.now();
-              lastSentCoords = { lat: lat, lng: lng };
-              applySnapshot(data);
-              var tr = data.tracking || {};
-              var etaMsg = tr.eta_label ? (' · ETA ' + tr.eta_label) : '';
-              var accMsg = tr.accuracy_m ? (' (±' + tr.accuracy_m + 'm)') : '';
-              setShareUi('live', 'Sharing live GPS with client' + etaMsg + accMsg);
-            } else if (data && data.error) {
-              setShareUi('warn', data.error);
-            }
-          })
-          .catch(function () {
-            setShareUi('warn', 'Connection hiccup — retrying GPS sync…');
-          })
-          .finally(function () {
-            pingInFlight = false;
-          });
+          body: JSON.stringify(Object.assign({ task_id: taskId }, payload))
+        }).then(function (r) { return r.json(); });
       }
 
-      function stopWatching(notifyServer) {
+      function sendPing(pos, force, cycle) {
+        if (!sharingEnabled || cycle !== watchCycle || pingInFlight || !pos || !pos.coords) return;
+        var lat = pos.coords.latitude;
+        var lng = pos.coords.longitude;
+        var now = Date.now();
+        var moved = lastSentCoords ? haversineMeters(lastSentCoords.lat, lastSentCoords.lng, lat, lng) : 9999;
+        if (!force && (now - lastSentAt) < 4000 && !(moved >= 15 && (now - lastSentAt) >= 2000)) return;
+
+        pingInFlight = true;
+        postTracking({
+          action: 'ping',
+          sharing_generation: generation,
+          lat: lat,
+          lng: lng,
+          heading: Number.isFinite(pos.coords.heading) ? pos.coords.heading : null,
+          speed_mps: Number.isFinite(pos.coords.speed) ? pos.coords.speed : null,
+          accuracy_m: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
+        }).then(function (data) {
+          if (cycle !== watchCycle || !sharingEnabled) return;
+          if (data && data.tracking) applySnapshot(Object.assign({}, data, { ok: true }));
+          if (cycle !== watchCycle || !sharingEnabled) return;
+          if (data && data.ok && data.tracking && data.tracking.active) {
+            lastSentAt = Date.now();
+            lastSentCoords = { lat: lat, lng: lng };
+            var tr = data.tracking;
+            setShareUi('live', 'Sharing live GPS with client' + (tr.eta_label ? ' · ETA ' + tr.eta_label : ''));
+          } else {
+            setShareUi('warn', (data && data.error) || 'Could not send GPS update.');
+          }
+        }).catch(function () {
+          if (cycle === watchCycle && sharingEnabled) setShareUi('warn', 'Connection hiccup. Retrying GPS sync…');
+        }).finally(function () {
+          if (cycle === watchCycle) pingInFlight = false;
+        });
+      }
+
+      function stopWatching() {
+        watchCycle++;
+        pingInFlight = false;
         if (watchId !== null && navigator.geolocation) {
           navigator.geolocation.clearWatch(watchId);
           watchId = null;
         }
-        if (notifyServer) {
-          fetch(apiUrl, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRF-Token': csrf,
-              'Accept': 'application/json'
-            },
-            body: JSON.stringify({ action: 'stop', task_id: taskId })
-          }).then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (data) { if (data) applySnapshot(data); })
-            .catch(function () {});
-        }
       }
 
       function startWatching() {
+        if (!sharingEnabled || pendingPause || !Number.isInteger(generation) || status !== 'on_the_way') return;
         if (!navigator.geolocation) {
           setShareUi('warn', 'This browser does not support GPS location sharing.');
           return;
         }
         if (watchId !== null) return;
+        var cycle = watchCycle;
+        lastSentAt = 0;
+        lastSentCoords = null;
         setShareUi('live', 'Acquiring GPS signal…');
-        navigator.geolocation.getCurrentPosition(
-          function (pos) { sendPing(pos, true); },
-          function (err) {
-            if (err && err.code === 1) {
-              setShareUi('warn', 'Location permission denied. Allow location access in your browser to share live ETA.');
-            } else {
-              setShareUi('warn', 'Waiting for GPS fix…');
-            }
-          },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
-        );
-        watchId = navigator.geolocation.watchPosition(
-          function (pos) { sendPing(pos, false); },
-          function (err) {
-            if (err && err.code === 1) {
-              setShareUi('warn', 'Location permission denied. Tap Retry after enabling location.');
-            }
-          },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 4000 }
-        );
+        function gpsError(err) {
+          if (cycle !== watchCycle || !sharingEnabled) return;
+          setShareUi('warn', err && err.code === 1
+            ? 'Location permission denied. Tap Retry after enabling location.'
+            : 'Waiting for GPS fix…');
+        }
+        navigator.geolocation.getCurrentPosition(function (pos) { sendPing(pos, true, cycle); }, gpsError,
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+        watchId = navigator.geolocation.watchPosition(function (pos) { sendPing(pos, false, cycle); }, gpsError,
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 4000 });
       }
+
+      function changeSharing(pause) {
+        if (changing) return;
+        changing = true;
+        sharingEnabled = false;
+        stopWatching();
+        if (pause) rememberPause(true);
+        setShareUi('paused', pause ? 'Pausing location sharing…' : 'Resuming location sharing…');
+        postTracking({ action: pause ? 'stop' : 'resume', sharing_generation: generation }).then(function (data) {
+          var tr = data && data.tracking;
+          if (tr) applySnapshot(Object.assign({}, data, { ok: true }));
+          changing = false;
+          if (!data || !data.ok || !tr || !Number.isInteger(tr.sharing_generation)
+              || tr.sharing_generation !== generation || tr.sharing_paused !== pause) {
+            setShareUi('warn', pause ? 'GPS stopped here, but Pause could not be confirmed. Tap Retry Pause.' : 'GPS is still off. Check the connection and tap Resume again.');
+            return;
+          }
+          initialized = true;
+          if (pause) {
+            rememberPause(false);
+            setShareUi('paused', 'Live location sharing paused. Tap Resume sharing anytime.');
+          } else {
+            sharingEnabled = true;
+            startWatching();
+          }
+        }).catch(function () {
+          changing = false;
+          setShareUi('warn', pause ? 'GPS stopped here, but Pause could not be confirmed. Tap Retry Pause.' : 'GPS is still off. Tap Resume to try again.');
+        });
+      }
+
+      syncProvider = function (snap) {
+        var tr = snap.tracking;
+        if (snap.status !== 'on_the_way') {
+          sharingEnabled = false;
+          stopWatching();
+          return;
+        }
+        if (!tr || !Number.isInteger(tr.sharing_generation)) return;
+        var previousGen = generation;
+        generation = tr.sharing_generation;
+        if (changing) return;
+        if (pendingPause) return;
+        if (tr.sharing_paused || (initialized && generation !== previousGen)) {
+          initialized = true;
+          sharingEnabled = false;
+          stopWatching();
+          setShareUi('paused', 'Live location sharing is off here. Tap Resume sharing to restart.');
+        } else if (!initialized) {
+          initialized = true;
+          sharingEnabled = true;
+          startWatching();
+        }
+      };
 
       if (shareToggleBtn) {
         shareToggleBtn.addEventListener('click', function () {
-          sharingEnabled = !sharingEnabled;
-          if (sharingEnabled) {
-            startWatching();
-          } else {
-            stopWatching(true);
-            setShareUi('paused', 'Live location sharing paused. Tap Resume sharing anytime.');
-          }
+          changeSharing(pendingPause || sharingEnabled);
         });
       }
-
       if (shareRetryBtn) {
         shareRetryBtn.addEventListener('click', function () {
-          sharingEnabled = true;
-          stopWatching(false);
+          if (!sharingEnabled || pendingPause || changing) return;
+          stopWatching();
           startWatching();
         });
       }
-
-      window.addEventListener('pagehide', function () {
-        if (watchId !== null && navigator.geolocation) {
-          navigator.geolocation.clearWatch(watchId);
-          watchId = null;
+      window.addEventListener('pagehide', stopWatching);
+      window.addEventListener('pageshow', function (ev) {
+        if (ev.persisted) {
+          sharingEnabled = false;
+          setShareUi('paused', 'GPS is off here. Tap Resume sharing to restart.');
+          pollNow();
         }
       });
 
-      startWatching();
+      setShareUi('paused', 'Checking location sharing status…');
+      if (mostRecentSnap) syncProvider(mostRecentSnap);
+      if (pendingPause) changeSharing(true);
     }
   }
 

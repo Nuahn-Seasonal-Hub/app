@@ -37,6 +37,11 @@ jobs:
       - name: Run security and marketplace regression tests
         run: php tests/security_and_marketplace_test.php
 
+      - name: Run live tracking regressions
+        run: |
+          php tests/live_tracking_test.php
+          node --test tests/live_tracking_browser_test.cjs
+
       - name: Verify no secret or local config files are tracked
         run: |
           set -e
