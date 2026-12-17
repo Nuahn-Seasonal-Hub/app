@@ -53,7 +53,7 @@ include_once __DIR__ . '/../includes/header.php';
         </li>
         <li data-s="3">
           <span class="ob-stepper__dot">3</span>
-          <span class="ob-stepper__lbl">Verify Phone</span>
+          <span class="ob-stepper__lbl">Verify Contact</span>
         </li>
       </ol>
 
@@ -63,6 +63,8 @@ include_once __DIR__ . '/../includes/header.php';
         <?= nu_csrf_field() ?>
         <input type="hidden" name="do" value="provider_step1">
         <input type="hidden" name="back" value="public/provider_onboarding.php?step=1">
+        <input type="hidden" name="verify_method" id="p-verify-method" value="sms">
+        <input type="hidden" name="skip_verify" id="p-skip-verify-in" value="0">
         <?= ob_bot_guard_fields() ?>
         <?= nu_recaptcha_field('register_provider') ?>
 
@@ -138,21 +140,41 @@ include_once __DIR__ . '/../includes/header.php';
           </div>
         </div>
 
-        <!-- SUB-STEP 3: Phone SMS OTP & Terms -->
+        <!-- SUB-STEP 3: Phone & Verification (SMS or Email Code, or Verify Later) -->
         <div class="ob-step-pane" data-pane="3" hidden>
           <div class="field">
-            <span class="label">Phone number &amp; SMS verification *</span>
+            <span class="label">Mobile phone number *</span>
             <div class="ob-phone-row">
-              <select class="input ob-cc" name="phone_code" id="p-cc" aria-label="Country code">
+              <select class="input ob-cc" name="phone_code" id="p-cc" aria-label="Country code" data-native-select="1">
                 <option value="+1" selected>+1</option>
               </select>
               <input type="tel" class="input" id="p-phone" name="phone" placeholder="780 555 1234" maxlength="16" autocomplete="tel-national" required>
             </div>
+          </div>
+
+          <div class="ob-mode-tabs" role="tablist" aria-label="Verification method" style="margin-bottom:14px">
+            <button type="button" class="ob-mode-tab is-active" role="tab" aria-selected="true" data-pmode="sms"><?= nu_lucide('smartphone', 14) ?> <span>Text code (SMS)</span></button>
+            <button type="button" class="ob-mode-tab" role="tab" aria-selected="false" data-pmode="email"><?= nu_lucide('mail', 14) ?> <span>Email code</span></button>
+          </div>
+
+          <div class="field" id="pSmsVerifyWrap">
+            <span class="label">6-digit SMS verification code</span>
             <div class="ob-otp-row">
-              <input type="text" class="input" id="p-otp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code" required>
+              <input type="text" class="input" id="p-otp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code">
               <button type="button" class="btn btn-outline" id="p-get-code">Send code</button>
             </div>
             <p class="hint" id="p-otp-status" aria-live="polite"></p>
+            <button type="button" class="btn btn-ghost btn-sm" id="p-switch-email-btn" hidden style="margin-top:4px;padding-left:0">Use Email code instead &rarr;</button>
+          </div>
+
+          <div class="field" id="pEmailVerifyWrap" hidden>
+            <span class="label">6-digit email verification code</span>
+            <p class="hint" id="p-email-target" style="margin:0 0 8px"></p>
+            <div class="ob-otp-row">
+              <input type="text" class="input" id="p-eotp" name="email_otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter 6-digit code">
+              <button type="button" class="btn btn-outline" id="p-get-ecode">Send code</button>
+            </div>
+            <p class="hint" id="p-eotp-status" aria-live="polite"></p>
           </div>
 
           <label class="mk-check ob-terms">
@@ -166,6 +188,8 @@ include_once __DIR__ . '/../includes/header.php';
               Create provider account <?= nu_icon('arrow-right') ?>
             </button>
           </div>
+
+          <button type="button" class="btn btn-ghost btn-sm btn-block mt-2" id="p-skip-verify-btn">Skip phone verification for now (verify later in Verification Hub)</button>
         </div>
       </form>
 
@@ -383,24 +407,99 @@ include_once __DIR__ . '/../includes/header.php';
 
     var otpBtn = document.getElementById('p-get-code');
     var otpIn  = document.getElementById('p-otp');
+    var eotpBtn = document.getElementById('p-get-ecode');
+    var eotpIn  = document.getElementById('p-eotp');
+    var eotpStatus = document.getElementById('p-eotp-status');
+    var emailTarget = document.getElementById('p-email-target');
+    var smsWrap = document.getElementById('pSmsVerifyWrap');
+    var emailWrap = document.getElementById('pEmailVerifyWrap');
+    var switchEmailBtn = document.getElementById('p-switch-email-btn');
+    var verifyMethodIn = document.getElementById('p-verify-method');
+    var skipVerifyIn = document.getElementById('p-skip-verify-in');
+    var skipVerifyBtn = document.getElementById('p-skip-verify-btn');
+    var pModeTabs = Array.from(form1.querySelectorAll('[data-pmode]'));
+    var phoneIn = document.getElementById('p-phone');
     var terms  = document.getElementById('p-terms');
     var submit = document.getElementById('p-submit');
     var status = document.getElementById('p-otp-status');
     var csrf   = form1.querySelector('input[name="_csrf"]');
     var timer  = null;
+    var etimer = null;
+
+    function phoneDigits(v) {
+      var d = String(v || '').replace(/\D+/g, '');
+      if (d.length === 11 && d[0] === '1') d = d.slice(1);
+      return d;
+    }
+
+    function setVerifyMode(mode) {
+      var isEmail = mode === 'email';
+      if (verifyMethodIn) verifyMethodIn.value = isEmail ? 'email' : 'sms';
+      if (skipVerifyIn) skipVerifyIn.value = '0';
+      if (smsWrap) smsWrap.hidden = isEmail;
+      if (emailWrap) emailWrap.hidden = !isEmail;
+      pModeTabs.forEach(function (t) {
+        var on = t.getAttribute('data-pmode') === (isEmail ? 'email' : 'sms');
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      if (isEmail && emailTarget) {
+        var emVal = (document.getElementById('p-email') ? document.getElementById('p-email').value.trim() : '');
+        emailTarget.textContent = emVal ? ('We’ll send a 6-digit code to ' + emVal + '.') : 'We’ll send a 6-digit code to your email address.';
+      }
+      syncSubmit();
+    }
+
+    pModeTabs.forEach(function (t) {
+      t.addEventListener('click', function () { setVerifyMode(t.getAttribute('data-pmode')); });
+    });
+    if (switchEmailBtn) {
+      switchEmailBtn.addEventListener('click', function () {
+        setVerifyMode('email');
+        if (eotpBtn && !eotpBtn.disabled) eotpBtn.click();
+      });
+    }
 
     function syncSubmit() {
-      var otpReady = /^\d{6}$/.test((otpIn.value || '').trim());
-      submit.disabled = !(otpReady && terms.checked);
+      var mode = verifyMethodIn ? verifyMethodIn.value : 'sms';
+      var codeVal = mode === 'email' ? (eotpIn ? eotpIn.value : '') : (otpIn ? otpIn.value : '');
+      var otpReady = /^\d{6}$/.test((codeVal || '').trim());
+      var hasPhone = phoneDigits(phoneIn ? phoneIn.value : '').length === 10;
+      submit.disabled = !(otpReady && hasPhone && terms.checked);
     }
-    otpIn.addEventListener('input', syncSubmit);
+    if (otpIn) otpIn.addEventListener('input', syncSubmit);
+    if (eotpIn) eotpIn.addEventListener('input', syncSubmit);
+    if (phoneIn) phoneIn.addEventListener('input', syncSubmit);
     terms.addEventListener('change', syncSubmit);
 
+    if (skipVerifyBtn) {
+      skipVerifyBtn.addEventListener('click', function () {
+        if (phoneDigits(phoneIn ? phoneIn.value : '').length !== 10) {
+          showErr('Enter a valid 10-digit mobile phone number first.');
+          if (phoneIn) phoneIn.focus();
+          return;
+        }
+        if (!terms.checked) {
+          showErr('Please confirm work authorization and agree to the Terms & Conditions first.');
+          terms.focus();
+          return;
+        }
+        showErr('');
+        if (verifyMethodIn) verifyMethodIn.value = 'skip';
+        if (skipVerifyIn) skipVerifyIn.value = '1';
+        if (otpIn) otpIn.value = '';
+        if (eotpIn) eotpIn.value = '';
+        submit.disabled = false;
+        if (form1.requestSubmit) { form1.requestSubmit(); } else { form1.submit(); }
+      });
+    }
+
     otpBtn.addEventListener('click', function () {
-      var phone = document.getElementById('p-phone').value.trim();
+      var phone = phoneIn.value.trim();
       var cc    = document.getElementById('p-cc').value;
       status.textContent = 'Sending code...';
       status.style.color = 'var(--muted)';
+      if (switchEmailBtn) switchEmailBtn.hidden = true;
       otpBtn.disabled = true;
 
       var fd = new FormData();
@@ -416,8 +515,9 @@ include_once __DIR__ . '/../includes/header.php';
         body: fd
       }).then(function (r) { return r.json(); }).then(function (data) {
         if (!data.ok) {
-          status.textContent = data.error || 'Could not send code.';
+          status.textContent = (data.error || 'Could not send SMS right now.') + ' You can verify with Email code instead or skip for now.';
           status.style.color = 'var(--danger)';
+          if (switchEmailBtn) switchEmailBtn.hidden = false;
           otpBtn.disabled = false;
           return;
         }
@@ -442,11 +542,72 @@ include_once __DIR__ . '/../includes/header.php';
           }
         }, 1000);
       }).catch(function () {
-        status.textContent = 'Network error. Please try again.';
+        status.textContent = 'Network error. Try Email code instead or skip verification for now.';
         status.style.color = 'var(--danger)';
+        if (switchEmailBtn) switchEmailBtn.hidden = false;
         otpBtn.disabled = false;
       });
     });
+
+    if (eotpBtn) {
+      eotpBtn.addEventListener('click', function () {
+        var em = (document.getElementById('p-email') ? document.getElementById('p-email').value.trim() : '');
+        var nm = (document.getElementById('p-name') ? document.getElementById('p-name').value.trim() : '');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+          showErr('Go back to Step 2 and enter a valid email address first.');
+          return;
+        }
+        eotpBtn.disabled = true;
+        eotpStatus.style.color = 'var(--muted)';
+        eotpStatus.textContent = 'Sending 6-digit code to ' + em + '…';
+
+        var fd = new FormData();
+        fd.append('_csrf', csrf ? csrf.value : '');
+        fd.append('do', 'email_otp_send');
+        fd.append('purpose', 'signup');
+        fd.append('email', em);
+        fd.append('name', nm);
+
+        fetch('<?= nu_e(nu_url('actions/onboarding.php')) ?>', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' },
+          body: fd
+        }).then(function (r) { return r.json(); }).then(function (data) {
+          if (!data.ok) {
+            eotpStatus.textContent = data.error || 'Could not send email code. You can skip verification and finish below.';
+            eotpStatus.style.color = 'var(--danger)';
+            eotpBtn.disabled = false;
+            return;
+          }
+          eotpStatus.style.color = 'var(--success)';
+          eotpStatus.textContent = data.sandbox && data.sandbox_code
+            ? 'Verification code: ' + data.sandbox_code
+            : '6-digit code sent to ' + data.email + '! Check your inbox.';
+          if (data.sandbox && data.sandbox_code && eotpIn && !eotpIn.value) {
+            eotpIn.value = data.sandbox_code;
+            syncSubmit();
+          }
+          if (eotpIn) eotpIn.focus();
+          var secs = 30;
+          eotpBtn.textContent = 'Resend (' + secs + 's)';
+          clearInterval(etimer);
+          etimer = setInterval(function () {
+            secs--;
+            if (secs <= 0) {
+              clearInterval(etimer);
+              eotpBtn.disabled = false;
+              eotpBtn.textContent = 'Resend Code';
+            } else {
+              eotpBtn.textContent = 'Resend (' + secs + 's)';
+            }
+          }, 1000);
+        }).catch(function () {
+          eotpStatus.textContent = 'Network error. You can skip verification and verify later in Verification Hub.';
+          eotpStatus.style.color = 'var(--danger)';
+          eotpBtn.disabled = false;
+        });
+      });
+    }
   }
 
   var avIn = document.getElementById('ob-avatar-input');

@@ -46,8 +46,8 @@ include "../includes/header.php";
         <?php endif; ?>
       <?php endif; ?>
 
-      <!-- Role switcher: 3-step Client Signup Wizard vs 3-step Provider Onboarding Wizard -->
-      <fieldset class="field ob-fieldset">
+      <!-- Role switcher: 3-step Client Signup Wizard vs 3-step Provider Onboarding Wizard (Step 1 only) -->
+      <fieldset class="field ob-fieldset" id="roleSwitcherField">
         <legend class="label">I want to</legend>
         <div class="roles">
           <label class="role-opt"><input type="radio" name="reg_mode" value="client" checked><span><?= nu_lucide('briefcase', 15) ?> Hire help</span></label>
@@ -270,7 +270,7 @@ include "../includes/header.php";
       </div>
 
       <div class="nu-auth-foot">
-        <p class="auth-alt">Already have an account? <a href="login.php<?= $next !== '' ? '?next=' . rawurlencode($next) : '' ?>">Sign in</a> &middot; <a href="provider_onboarding.php">Become a provider</a></p>
+        <p class="auth-alt">Already have an account? <a href="login.php<?= $next !== '' ? '?next=' . rawurlencode($next) : '' ?>">Sign in</a><span id="regProviderFootLink"> &middot; <a href="provider_onboarding.php">Become a provider</a></span></p>
         <div class="nu-rc-note"><?= nu_lucide('shield-check', 13) ?> <span>Protected by Google reCAPTCHA v3</span></div>
       </div>
     </div>
@@ -478,9 +478,21 @@ include "../includes/header.php";
     }
   }
 
+  var roleSwitcher = document.getElementById('roleSwitcherField');
+  var provFootLink = document.getElementById('regProviderFootLink');
+  var headSub      = document.querySelector('.auth-card__head p');
+  var headSubOrig  = headSub ? headSub.textContent : '';
+
   function goTo(step) {
     currentStep = step;
     if (step === 3) prepareStep3();
+    if (roleSwitcher) roleSwitcher.hidden = (step !== 1);
+    if (provFootLink) provFootLink.hidden = (step !== 1);
+    if (headSub) {
+      if (step === 1) headSub.textContent = headSubOrig;
+      else if (step === 2) headSub.textContent = 'Client account · Tell us where you usually need help.';
+      else headSub.textContent = 'Client account · Review and finish creating your account.';
+    }
     panes.forEach(function (p) { p.hidden = Number(p.dataset.pane) !== step; });
     dots.forEach(function (d) {
       var n = Number(d.dataset.s);

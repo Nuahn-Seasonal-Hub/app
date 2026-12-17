@@ -5774,6 +5774,10 @@ body:not(.page-landing):not(.has-framed-hero) .topnav__inner {
   .grecaptcha-badge {
     bottom: calc(var(--tab-h, 64px) + var(--safe-b, 0px) + 12px) !important;
   }
+  body.is-auth-screen .grecaptcha-badge,
+  body:has(.auth) .grecaptcha-badge {
+    bottom: calc(var(--safe-b, 0px) + 10px) !important;
+  }
 }
 
 /* ==========================================================================
@@ -6443,6 +6447,16 @@ body:has(.auth) .app-main {
 [data-theme="dark"] .auth .input-icon .input {
   background: var(--surface) !important;
   border-color: rgba(255, 255, 255, .11) !important;
+  color: var(--ink) !important;
+  caret-color: var(--ink) !important;
+  color-scheme: dark;
+}
+[data-theme="dark"] .auth .input:-webkit-autofill,
+[data-theme="dark"] .auth .input:-webkit-autofill:hover,
+[data-theme="dark"] .auth .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  transition: background-color 9999s ease-in-out 0s;
 }
 .auth .input-icon {
   position: relative;
@@ -9649,7 +9663,7 @@ body:has(.auth) .app-main {
     overflow: visible !important;
     justify-content: flex-start !important;
     align-items: stretch !important;
-    padding: 24px 18px 40px !important;
+    padding: 24px 18px 84px !important;
   }
   .auth {
     height: auto !important;
@@ -10573,6 +10587,13 @@ body:has(.auth) .app-main {
   width: calc(100% - 24px);
   height: calc(100% - 24px);
   border-radius: 22px;
+}
+@media (max-width: 960px) {
+  .auth__aside.nu-hero-ambient > .nu-hero-sky,
+  .auth__aside.nu-hero-ambient > .nu-hero-sun,
+  .auth__aside.nu-hero-ambient > .nu-hero-fx {
+    display: none !important;
+  }
 }
 
 /* Standard Seasonal Action Card directly below every service photo hero */

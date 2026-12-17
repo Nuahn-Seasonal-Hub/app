@@ -203,7 +203,18 @@ try {
             if ($chk->fetch()) throw new MkError('That email address is already registered. Try signing in instead.');
 
             $phone = ob_phone_normalize($_POST['phone_code'] ?? '+1', $_POST['phone'] ?? '');
-            ob_otp_verify($phone, (string) ($_POST['otp'] ?? ''), 'signup');
+            $verifyMethod = (string) ($_POST['verify_method'] ?? 'sms');
+            $skipVerify = !empty($_POST['skip_verify']) || $verifyMethod === 'skip';
+            $phoneVerified = 0;
+            $emailVerified = 0;
+
+            if ($verifyMethod === 'email' && !$skipVerify) {
+                ob_email_otp_verify($email, (string) ($_POST['email_otp'] ?? ''), 'signup');
+                $emailVerified = 1;
+            } elseif (!$skipVerify) {
+                ob_otp_verify($phone, (string) ($_POST['otp'] ?? ''), 'signup');
+                $phoneVerified = 1;
+            }
 
             $parts = preg_split('/\s+/', $name, 2);
             $first = $parts[0] ?? $name;
@@ -217,9 +228,9 @@ try {
             $svcCatalog = ob_provider_services();
             $primaryProfession = $svcCatalog[$services[0]]['name'] ?? 'Service Provider';
             $location = $city . ($areas !== '' ? ' · ' . $areas : '');
-            ob_user_update($uid, [
+            $userUpdate = [
                 'phone'               => $phone,
-                'phone_verified'      => 1,
+                'phone_verified'      => $phoneVerified,
                 'location'            => $location,
                 'profession'          => $primaryProfession,
                 'verification_status' => 'pending',
@@ -230,7 +241,12 @@ try {
                     'primary_city'  => $city,
                     'service_areas' => $areas,
                 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-            ]);
+            ];
+            if ($emailVerified) {
+                $userUpdate['email_verified'] = 1;
+                $userUpdate['email_verified_at'] = '@now';
+            }
+            ob_user_update($uid, $userUpdate);
 
             // Create contractor_profiles draft synced with live marketplace trades
             if (mk_ready()) {
@@ -241,8 +257,10 @@ try {
                 mk_audit('provider.registered', 'user', $uid, implode(',', $services) . ' @ ' . $city, $uid, 'provider');
             }
 
-            // Issue email verification token
-            ob_email_send_verification($uid);
+            // Issue email verification token if email wasn't already verified via OTP
+            if (!$emailVerified) {
+                ob_email_send_verification($uid);
+            }
 
             // Log provider straight in so Steps 2 & 3 continue seamlessly
             session_regenerate_id(true);
@@ -251,7 +269,13 @@ try {
             $_SESSION['theme']     = 'light';
             $_SESSION['user_name'] = $name;
 
-            flashSuccess('Account created and phone verified! Next, add your profile photo and links.');
+            if ($phoneVerified) {
+                flashSuccess('Account created and phone verified! Next, add your profile photo and links.');
+            } elseif ($emailVerified) {
+                flashSuccess('Account created and email verified! You can verify your phone anytime in Verification Hub.');
+            } else {
+                flashSuccess('Account created! Check your email to verify, and verify your phone anytime in Verification Hub.');
+            }
             ob_redirect('public/provider_onboarding.php?step=2');
         }
 
